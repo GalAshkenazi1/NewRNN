@@ -1,0 +1,314 @@
+# HeavyRNN.jl Tutorial
+
+A quick tour of the capabilities for studying chaos in recurrent neural networks with heavy-tailed weight distributions.
+
+## Setup
+
+```julia
+using HeavyRNN
+using Random
+Random.seed!(42)
+```
+
+---
+
+## 1. Creating an RNN
+
+### Gaussian weights (Paper 2 baseline)
+
+```julia
+N = 100              # network size
+g = 1.0              # gain parameter
+sampler = make_gaussian_sampler()
+rnn = RNN(N, g, sampler, tanh)
+```
+
+### Lévy α-stable weights (heavy-tailed)
+
+```julia
+alpha = 1.5          # α ∈ (0, 2]; α=2 is Gaussian
+sampler = make_levy_sampler(alpha)
+rnn = RNN(N, 1.5, sampler, tanh)  # typically use higher gain for heavy tails
+```
+
+### Critical gain (transition to chaos)
+
+```julia
+N = 1000
+alpha = 1.5
+g_crit = predict_critical_gain(N, alpha)
+println("Critical gain for α=$alpha, N=$N: $g_crit")
+
+# Create RNN at the edge of chaos
+rnn = RNN(N, g_crit, make_levy_sampler(alpha), tanh)
+```
+
+---
+
+## 2. Running Simulations
+
+### Quenched dynamics (frozen weights)
+
+Weights stay fixed across all timesteps.
+
+```julia
+T = 200
+trajectory = run_simulation!(rnn, T, Quenched(); record=true)
+# Returns N × T matrix of states
+
+println("Trajectory shape: $(size(trajectory))")
+println("Final state norm: $(norm(trajectory[:, end]))")
+```
+
+### Annealed dynamics (resampled weights per step)
+
+Weights resample from the distribution at each timestep. **Zero-allocation hot loop.**
+
+```julia
+reset_state!(rnn)
+trajectory = run_simulation!(rnn, T, Annealed(); record=true)
+```
+
+### With warmup
+
+Discard the first `warmup_T` steps (transient dynamics).
+
+```julia
+reset_state!(rnn)
+T = 200
+warmup_T = 50
+trajectory = run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, record=true)
+# Returns N × (T - warmup_T) matrix
+```
+
+### With external input
+
+Provide a time-dependent input signal.
+
+```julia
+reset_state!(rnn)
+inputs = randn(N, T)  # N-dimensional input at each timestep
+trajectory = run_simulation!(rnn, T, Quenched(); inputs=inputs, record=true)
+```
+
+---
+
+## 3. Lyapunov Analysis
+
+### Maximal Lyapunov Exponent (MLE)
+
+Measures growth rate of perturbations. Positive → chaos, negative → stable.
+
+```julia
+T = 300
+warmup_T = 100
+reset_state!(rnn)
+mle = compute_mle(rnn, T, warmup_T, Quenched())
+
+println("MLE: $mle")
+if mle > 0
+    println("  → Chaotic regime")
+else
+    println("  → Stable regime")
+end
+```
+
+### Full Lyapunov spectrum
+
+Compute multiple exponents (requires more computation).
+
+```julia
+reset_state!(rnn)
+k = 10  # number of exponents to extract
+spectrum = extract_lyapunov_spectrum(rnn, T, warmup_T, Quenched(); k=k)
+
+println("Top $k Lyapunov exponents:")
+for (i, λ) in enumerate(spectrum)
+    println("  λ_$i = $(round(λ; digits=4))")
+end
+```
+
+### Explore the chaos transition
+
+```julia
+gains = 0.7:0.1:1.5
+mles = []
+
+for g in gains
+    reset_state!(rnn)
+    rnn.g = g
+    # Need to resample weights at new gain
+    rnn.weight_sampler!(rnn.W, rnn.N, rnn.g)
+
+    mle = compute_mle(rnn, T, warmup_T, Quenched())
+    push!(mles, mle)
+    println("g=$g → MLE=$(round(mle; digits=4))")
+end
+```
+
+---
+
+## 4. Network Dimensionality
+
+### Participation Ratio (PR)
+
+Measures effective dimensionality. PR=1 → all activity in one mode, PR=N → fully dimensional.
+
+```julia
+reset_state!(rnn)
+T = 500
+pr = compute_participation_ratio(rnn, T, Quenched(); warmup_T=100, normalized=false)
+println("Participation ratio: $(round(pr; digits=2)) / $N")
+
+# Normalized version ∈ [0, 1]
+reset_state!(rnn)
+pr_norm = compute_participation_ratio(rnn, T, Quenched(); warmup_T=100, normalized=true)
+println("Normalized PR: $(round(pr_norm; digits=3))")
+```
+
+### Kaplan-Yorke Dimension
+
+Fractal dimension of the attractor.
+
+```julia
+reset_state!(rnn)
+spectrum = extract_lyapunov_spectrum(rnn, T, warmup_T, Quenched(); k=N)
+d_ky = compute_lyapunov_dimension(spectrum)
+
+println("Kaplan-Yorke dimension: $(round(d_ky; digits=2))")
+```
+
+---
+
+## 5. Weight Pruning
+
+Study network function by pruning weights.
+
+### Keep only top 5% by magnitude
+
+```julia
+rnn_pruned = with_pruned_weights(rnn, 0.05; mode=:top)
+
+reset_state!(rnn_pruned)
+mle_pruned = compute_mle(rnn_pruned, T, warmup_T, Quenched())
+
+println("Original MLE: $mle")
+println("Pruned (top 5%) MLE: $mle_pruned")
+println("Difference: $(mle - mle_pruned)")
+```
+
+### Zero bottom 80%
+
+```julia
+rnn_sparse = with_pruned_weights(rnn, 0.80; mode=:bottom)
+reset_state!(rnn_sparse)
+mle_sparse = compute_mle(rnn_sparse, T, warmup_T, Quenched())
+```
+
+---
+
+## 6. Different Dynamics
+
+### Paper 2: Post-activation (default)
+
+`x_{t+1} = φ(W·x_t + input)`
+
+```julia
+rnn = RNN(N, 1.0, make_gaussian_sampler(), tanh)
+# or explicitly:
+rnn = RNN(N, 1.0, make_gaussian_sampler(), tanh, make_post_activation())
+```
+
+### Paper 1: Pre-activation (continuous-time)
+
+`h_{t+1} = h_t + dt(-h_t + W·φ(h_t) + input)`
+
+```julia
+dt = 0.1
+dynamics_pre = make_pre_activation(dt)
+rnn = RNN(N, 1.0, make_gaussian_sampler(), tanh, dynamics_pre)
+
+reset_state!(rnn)
+trajectory = run_simulation!(rnn, T, Quenched(); record=true)
+mle_pre = compute_mle(rnn, T, warmup_T, Quenched())
+```
+
+---
+
+## 7. Complete Example: Phase Diagram
+
+Compare MLE across gain and tail-heaviness.
+
+```julia
+using Statistics
+
+# Parameters
+N = 200
+T = 300
+warmup_T = 100
+gains = 0.6:0.1:1.4
+alphas = [1.0, 1.5, 2.0]  # 1.0=heavy, 2.0=Gaussian
+
+results = Dict()
+
+for alpha in alphas
+    mles = []
+    sampler = make_levy_sampler(alpha)
+
+    for g in gains
+        rnn = RNN(N, g, sampler, tanh)
+        reset_state!(rnn)
+        mle = compute_mle(rnn, T, warmup_T, Quenched())
+        push!(mles, mle)
+    end
+
+    results[alpha] = mles
+end
+
+# Print phase diagram
+println("Gain \\ α | 1.0   | 1.5   | 2.0  ")
+println("---------|-------|-------|------")
+for (i, g) in enumerate(gains)
+    print("$(round(g; digits=1))    | ")
+    for alpha in alphas
+        mle = results[alpha][i]
+        print("$(round(mle; digits=2)) | ")
+    end
+    println()
+end
+```
+
+---
+
+## Key Parameters Reference
+
+| Parameter | Range | Notes |
+|-----------|-------|-------|
+| `N` | 10–10000+ | Network size; larger → slower analysis |
+| `g` (gain) | (0, ∞) | Controls weight scaling; g↑ → chaos |
+| `g_crit` | ∼ 1/√2 (Gaussian) | Critical gain; g > g_crit → chaotic |
+| `alpha` (Lévy) | (0, 2] | Heavy-tail parameter; α↓ → heavier tails |
+| `T` (timesteps) | 100–1000+ | Duration; larger → better MLE estimate |
+| `warmup_T` | 0–T/5 | Transient discard; larger → fewer artifacts |
+| `k` (spectrum) | 1–N | Number of Lyapunov exponents; k↑ → slower |
+| `dt` (pre-activation) | 0.01–0.5 | Euler step size; smaller → better accuracy |
+
+---
+
+## Performance Tips
+
+1. **Zero-allocation hot loop**: Annealed stepping allocates ~0 bytes per step after JIT warmup.
+2. **Large networks**: For N > 1000, prefer MLE (k=1) over full spectrum (k=N).
+3. **Warmup matters**: Always use `warmup_T ≥ 50` for reliable exponents.
+4. **Repeatability**: Set `Random.seed!()` before creating samplers.
+5. **Pruning overhead**: `with_pruned_weights` does a `deepcopy`, so prefer in-place `prune_top!` for repeated experiments.
+
+---
+
+## Next Steps
+
+- Reproduce Paper 2, Fig. 2: MLE vs. gain for α ∈ {1.0, 1.5, 2.0}
+- Measure how pruning affects PR and D_KY
+- Compare pre-activation vs. post-activation chaos onset
+- Study finite-size effects: how does g_crit scale with N?
+- Export trajectories for downstream analysis or visualization
