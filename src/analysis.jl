@@ -2,63 +2,11 @@
 
 using LinearAlgebra, Statistics, Random
 
-# ===== Jacobian computation helpers =====
-
-"""
-    jacobian_post_activation!(J::Matrix, state::Vector, W::Matrix) -> nothing
-
-Compute the Jacobian for PostActivation dynamics (Paper 2 style).
-
-For x = φ(W·x_prev), the Jacobian is J = diag(φ'(W·x_prev)) * W.
-Since φ(z) = tanh(z), we have φ'(z) = 1 - φ(z)² = 1 - x².
-
-This function fills J in-place: J[i,j] = (1 - state[i]²) * W[i,j].
-"""
-function jacobian_post_activation!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix)
-    # J = diag(1 - state²) * W
-    # More efficient: J[i,j] = (1 - state[i]²) * W[i,j]
-    @inbounds for j in axes(W, 2)
-        for i in axes(W, 1)
-            J[i, j] = (1.0 - state[i]^2) * W[i, j]
-        end
-    end
-end
-
-"""
-    jacobian_pre_activation!(J::Matrix, state::Vector, W::Matrix, dt::Float64, _temp::Vector) -> nothing
-
-Compute the Jacobian for PreActivation dynamics (Paper 1, Euler step).
-
-For h_{t+1} = h_t + dt(-h_t + W·φ(h_t)), the Jacobian is:
-    J = I + dt(-I + W * diag(φ'(h)))
-    = I + dt * (W * diag(1 - φ(h)²) - I)
-
-This function fills J in-place.
-"""
-function jacobian_pre_activation!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
-                                   dt::Float64, _temp::AbstractVector)
-    N = size(W, 1)
-
-    # Initialize J = I
-    J .= 0.0
-    for i in 1:N
-        J[i, i] = 1.0
-    end
-
-    # Compute φ'(h) = 1 - tanh(h)² in _temp
-    _temp .= 1.0 .- tanh.(state) .^ 2
-
-    # Compute D = diag(φ'(h)), then W*D
-    # J += dt * (W * diag(1 - tanh²(h)) - I)
-    @inbounds for j in 1:N
-        for i in 1:N
-            J[i, i] -= dt
-            J[i, j] += dt * W[i, j] * _temp[j]
-        end
-    end
-end
-
 # ===== Lyapunov spectrum extraction =====
+#
+# Note: Jacobian computation is now inlined into the factory functions (make_post_activation,
+# make_pre_activation) where both step! and jacobian! close over the correct activation function
+# and its derivative. This ensures they cannot be mismatched.
 
 """
     extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
@@ -127,8 +75,10 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
         if t > warmup_T
             # Compute Jacobian using the bundle's jacobian! function
             # This ensures the jacobian matches the actual dynamics being used
+            # rnn._mv_buf contains the pre-activation values from the step (W*x + input for post-activation,
+            # or state for pre-activation - the jacobian closure handles both cases)
             active_W = get_active_W(rnn, wmode)
-            rnn.dynamics!.jacobian!(J, rnn.state, active_W, dt, _temp_j)
+            rnn.dynamics!.jacobian!(J, rnn.state, active_W, dt, _temp_j, rnn._mv_buf)
 
             # J*Q
             mul!(JQ, J, Q)
@@ -342,14 +292,14 @@ function check_jacobian(rnn::RNN; ε::Float64 = 1e-5) :: Float64
         s_p = copy(x0)
         s_p[j] += ε
         rnn.state .= s_p
-        rnn.dynamics!(rnn.state, rnn.W, _zero_in, _buf_mv, _buf_act, rnn.activation)
+        rnn.dynamics!(rnn.state, rnn.W, _zero_in, _buf_mv, _buf_act)
         f_p = copy(rnn.state)
 
         # f(x - ε·eⱼ)
         s_m = copy(x0)
         s_m[j] -= ε
         rnn.state .= s_m
-        rnn.dynamics!(rnn.state, rnn.W, _zero_in, _buf_mv, _buf_act, rnn.activation)
+        rnn.dynamics!(rnn.state, rnn.W, _zero_in, _buf_mv, _buf_act)
         f_m = copy(rnn.state)
 
         # J_num[:, j] = (f_p - f_m) / (2ε)
@@ -357,10 +307,11 @@ function check_jacobian(rnn::RNN; ε::Float64 = 1e-5) :: Float64
     end
 
     # Compute analytical jacobian
+    # After the step, _buf_mv contains the pre-activation values needed by the jacobian
     rnn.state .= x0
     J_ana = zeros(Float64, N, N)
     _temp = zeros(Float64, N)
-    rnn.dynamics!.jacobian!(J_ana, x0, rnn.W, 0.1, _temp)
+    rnn.dynamics!.jacobian!(J_ana, x0, rnn.W, 0.1, _temp, _buf_mv)
 
     # Compute relative Frobenius error
     J_diff = norm(J_num .- J_ana)
