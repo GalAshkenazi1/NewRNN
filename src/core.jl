@@ -108,16 +108,16 @@ end
     RNN(N, g, weight_sampler!, activation) -> RNN
 
 Convenience constructor: defaults to PostActivation dynamics (Paper 2 style: x = φ(W·x + I)).
-Internally calls `make_post_activation(activation)` to create the DynamicsBundle.
+Internally calls `make_discrete_post_activation(activation)` to create the DynamicsBundle.
 """
 function RNN(N::Int, g::Float64, weight_sampler!::Function, activation::Function)
-    RNN(N, g, weight_sampler!, make_post_activation(activation))
+    RNN(N, g, weight_sampler!, make_discrete_post_activation(activation))
 end
 
 # ===== Dynamics factories =====
 
 """
-    make_post_activation(activation) -> DynamicsBundle
+    make_discrete_post_activation(activation) -> DynamicsBundle
 
 Factory that returns a DynamicsBundle for Paper 2 style: x_{t+1} = φ(W·x_t + input).
 
@@ -128,17 +128,17 @@ provided activation function and its derivative.
 # Arguments
 - `activation::Function`: Activation function φ(x).
 """
-function make_post_activation(activation::Function)
+function make_discrete_post_activation(activation::Function)
     activation_prime = x -> ForwardDiff.derivative(activation, x)
 
-    function post_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
+    function discrete_post_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
                                     _mv_buf::AbstractVector, _act_buf::AbstractVector)
         mul!(_mv_buf, W, state)          # _mv_buf = W * state
         _mv_buf .+= input                # _mv_buf += input
         state .= activation.(_mv_buf)    # state = φ(_mv_buf)
     end
 
-    function post_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
+    function discrete_post_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
                             _dt::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
         # For post-activation, dt is ignored (included for interface uniformity)
         # _pre_act_buf contains W*x_prev + input (computed during the step), which is φ^{-1}(state)
@@ -150,7 +150,7 @@ function make_post_activation(activation::Function)
         end
     end
 
-    return DynamicsBundle(post_activation_step!, post_jacobian!, activation)
+    return DynamicsBundle(discrete_post_activation_step!, discrete_post_jacobian!, activation)
 end
 
 """
@@ -257,9 +257,9 @@ Run the RNN for T timesteps.
 - If `record=true`: N×(T-warmup_T) matrix of post-warmup hidden states.
 - If `record=false`: nothing (runs simulation but discards states).
 
-# Zero-allocation guarantee
-Uses a single pre-allocated `_zero_input = zeros(N)` vector for zero-input case.
-For constant vector input, reuses the same vector without allocation.
+# Performance
+Uses function barriers to eliminate type-checking inside the hot loop.
+The specific loop method is selected via multiple dispatch before iteration begins.
 """
 function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
                          inputs::Union{Matrix{Float64}, Vector{Float64}, Nothing} = nothing,
@@ -267,7 +267,7 @@ function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
                          record::Bool = true)
     N = rnn.N
 
-    # Validate inputs
+    # Input validation
     if inputs isa AbstractMatrix
         if size(inputs, 1) != N || size(inputs, 2) != T
             error("inputs matrix must be N×T = $(N)×$(T), got $(size(inputs))")
@@ -281,30 +281,47 @@ function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
     # Pre-allocate output trajectory if recording
     trajectory = record ? zeros(Float64, N, T - warmup_T) : nothing
 
-    # Pre-allocate zero-input vector (reused across steps)
-    _zero_input = zeros(Float64, N)
+    # Dispatch to the correct branch-free loop via multiple dispatch
+    _run_loop!(rnn, T, wmode, inputs, warmup_T, trajectory)
 
-    # Run simulation
+    return trajectory
+end
+
+# Function barrier: Nothing inputs case
+# Allocates _zero_input once outside the loop
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    ::Nothing, warmup_T::Int, trajectory)
+    _zero_input = zeros(Float64, rnn.N)
     for t in 1:T
-        # Get input for this step
-        input_t = if inputs isa AbstractMatrix
-            @view inputs[:, t]
-        elseif inputs isa AbstractVector
-            inputs
-        else
-            _zero_input
-        end
-
-        # Execute step
-        step!(rnn, input_t, wmode)
-
-        # Record state if past warmup
-        if record && t > warmup_T
+        step!(rnn, _zero_input, wmode)
+        if trajectory !== nothing && t > warmup_T
             trajectory[:, t - warmup_T] .= rnn.state
         end
     end
+end
 
-    return trajectory
+# Function barrier: AbstractVector inputs case
+# Passes the same vector to step! at each iteration (zero allocation)
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    inputs::AbstractVector{Float64}, warmup_T::Int, trajectory)
+    for t in 1:T
+        step!(rnn, inputs, wmode)
+        if trajectory !== nothing && t > warmup_T
+            trajectory[:, t - warmup_T] .= rnn.state
+        end
+    end
+end
+
+# Function barrier: AbstractMatrix inputs case
+# Uses @view to pass one column per iteration
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    inputs::AbstractMatrix{Float64}, warmup_T::Int, trajectory)
+    for t in 1:T
+        step!(rnn, @view(inputs[:, t]), wmode)
+        if trajectory !== nothing && t > warmup_T
+            trajectory[:, t - warmup_T] .= rnn.state
+        end
+    end
 end
 
 """
