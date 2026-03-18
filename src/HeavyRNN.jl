@@ -70,7 +70,8 @@ export Quenched, Annealed, RNN, DynamicsBundle
 export step!, run_simulation!, reset_state!
 
 # Exported dynamics factories
-export make_post_activation, make_pre_activation
+export make_discrete_post_activation, make_leaky_pre_activation
+export make_leaky_post_activation, make_discrete_linear
 
 # Exported sampler factories
 export make_gaussian_sampler, make_symmetric_stable_sampler, predict_critical_gain

@@ -154,9 +154,9 @@ function make_discrete_post_activation(activation::Function)
 end
 
 """
-    make_pre_activation(activation, dt=0.1) -> DynamicsBundle
+    make_leaky_pre_activation(activation, dt=0.1) -> DynamicsBundle
 
-Factory that returns a DynamicsBundle for Paper 1 style (Euler integration):
+Factory that returns a DynamicsBundle for leaky pre-activation style (Euler integration):
 h_{t+1} = h_t + dt·(-h_t + W·φ(h_t) + input).
 
 The state represents pre-activation values (membrane potentials). The bundle couples the step rule
@@ -167,10 +167,10 @@ are captured in the closure.
 - `activation::Function`: Activation function φ(x).
 - `dt::Float64`: Euler integration timestep (default 0.1).
 """
-function make_pre_activation(activation::Function, dt::Float64 = 0.1)
+function make_leaky_pre_activation(activation::Function, dt::Float64 = 0.1)
     activation_prime = x -> ForwardDiff.derivative(activation, x)
 
-    function pre_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
+    function leaky_pre_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
                                    _mv_buf::AbstractVector, _act_buf::AbstractVector)
         _act_buf .= activation.(state)   # _act_buf = φ(state)
         mul!(_mv_buf, W, _act_buf)       # _mv_buf = W * φ(state)
@@ -179,7 +179,7 @@ function make_pre_activation(activation::Function, dt::Float64 = 0.1)
         state   .+= dt .* _mv_buf        # state += dt * _mv_buf (Euler step)
     end
 
-    function pre_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
+    function leaky_pre_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
                            _dt_arg::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
         # For pre-activation dynamics, state IS the pre-activation value
         # dt is captured from the factory closure; _dt_arg and _pre_act_buf are ignored (for interface uniformity)
@@ -202,7 +202,90 @@ function make_pre_activation(activation::Function, dt::Float64 = 0.1)
         end
     end
 
-    return DynamicsBundle(pre_activation_step!, pre_jacobian!, activation)
+    return DynamicsBundle(leaky_pre_activation_step!, leaky_pre_jacobian!, activation)
+end
+
+"""
+    make_leaky_post_activation(activation, dt=0.1) -> DynamicsBundle
+
+Factory that returns a DynamicsBundle for leaky post-activation rate model (Euler integration):
+r_{t+1} = r_t + dt·(-r_t + W·φ(W·r_t + input)).
+
+The state represents post-activation rates r. The pre-activation values h = W·r + input are
+computed during the step and stored in `_mv_buf`, which is passed to the jacobian as `_pre_act_buf`.
+Both `dt` and the activation and its derivative are captured in the closure.
+
+# Arguments
+- `activation::Function`: Activation function φ(x).
+- `dt::Float64`: Euler integration timestep (default 0.1).
+"""
+function make_leaky_post_activation(activation::Function, dt::Float64 = 0.1)
+    activation_prime = x -> ForwardDiff.derivative(activation, x)
+
+    function leaky_post_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
+                                    _mv_buf::AbstractVector, _act_buf::AbstractVector)
+        mul!(_mv_buf, W, state)              # _mv_buf = W * r (pre-activation h)
+        _mv_buf .+= input                    # _mv_buf = W*r + input
+        _act_buf .= activation.(_mv_buf)     # _act_buf = φ(h)
+        state .+= dt .* (_act_buf .- state)  # r += dt * (φ(h) - r)
+    end
+
+    function leaky_post_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
+                            _dt_arg::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
+        # For leaky post-activation dynamics, state represents post-activation rates r
+        # _pre_act_buf contains h = W*r + input (computed during the step)
+        # Jacobian of r_{t+1} = r_t + dt*(φ(h) - r_t) w.r.t. r_t is:
+        # J = (1 - dt)*I + dt * diag(φ'(h)) * W
+        N = size(W, 1)
+
+        # Initialize J = (1 - dt)*I
+        J .= 0.0
+        for i in 1:N
+            J[i, i] = 1.0 - dt
+        end
+
+        # Compute φ'(h_i) in _temp, where h = _pre_act_buf
+        _temp .= activation_prime.(_pre_act_buf)
+
+        # J[i,j] += dt * φ'(h_i) * W[i,j]
+        @inbounds for j in 1:N
+            for i in 1:N
+                J[i, j] += dt * _temp[i] * W[i, j]
+            end
+        end
+    end
+
+    return DynamicsBundle(leaky_post_activation_step!, leaky_post_jacobian!, activation)
+end
+
+"""
+    make_discrete_linear() -> DynamicsBundle
+
+Factory that returns a DynamicsBundle for pure linear dynamics (no activation):
+x_{t+1} = W·x_t + input.
+
+This is a baseline model with the identity function as activation (φ(z) = z, φ'(z) = 1).
+The state represents post-activation values. The jacobian is exactly the weight matrix W.
+
+# Returns
+A DynamicsBundle with `identity` as the activation function.
+"""
+function make_discrete_linear()
+    function discrete_linear_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
+                                    _mv_buf::AbstractVector, _act_buf::AbstractVector)
+        mul!(_mv_buf, W, state)  # _mv_buf = W * x
+        _mv_buf .+= input        # _mv_buf += input
+        state .= _mv_buf         # x = W*x + input
+    end
+
+    function discrete_linear_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
+                            _dt::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
+        # For linear dynamics, the jacobian is exactly W
+        # All other arguments (state, dt, _temp, _pre_act_buf) are ignored
+        J .= W
+    end
+
+    return DynamicsBundle(discrete_linear_step!, discrete_linear_jacobian!, identity)
 end
 
 # ===== Step functions =====
