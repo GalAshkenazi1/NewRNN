@@ -85,6 +85,7 @@ export make_gaussian_sampler, make_symmetric_stable_sampler, predict_critical_ga
 # Exported analysis functions
 export extract_lyapunov_spectrum, compute_mle
 export compute_participation_ratio, compute_lyapunov_dimension
+export compute_autocorrelation, compute_trajectory_divergence
 export check_jacobian
 
 # Exported pruning functions

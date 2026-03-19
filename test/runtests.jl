@@ -175,21 +175,23 @@ using HeavyRNN
     @testset "Participation ratio" begin
         N = 30
         T = 200
-        warmup_T = 20
+        warmup_T = 50
         sampler = make_gaussian_sampler()
         rnn = RNN(N, 1.5, sampler, tanh)
 
-        # Compute PR (requires K > N)
-        pr = compute_participation_ratio(rnn, T, Quenched(); warmup_T=warmup_T, normalized=false)
+        # Perturb initial state to drive system away from zero
+        rnn.state .+= randn(N) .* 0.1
+
+        # Record trajectory, then compute PR
+        traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+        run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+        pr = compute_participation_ratio(traj)
         @test 0.0 <= pr <= N
 
-        # Normalized PR should be in [0, 1]
-        reset_state!(rnn)
-        pr_norm = compute_participation_ratio(rnn, T, Quenched(); warmup_T=warmup_T, normalized=true)
+        # Normalized PR: divide by N manually
+        pr_norm = pr / N
         @test 0.0 <= pr_norm <= 1.0
-
-        # PR should error if K <= N
-        @test_throws ErrorException compute_participation_ratio(rnn, 20, Quenched(); warmup_T=0)
     end
 
     @testset "Kaplan-Yorke dimension" begin

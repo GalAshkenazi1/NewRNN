@@ -108,14 +108,17 @@ println("✓ Lyapunov spectrum and MLE work correctly")
 println("\nTest 8: Participation ratio")
 N = 30
 T = 200
-warmup_T = 20
+warmup_T = 50
 sampler = make_gaussian_sampler()
 rnn = RNN(N, 1.5, sampler, tanh)
-pr = compute_participation_ratio(rnn, T, Quenched(); warmup_T=warmup_T, normalized=false)
+# Perturb initial state to drive system away from zero
+rnn.state .+= randn(N) .* 0.1
+traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+pr = compute_participation_ratio(traj)
 # PR should be finite and non-NaN
 @assert isfinite(pr)
-reset_state!(rnn)
-pr_norm = compute_participation_ratio(rnn, T, Quenched(); warmup_T=warmup_T, normalized=true)
+pr_norm = pr / N
 @assert isfinite(pr_norm)
 println("✓ Participation ratio works correctly")
 

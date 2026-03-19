@@ -40,7 +40,7 @@ One unavoidable Matrix allocation per step for QR householder decomposition extr
 All other operations use in-place buffers.
 """
 function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
-                                    inputs::Union{Matrix{Float64}, Nothing} = nothing,
+                                    inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
                                     k::Int = rnn.N,
                                     dt::Float64 = 0.1)
     N = rnn.N
@@ -62,14 +62,16 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
     n_acc = 0  # count of accumulated steps
     for t in 1:T
         # Get input
-        input_t = if inputs !== nothing
-            @view inputs[:, t]
-        else
+        curr_input = if inputs === nothing
             _zero_input
+        elseif inputs isa AbstractVector
+            inputs
+        else
+            @view inputs[:, t]
         end
 
         # Execute step
-        step!(rnn, input_t, wmode)
+        step!(rnn, curr_input, wmode)
 
         # Accumulate only after warmup
         if t > warmup_T
@@ -124,7 +126,7 @@ MLE ≈ 0 indicates the edge of chaos.
 Scalar MLE value.
 """
 function compute_mle(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
-                      inputs::Union{Matrix{Float64}, Nothing} = nothing,
+                      inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
                       dt::Float64 = 0.1)
     spectrum = extract_lyapunov_spectrum(rnn, T, warmup_T, wmode; inputs=inputs, k=1, dt=dt)
     return spectrum[1]
@@ -133,70 +135,120 @@ end
 # ===== Participation ratio =====
 
 """
-    compute_participation_ratio(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
-                                inputs=nothing, warmup_T=0, normalized=false) -> Float64
+    compute_participation_ratio(trajectory::AbstractMatrix) -> Float64
 
-Compute the participation ratio (PR) of neural activity.
+Compute the Participation Ratio (PR) of a given trajectory to estimate intrinsic dimensionality.
 
-PR measures how many orthogonal dimensions carry significant variance:
-    PR = (Σᵢ λ̃ᵢ)² / Σᵢ λ̃ᵢ²
-where λ̃ᵢ are the eigenvalues of the empirical covariance matrix.
+PR = (Σᵢ λᵢ)² / Σᵢ λᵢ²  where λᵢ are eigenvalues of the N×N covariance matrix.
 
 PR ranges from 1 (all variance in one mode) to N (uniform variance).
 
 # Arguments
-- `rnn::RNN`: The RNN to analyze.
-- `T::Int`: Number of timesteps to run.
-- `wmode::Union{Quenched,Annealed}`: Weight mode dispatch.
-- `inputs::Union{Matrix,Nothing}`: Optional N×T input matrix.
-- `warmup_T::Int`: Number of warmup steps (default 0).
-- `normalized::Bool`: If true, divide by N to get a [0,1] scale (Paper 1 convention).
-
-# Note
-Requires K = T - warmup_T > N (more timesteps than neurons) for a full-rank covariance matrix.
+- `trajectory::AbstractMatrix`: N×T matrix of recorded states (rows = neurons, cols = time).
 
 # Returns
-Scalar PR value.
+Scalar PR value (Float64).
 """
-function compute_participation_ratio(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
-                                      inputs::Union{Matrix{Float64}, Nothing} = nothing,
-                                      warmup_T::Int = 0,
-                                      normalized::Bool = false)
-    K = T - warmup_T
-    N = rnn.N
+function compute_participation_ratio(trajectory::AbstractMatrix)
+    # Compute N×N covariance matrix (transpose to get T×N, then cov computes covariance of columns)
+    C = cov(trajectory', corrected=true)
+    lambdas = eigvals(Symmetric(C))
+    lambdas = lambdas[lambdas .> 0]  # filter out numerical zeros
+    return sum(lambdas)^2 / sum(lambdas .^ 2)
+end
 
-    if K <= N
-        error("Participation ratio requires K > N timesteps, got K=$K, N=$N")
+# ===== Temporal autocorrelation =====
+
+"""
+    compute_autocorrelation(trajectory::AbstractMatrix, max_lag::Int) -> Vector{Float64}
+
+Compute the temporal autocorrelation of the network's mean activity up to `max_lag`.
+
+Returns a vector of length `max_lag + 1` (index 1 = lag 0, always 1.0).
+Useful for detecting critical slowing down near the edge of chaos.
+
+# Arguments
+- `trajectory::AbstractMatrix`: N×T matrix of recorded states.
+- `max_lag::Int`: Maximum lag to compute.
+
+# Returns
+Vector of autocorrelation values at lags 0, 1, …, max_lag.
+"""
+function compute_autocorrelation(trajectory::AbstractMatrix, max_lag::Int)
+    mean_activity = vec(mean(trajectory, dims=1))
+    T_len = length(mean_activity)
+    mu = mean(mean_activity)
+    var_act = var(mean_activity)
+
+    autocorr = zeros(Float64, max_lag + 1)
+    for lag in 0:max_lag
+        if lag >= T_len
+            break
+        end
+        # Zero-allocation scalar reduction loop
+        sum_cov = 0.0
+        @simd for i in 1:(T_len - lag)
+            @inbounds sum_cov += (mean_activity[i] - mu) * (mean_activity[i + lag] - mu)
+        end
+        autocorr[lag + 1] = (sum_cov / (T_len - lag)) / var_act
     end
 
-    # Run simulation and collect states
-    trajectory, rec = create_full_trajectory_recorder(rnn.state, K)
-    run_simulation!(rnn, T, wmode; inputs=inputs, warmup_T=warmup_T, recorder=rec)
-    # trajectory is N × K after warmup
+    return autocorr
+end
 
-    # Compute empirical covariance
-    S = cov(trajectory', corrected=true)  # transpose to get K × N for cov()
+# ===== Trajectory divergence =====
 
-    # Get eigenvalues
-    eigvals_S = eigvals(S)  # Hermitian, returns real values
-    eigvals_S = eigvals_S[eigvals_S .> 0]  # filter out numerical zeros
+"""
+    compute_trajectory_divergence(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
+                                  epsilon::Float64=1e-8,
+                                  inputs::Union{AbstractMatrix, AbstractVector, Nothing}=nothing) -> Vector{Float64}
 
-    # Compute PR
-    sum_eigs = sum(eigvals_S)
-    sum_eigs_sq = sum(eigvals_S .^ 2)
+Measure direct trajectory divergence between the RNN and a perturbed copy.
 
-    if sum_eigs_sq ≈ 0
-        pr = 0.0
-    else
-        pr = sum_eigs^2 / sum_eigs_sq
+Creates an independent deepcopy of `rnn`, perturbs its state by `epsilon / sqrt(N)` per
+component, then runs both forward for T steps and records ||x(t) - x'(t)||₂ at each step.
+
+# Arguments
+- `rnn::RNN`: The reference RNN (its state is advanced in-place).
+- `T::Int`: Number of steps.
+- `wmode::Union{Quenched,Annealed}`: Weight mode.
+- `epsilon::Float64`: Total perturbation magnitude (divided by sqrt(N) for per-component scaling).
+- `inputs`: Optional N×T matrix or constant N-vector input.
+
+# Returns
+Vector of length T with Euclidean distances at each timestep.
+"""
+function compute_trajectory_divergence(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
+                                       epsilon::Float64 = 1e-8,
+                                       inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing)
+    rnn_perturbed = deepcopy(rnn)
+    rnn_perturbed.state .+= epsilon / sqrt(rnn.N)
+
+    distances = zeros(Float64, T)
+    _zero_in = similar(rnn.state)
+    fill!(_zero_in, 0)
+
+    for t in 1:T
+        curr_input = if inputs === nothing
+            _zero_in
+        elseif inputs isa AbstractVector
+            inputs
+        else
+            @view inputs[:, t]
+        end
+
+        step!(rnn, curr_input, wmode)
+        step!(rnn_perturbed, curr_input, wmode)
+
+        # Zero-allocation Euclidean distance computation
+        dist_sq = 0.0
+        @simd for i in 1:rnn.N
+            @inbounds dist_sq += (rnn.state[i] - rnn_perturbed.state[i])^2
+        end
+        distances[t] = sqrt(dist_sq)
     end
 
-    # Normalize if requested
-    if normalized
-        pr /= N
-    end
-
-    return pr
+    return distances
 end
 
 # ===== Lyapunov dimension =====
