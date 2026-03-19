@@ -170,7 +170,8 @@ function compute_participation_ratio(rnn::RNN, T::Int, wmode::Union{Quenched,Ann
     end
 
     # Run simulation and collect states
-    trajectory = run_simulation!(rnn, T, wmode; inputs=inputs, warmup_T=warmup_T, record=true)
+    trajectory, rec = create_full_trajectory_recorder(rnn.state, K)
+    run_simulation!(rnn, T, wmode; inputs=inputs, warmup_T=warmup_T, recorder=rec)
     # trajectory is N × K after warmup
 
     # Compute empirical covariance

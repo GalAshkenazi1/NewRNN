@@ -63,11 +63,17 @@ include("analysis.jl")
 # Weight pruning utilities
 include("pruning.jl")
 
+# Recorder factories for run_simulation!
+include("recorders.jl")
+
+# Parallel parameter sweep utilities
+include("sweeps.jl")
+
 # Exported types
 export Quenched, Annealed, RNN, DynamicsBundle
 
 # Exported core functions
-export step!, run_simulation!, reset_state!
+export step!, run_simulation!, reset_state!, set_gain!
 
 # Exported dynamics factories
 export make_discrete_post_activation, make_leaky_pre_activation
@@ -83,5 +89,12 @@ export check_jacobian
 
 # Exported pruning functions
 export prune!, with_pruned_weights
+
+# Exported recorder factories
+export create_subsampler, create_macro_tracker, create_active_fraction_tracker
+export create_full_trajectory_recorder, combine_recorders
+
+# Exported sweep utilities
+export threaded_gain_sweep
 
 end

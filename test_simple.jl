@@ -177,8 +177,8 @@ N = 10
 T = 50
 dt = 0.1
 sampler = make_gaussian_sampler()
-dynamics_pre = make_pre_activation(dt)
-rnn = RNN(N, 1.0, sampler, tanh, dynamics_pre)
+dynamics_pre = make_leaky_pre_activation(tanh, dt)
+rnn = RNN(N, 1.0, sampler, dynamics_pre)
 input = randn(N)  # Non-zero input to drive state changes
 for _ in 1:5
     step!(rnn, input, Quenched())
@@ -195,7 +195,8 @@ sampler = make_gaussian_sampler()
 rnn = RNN(N, 1.0, sampler, tanh)
 inputs = randn(N, T)
 reset_state!(rnn)
-trajectory = run_simulation!(rnn, T, Quenched(); inputs=inputs, record=true)
+trajectory, rec = create_full_trajectory_recorder(rnn.state, T)
+run_simulation!(rnn, T, Quenched(); inputs=inputs, recorder=rec)
 @assert size(trajectory) == (N, T)
 println("✓ Custom input matrix works correctly")
 
@@ -207,11 +208,13 @@ sampler = make_gaussian_sampler()
 rnn = RNN(N, 1.0, sampler, tanh)
 const_input = randn(N)  # Single input vector, reused every step
 reset_state!(rnn)
-trajectory = run_simulation!(rnn, T, Quenched(); inputs=const_input, record=true)
+trajectory, rec = create_full_trajectory_recorder(rnn.state, T)
+run_simulation!(rnn, T, Quenched(); inputs=const_input, recorder=rec)
 @assert size(trajectory) == (N, T)
 # Verify the constant input doesn't change the behavior significantly
 reset_state!(rnn)
-trajectory2 = run_simulation!(rnn, T, Quenched(); inputs=const_input, record=true)
+trajectory2, rec2 = create_full_trajectory_recorder(rnn.state, T)
+run_simulation!(rnn, T, Quenched(); inputs=const_input, recorder=rec2)
 @assert trajectory == trajectory2  # Same input should give same trajectory
 println("✓ Constant input vector works correctly")
 

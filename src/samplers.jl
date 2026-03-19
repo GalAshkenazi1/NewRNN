@@ -53,16 +53,16 @@ function make_symmetric_stable_sampler(alpha::Float64)
 
     function symmetric_stable_sampler!(W::AbstractMatrix, N::Int, g::Float64)
         σ = g / (N ^ (1/alpha))
-        # Chambers-Mallows-Stuck algorithm for symmetric stable random variates
-        # Generate i.i.d. samples for each element
-        @inbounds for idx in eachindex(W)
-            # Generate uniform random variable on (-π/2, π/2)
-            theta = (rand() - 0.5) * π
-            # Generate exponential(1) random variable
-            E = -log(rand())
+        # Batch-generate all random numbers upfront for SIMD vectorization
+        thetas = (rand(length(W)) .- 0.5) .* π  # U(-π/2, π/2)
+        exps = randexp(length(W))                # Exp(1) via fast Ziggurat sampler
+        # Chambers-Mallows-Stuck algorithm: pure math loop (no rand calls inside)
+        @inbounds @simd for i in eachindex(W)
+            theta = thetas[i]
+            E = exps[i]
             # Compute stable variate using CMS formula
             s = sin(alpha * theta) / (cos(theta)^(1/alpha)) * (cos(theta * (1 - alpha)) / E)^((1 - alpha) / alpha)
-            W[idx] = σ * s
+            W[i] = σ * s
         end
     end
     return symmetric_stable_sampler!

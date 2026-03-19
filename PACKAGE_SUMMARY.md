@@ -19,9 +19,11 @@ NewRNN/
 ├── src/
 │   ├── HeavyRNN.jl              # Module entry point, exports
 │   ├── core.jl                  # RNN struct, step!, run_simulation!
-│   ├── samplers.jl              # Gaussian & Lévy sampler factories
+│   ├── samplers.jl              # Gaussian & symmetric stable sampler factories
 │   ├── analysis.jl              # Lyapunov spectrum, MLE, PR, D_KY
-│   └── pruning.jl               # Weight pruning utilities
+│   ├── pruning.jl               # Weight pruning utilities
+│   ├── recorders.jl             # Recorder factories for monitoring
+│   └── sweeps.jl                # Parallel parameter sweep utilities
 │
 └── test/
     ├── test_simple.jl           # 13 comprehensive tests (all passing)
@@ -45,8 +47,10 @@ NewRNN/
 - **Critical gain prediction** — g* at chaos transition
 
 ### 3. Dynamics Models
-- **Post-activation** — x_{t+1} = φ(W·x + input) [Paper 2, discrete-time]
-- **Pre-activation** — h_{t+1} = h + dt(-h + W·φ(h) + input) [Paper 1, continuous-time]
+- **Discrete post-activation** — x_{t+1} = φ(W·x + input) [Paper 2, discrete-time]
+- **Leaky pre-activation** — h_{t+1} = h + dt(-h + W·φ(h) + input) [Paper 1, continuous-time]
+- **Leaky post-activation** — r_{t+1} = r + dt(φ(W·r + input) - r) [rate model]
+- **Linear** — x_{t+1} = W·x + input [baseline, no activation]
 - **Custom dynamics** — user-defined callables
 
 ### 4. Simulation Modes
@@ -59,6 +63,17 @@ NewRNN/
 - **Top pruning** — keep largest weights
 - **Bottom pruning** — remove smallest weights
 - **Magnitude-based** — threshold via partialsort
+
+### 6. Callbacks for Monitoring
+- **Subsample tracking** — record specific neuron indices per step
+- **Macro statistics** — track mean and variance of state
+- **Active fraction** — monitor fraction of non-small neurons
+- **Zero-allocation** — all callbacks integrate with run_simulation! without allocations
+
+### 7. Parallel Sweeps
+- **Gain sweeps** — threaded MLE computation across parameter values
+- **Thread safety** — each thread gets independent RNN copy
+- **Batch efficiency** — distribute computation across all available cores
 
 ---
 
@@ -144,24 +159,25 @@ julia test_simple.jl
 ## 🔧 Architecture Highlights
 
 ### Type-Stable Design
-All callables (samplers, activations, dynamics) are type parameters:
+All callables (samplers, dynamics) and arrays are type parameters:
 ```julia
-struct RNN{S<:Function, A<:Function, D<:Function}
+struct RNN{S<:Function, D<:DynamicsBundle, V<:AbstractVector, M<:AbstractMatrix}
     weight_sampler! :: S    # Captured at construction
-    activation      :: A    # Fully inlined by compiler
-    dynamics!       :: D    # Zero dynamic dispatch overhead
+    dynamics!       :: D    # DynamicsBundle with step! and jacobian!
+    state           :: V    # Pre-allocated state buffer
+    W               :: M    # Pre-allocated weight matrix
     ...
 end
 ```
-Result: Full compiler inlining, no runtime type checking.
+Result: Full compiler inlining, no runtime type checking, GPU-compatible array types.
 
 ### Factory Pattern
 Weight samplers and dynamics are created via factories:
 ```julia
-sampler = make_gaussian_sampler()   # Returns callable
-dynamics = make_pre_activation(0.1) # Returns callable
+sampler = make_gaussian_sampler()                      # Returns callable
+dynamics = make_leaky_pre_activation(tanh, 0.1)       # Returns DynamicsBundle
 ```
-Factories capture distribution parameters, return type-stable closures.
+Factories capture parameters and activation functions, return type-stable closures and bundles.
 
 ### Zero-Allocation Annealed Loop
 ```julia
@@ -214,19 +230,24 @@ Result: 0 allocations
 
 ## ✅ Verification Checklist
 
-- [x] All core modules implemented (core, samplers, analysis, pruning)
+- [x] All core modules implemented (core, samplers, analysis, pruning, recorders, sweeps)
 - [x] RNN struct with type parameters for all callables
 - [x] Quenched and Annealed modes working
 - [x] Zero-allocation Annealed hot loop (<200 bytes)
 - [x] Gaussian sampler with correct variance
-- [x] Lévy α-stable sampler (Chambers-Mallows-Stuck algorithm)
+- [x] Symmetric α-stable sampler (Chambers-Mallows-Stuck algorithm)
 - [x] Critical gain prediction matching expected ordering
 - [x] Lyapunov spectrum via QR method
 - [x] MLE computation (first exponent)
 - [x] Participation ratio (with normalization option)
 - [x] Kaplan-Yorke dimension with edge cases
-- [x] Weight pruning (top and bottom)
-- [x] Pre-activation dynamics support
+- [x] Weight pruning (magnitude-based, top/bottom modes)
+- [x] Discrete post-activation dynamics (Paper 2)
+- [x] Leaky pre-activation dynamics (Paper 1)
+- [x] Leaky post-activation dynamics (rate model)
+- [x] Linear dynamics (baseline)
+- [x] Recorders: subsampler, macro tracker, active fraction tracker, full trajectory, combine_recorders
+- [x] Threaded gain sweeps with thread-safe deepcopy
 - [x] Custom input matrix support
 - [x] All 13 tests passing
 - [x] Documentation (README, TUTORIAL, examples)
@@ -254,7 +275,7 @@ Result: 0 allocations
 
 **Package version**: 0.1.0
 **Julia version**: 1.8+
-**Last updated**: 2026-03-11
+**Last updated**: 2026-03-18
 
 ---
 

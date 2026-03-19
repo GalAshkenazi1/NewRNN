@@ -46,34 +46,42 @@ function (b::DynamicsBundle)(state::AbstractVector, W::AbstractMatrix, input::Ab
 end
 
 """
-    mutable struct RNN{S<:Function, D<:DynamicsBundle}
+    mutable struct RNN{S<:Function, D<:DynamicsBundle, V<:AbstractVector, M<:AbstractMatrix}
 
 A recurrent neural network with type-stable, zero-allocation design.
+Parameterized on array types to support GPU arrays (CuArray) and other implementations.
+
+# Type Parameters
+- `S<:Function`: Weight sampler closure type
+- `D<:DynamicsBundle`: Dynamics bundle type
+- `V<:AbstractVector`: Vector type for state and buffers (default: Vector{Float64})
+- `M<:AbstractMatrix`: Matrix type for weights (default: Matrix{Float64})
 
 # Fields
 - `N::Int`: Number of neurons.
 - `g::Float64`: Gain parameter controlling weight magnitude.
-- `state::Vector{Float64}`: Current neural state (size N).
-- `W::Matrix{Float64}`: Quenched (fixed) weight matrix (size N×N).
-- `W_buffer::Matrix{Float64}`: Pre-allocated buffer for Annealed weight resampling (size N×N).
-- `_mv_buf::Vector{Float64}`: Pre-allocated buffer for matrix-vector products (size N).
-- `_act_buf::Vector{Float64}`: Pre-allocated buffer for activation outputs (size N).
+- `state::V`: Current neural state (size N).
+- `W::M`: Quenched (fixed) weight matrix (size N×N).
+- `W_buffer::M`: Pre-allocated buffer for Annealed weight resampling (size N×N).
+- `_mv_buf::V`: Pre-allocated buffer for matrix-vector products (size N).
+- `_act_buf::V`: Pre-allocated buffer for activation outputs (size N).
 - `weight_sampler!::S`: In-place weight sampler closure: `f!(W, N, g) -> nothing`.
 - `dynamics!::D`: DynamicsBundle encapsulating the step rule, jacobian computation, and activation function.
   - Access activation via: `rnn.dynamics!.activation`
   - Call step via callable: `rnn.dynamics!(state, W, input, ...)`
   - Access jacobian via field: `rnn.dynamics!.jacobian!(J, state, W, dt, _temp, _pre_act_buf)`
 
-The two type parameters ensure full type stability and compiler inlining of all dynamics.
+The four type parameters ensure full type stability and compiler inlining of all dynamics,
+and allow seamless use with GPU arrays.
 """
-mutable struct RNN{S<:Function, D<:DynamicsBundle}
+mutable struct RNN{S<:Function, D<:DynamicsBundle, V<:AbstractVector, M<:AbstractMatrix}
     N               :: Int
     g               :: Float64
-    state           :: Vector{Float64}
-    W               :: Matrix{Float64}
-    W_buffer        :: Matrix{Float64}
-    _mv_buf         :: Vector{Float64}
-    _act_buf        :: Vector{Float64}
+    state           :: V
+    W               :: M
+    W_buffer        :: M
+    _mv_buf         :: V
+    _act_buf        :: V
     weight_sampler! :: S
     dynamics!       :: D
 end
@@ -209,7 +217,7 @@ end
     make_leaky_post_activation(activation, dt=0.1) -> DynamicsBundle
 
 Factory that returns a DynamicsBundle for leaky post-activation rate model (Euler integration):
-r_{t+1} = r_t + dt·(-r_t + W·φ(W·r_t + input)).
+r_{t+1} = r_t + dt·(-r_t + φ(W·r_t + input)).
 
 The state represents post-activation rates r. The pre-activation values h = W·r + input are
 computed during the step and stored in `_mv_buf`, which is passed to the jacobian as `_pre_act_buf`.
@@ -321,9 +329,10 @@ end
 
 """
     run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
-                    inputs=nothing, warmup_T=0, record=true) -> Union{Matrix,Nothing}
+                    inputs=nothing, warmup_T=0, recorder=nothing) -> nothing
 
-Run the RNN for T timesteps.
+Run the RNN for T timesteps. This is a pure function that only mutates the RNN state.
+All data collection is handled via the recorder closure.
 
 # Arguments
 - `rnn::RNN`: The RNN to simulate.
@@ -334,20 +343,23 @@ Run the RNN for T timesteps.
   - Vector: N-element constant input, reused at every timestep (zero allocation).
   - Nothing: zero input is used.
 - `warmup_T::Int`: Number of warmup steps (not recorded). Default: 0.
-- `record::Bool`: Whether to record and return the trajectory. Default: true.
+- `recorder::Union{Function, Tuple, AbstractVector, Nothing}`: Optional recorder to save state at each step.
+  - Function: Called as `recorder(state, t)` after warmup at each step.
+  - Tuple or AbstractVector of Functions: Automatically combined into a single recorder.
+  - Nothing: No recording (default).
 
 # Returns
-- If `record=true`: N×(T-warmup_T) matrix of post-warmup hidden states.
-- If `record=false`: nothing (runs simulation but discards states).
+Always `nothing`. All output routing is via the provided recorder function.
 
 # Performance
 Uses function barriers to eliminate type-checking inside the hot loop.
 The specific loop method is selected via multiple dispatch before iteration begins.
+Tuple/Vector of recorders are auto-combined using `foreach` for compiler unrolling.
 """
 function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
-                         inputs::Union{Matrix{Float64}, Vector{Float64}, Nothing} = nothing,
+                         inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
                          warmup_T::Int = 0,
-                         record::Bool = true)
+                         recorder::Union{Function, Tuple, AbstractVector, Nothing} = nothing)
     N = rnn.N
 
     # Input validation
@@ -361,24 +373,29 @@ function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
         end
     end
 
-    # Pre-allocate output trajectory if recording
-    trajectory = record ? zeros(Float64, N, T - warmup_T) : nothing
+    # Auto-combine multiple recorders if a collection is passed
+    actual_recorder = if recorder isa Tuple || recorder isa AbstractVector
+        combine_recorders(recorder...)
+    else
+        recorder
+    end
 
     # Dispatch to the correct branch-free loop via multiple dispatch
-    _run_loop!(rnn, T, wmode, inputs, warmup_T, trajectory)
+    _run_loop!(rnn, T, wmode, inputs, warmup_T, actual_recorder)
 
-    return trajectory
+    return nothing
 end
 
 # Function barrier: Nothing inputs case
-# Allocates _zero_input once outside the loop
+# Allocates _zero_input once outside the loop, on the same device and type as rnn.state
 function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
-                    ::Nothing, warmup_T::Int, trajectory)
-    _zero_input = zeros(Float64, rnn.N)
+                    ::Nothing, warmup_T::Int, recorder)
+    _zero_input = similar(rnn.state)
+    fill!(_zero_input, 0)
     for t in 1:T
         step!(rnn, _zero_input, wmode)
-        if trajectory !== nothing && t > warmup_T
-            trajectory[:, t - warmup_T] .= rnn.state
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
         end
     end
 end
@@ -386,11 +403,11 @@ end
 # Function barrier: AbstractVector inputs case
 # Passes the same vector to step! at each iteration (zero allocation)
 function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
-                    inputs::AbstractVector{Float64}, warmup_T::Int, trajectory)
+                    inputs::AbstractVector, warmup_T::Int, recorder)
     for t in 1:T
         step!(rnn, inputs, wmode)
-        if trajectory !== nothing && t > warmup_T
-            trajectory[:, t - warmup_T] .= rnn.state
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
         end
     end
 end
@@ -398,25 +415,47 @@ end
 # Function barrier: AbstractMatrix inputs case
 # Uses @view to pass one column per iteration
 function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
-                    inputs::AbstractMatrix{Float64}, warmup_T::Int, trajectory)
+                    inputs::AbstractMatrix, warmup_T::Int, recorder)
     for t in 1:T
         step!(rnn, @view(inputs[:, t]), wmode)
-        if trajectory !== nothing && t > warmup_T
-            trajectory[:, t - warmup_T] .= rnn.state
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
         end
     end
 end
 
 """
-    reset_state!(rnn::RNN, state_init::Union{Vector,Nothing}=nothing) -> nothing
+    set_gain!(rnn::RNN, g_new::Float64) -> nothing
+
+Set the gain parameter and scale the weight matrix W accordingly.
+For Quenched dynamics, this strictly scales the existing frozen noise
+without redrawing new random numbers.
+
+# Arguments
+- `rnn::RNN`: The RNN to modify.
+- `g_new::Float64`: New gain parameter.
+
+# Side Effects
+Scales `rnn.W` in-place by the ratio g_new/g_old, preserving topology.
+Updates `rnn.g` to the new gain value.
+"""
+function set_gain!(rnn::RNN, g_new::Float64)
+    factor = g_new / rnn.g
+    rnn.W .*= factor
+    rnn.g = g_new
+    return nothing
+end
+
+"""
+    reset_state!(rnn::RNN, state_init::Union{AbstractVector,Nothing}=nothing) -> nothing
 
 Reset the RNN state to zero (or to a provided initial state).
 
 # Arguments
 - `rnn::RNN`: The RNN to reset.
-- `state_init::Union{Vector,Nothing}`: Optional initial state. If nothing, uses zeros.
+- `state_init::Union{AbstractVector,Nothing}`: Optional initial state. If nothing, uses zeros.
 """
-function reset_state!(rnn::RNN, state_init::Union{Vector{Float64}, Nothing} = nothing)
+function reset_state!(rnn::RNN, state_init::Union{AbstractVector, Nothing} = nothing)
     if state_init === nothing
         rnn.state .= 0.0
     else

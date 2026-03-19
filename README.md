@@ -24,14 +24,26 @@ Implements efficient Lyapunov analysis and dimensionality measures for both cont
 - Custom sampler support via function factories
 
 🎛️ **Multiple Dynamics Models**
-- Post-activation: `x_{t+1} = φ(W·x + input)` (Paper 2, discrete-time)
-- Pre-activation: `h_{t+1} = h + dt(-h + W·φ(h) + input)` (Paper 1, continuous-time)
-- Custom dynamics via callable stored in RNN struct
+- Discrete post-activation: `x_{t+1} = φ(W·x + input)` (Paper 2)
+- Leaky pre-activation: `h_{t+1} = h + dt(-h + W·φ(h) + input)` (Paper 1)
+- Leaky post-activation: `r_{t+1} = r + dt(φ(W·r + input) - r)`
+- Linear dynamics: `x_{t+1} = W·x + input`
 
 ✂️ **Weight Pruning**
 - Top/bottom magnitude-based pruning
 - Study essential connectivity vs. sparsity
 - Non-destructive: returns new RNN, leaves original unchanged
+
+🎬 **Callbacks & Monitoring**
+- Track specific neuron subsamples per step
+- Compute mean/variance of state over time
+- Monitor fraction of active neurons
+- Zero-allocation callback integration
+
+⚡ **Parallel Sweeps**
+- Threaded gain parameter sweeps
+- Compute Lyapunov exponents across parameter ranges
+- Independent copies per thread for thread safety
 
 ## Installation
 
@@ -75,7 +87,7 @@ for g_test in 0.6:0.2:1.4
 end
 
 # Compare with heavy-tailed (Lévy α-stable) weights
-sampler_levy = make_levy_sampler(1.5)  # α=1.5
+sampler_levy = make_symmetric_stable_sampler(1.5)  # α=1.5
 rnn_levy = RNN(N, 1.2, sampler_levy, tanh)
 reset_state!(rnn_levy)
 mle_levy = compute_mle(rnn_levy, T, warmup_T, Quenched())
@@ -109,9 +121,11 @@ HeavyRNN/
 ├── src/
 │   ├── HeavyRNN.jl       # Module entry point, exports
 │   ├── core.jl           # RNN struct, step!, run_simulation!
-│   ├── samplers.jl       # Weight sampler factories (Gaussian, Lévy)
+│   ├── samplers.jl       # Weight sampler factories (Gaussian, α-stable)
 │   ├── analysis.jl       # Lyapunov spectrum, MLE, PR, DKY
-│   └── pruning.jl        # Magnitude-based weight pruning
+│   ├── pruning.jl        # Magnitude-based weight pruning
+│   ├── recorders.jl      # Recorder factories for run_simulation!
+│   └── sweeps.jl         # Parallel parameter sweep utilities
 ├── test/
 │   ├── test_simple.jl    # 13 comprehensive tests (all passing)
 │   └── runtests.jl       # Standard Julia test format
@@ -127,17 +141,17 @@ HeavyRNN/
 
 **RNN Creation:**
 - `RNN(N, g, sampler, activation)` — Create RNN with default post-activation dynamics
-- `RNN(N, g, sampler, activation, dynamics)` — Custom dynamics callable
+- `RNN(N, g, sampler, dynamics)` — Custom dynamics via DynamicsBundle
 
 **Sampling:**
 - `make_gaussian_sampler()` — Gaussian weights, σ = g/√N
-- `make_levy_sampler(alpha)` — Lévy α-stable weights (0 < α ≤ 2)
+- `make_symmetric_stable_sampler(alpha)` — Symmetric α-stable weights (0 < α ≤ 2)
 - `predict_critical_gain(N, alpha)` — Estimate chaos transition gain
 
 **Simulation:**
 - `step!(rnn, input, Quenched())` — Single step, frozen weights
 - `step!(rnn, input, Annealed())` — Single step, resampled weights (zero-allocation)
-- `run_simulation!(rnn, T, wmode; inputs, warmup_T, record)` — Run T timesteps
+- `run_simulation!(rnn, T, wmode; inputs, warmup_T, recorder)` — Run T timesteps (pure function)
 - `reset_state!(rnn, [init_state])` — Reset to zero or custom initial state
 
 **Lyapunov Analysis:**
@@ -147,13 +161,24 @@ HeavyRNN/
 - `compute_lyapunov_dimension(spectrum)` — Kaplan-Yorke dimension
 
 **Pruning:**
-- `prune_top!(W, frac)` — Zero out top `frac` weights by magnitude
-- `prune_bottom!(W, frac)` — Zero out bottom `frac` weights by magnitude
+- `prune!(W, frac, side)` — Zero out `frac` weights by magnitude (`:top` or `:bottom`)
 - `with_pruned_weights(rnn, frac; mode)` — Return new RNN with pruned copy of W
 
 **Dynamics:**
-- `make_post_activation()` — Paper 2 (discrete-time, post-activation)
-- `make_pre_activation(dt)` — Paper 1 (continuous-time, pre-activation)
+- `make_discrete_post_activation(activation)` — Paper 2 discrete: x_{t+1} = φ(W·x + input)
+- `make_leaky_pre_activation(activation, dt=0.1)` — Paper 1 continuous: h_{t+1} = h + dt(-h + W·φ(h) + input)
+- `make_leaky_post_activation(activation, dt=0.1)` — Leaky rate: r_{t+1} = r + dt(φ(W·r + input) - r)
+- `make_discrete_linear()` — Linear: x_{t+1} = W·x + input
+
+**Recorders:**
+- `create_full_trajectory_recorder(state_prototype, T)` — Record full state at each step (GPU-safe)
+- `create_subsampler(state_prototype, indices, T)` — Record specified neuron indices at each step
+- `create_macro_tracker(T)` — Track mean and variance of state
+- `create_active_fraction_tracker(T, epsilon)` — Track fraction of active neurons
+- `combine_recorders(recorders...)` — Merge multiple recorders into one
+
+**Sweeps:**
+- `threaded_gain_sweep(rnn, gains, T, warmup_T, wmode)` — Parallel MLE computation across gain values
 
 ## Testing
 
