@@ -24,21 +24,29 @@ Implements efficient Lyapunov analysis and dimensionality measures for both cont
 - Custom sampler support via function factories
 
 🎛️ **Multiple Dynamics Models**
-- Discrete post-activation: `x_{t+1} = φ(W·x + input)` (Paper 2)
-- Leaky pre-activation: `h_{t+1} = h + dt(-h + W·φ(h) + input)` (Paper 1)
-- Leaky post-activation: `r_{t+1} = r + dt(φ(W·r + input) - r)`
-- Linear dynamics: `x_{t+1} = W·x + input`
+- Discrete post-activation: $x_{t+1} = φ(W·x + input)$ (Paper 2)
+- Leaky pre-activation: $h_{t+1} = h + dt(-h + W·φ(h)+ input)$ (Paper 1)
+- Leaky post-activation: $r_{t+1} = r + dt(φ(W·r + input) - r)$
+- Linear dynamics: $x_{t+1} = W·x + input$
 
 ✂️ **Weight Pruning**
 - Top/bottom magnitude-based pruning
 - Study essential connectivity vs. sparsity
 - Non-destructive: returns new RNN, leaves original unchanged
 
-🎬 **Callbacks & Monitoring**
-- Track specific neuron subsamples per step
+🎬 **Recorders & Monitoring**
+- Record full trajectory or specific neuron subsamples
 - Compute mean/variance of state over time
 - Monitor fraction of active neurons
-- Zero-allocation callback integration
+- Combine multiple recorders with zero overhead
+
+📈 **Chaos Diagnostics**
+- Temporal autocorrelation for critical slowing down detection
+- Direct trajectory divergence (Euclidean distance between twin trajectories)
+
+🖼️ **Visualization**
+- Activity heatmaps, Lyapunov spectra, MLE transition curves
+- Autocorrelation decay and trajectory divergence plots (log-scale)
 
 ⚡ **Parallel Sweeps**
 - Threaded gain parameter sweeps
@@ -119,20 +127,22 @@ cd NewRNN && julia example_quickstart.jl
 ```
 HeavyRNN/
 ├── src/
-│   ├── HeavyRNN.jl       # Module entry point, exports
-│   ├── core.jl           # RNN struct, step!, run_simulation!
-│   ├── samplers.jl       # Weight sampler factories (Gaussian, α-stable)
-│   ├── analysis.jl       # Lyapunov spectrum, MLE, PR, DKY
-│   ├── pruning.jl        # Magnitude-based weight pruning
-│   ├── recorders.jl      # Recorder factories for run_simulation!
-│   └── sweeps.jl         # Parallel parameter sweep utilities
+│   ├── HeavyRNN.jl         # Module entry point, exports
+│   ├── types.jl            # RNN, DynamicsBundle, Quenched, Annealed structs
+│   ├── dynamics.jl         # step!, dynamics factories, check_jacobian
+│   ├── weights.jl          # Samplers, pruning, set_gain! (combined)
+│   ├── recorders.jl        # Recorder factories for run_simulation!
+│   ├── simulate.jl         # run_simulation!, _run_loop!, reset_state!
+│   ├── analysis.jl         # Lyapunov spectrum, MLE, PR, DKY, diagnostics
+│   ├── sweeps.jl           # Parallel parameter sweep utilities
+│   └── visualization.jl   # Plotting utilities (Plots.jl)
 ├── test/
-│   ├── test_simple.jl    # 13 comprehensive tests (all passing)
-│   └── runtests.jl       # Standard Julia test format
-├── Project.toml          # Dependencies (Julia stdlib only)
-├── TUTORIAL.md           # Detailed user guide
-├── example_quickstart.jl # Interactive demo
-└── README.md             # This file
+│   ├── test_simple.jl      # 15 standalone tests (all passing)
+│   └── runtests.jl         # 47 tests, standard Julia test runner
+├── Project.toml            # Dependencies (ForwardDiff, Plots + stdlib)
+├── TUTORIAL.md             # Detailed user guide
+├── example_quickstart.jl   # Interactive demo
+└── README.md               # This file
 ```
 
 ## API Overview
@@ -156,9 +166,11 @@ HeavyRNN/
 
 **Lyapunov Analysis:**
 - `compute_mle(rnn, T, warmup_T, wmode)` — Maximal Lyapunov exponent
-- `extract_lyapunov_spectrum(rnn, T, warmup_T, wmode; k)` — k largest exponents
-- `compute_participation_ratio(rnn, T, wmode; normalized)` — Network dimensionality
+- `extract_lyapunov_spectrum(rnn, T, warmup_T, wmode; k, inputs)` — k largest exponents (accepts constant vector inputs)
+- `compute_participation_ratio(trajectory)` — Intrinsic dimensionality from a pre-recorded trajectory matrix
 - `compute_lyapunov_dimension(spectrum)` — Kaplan-Yorke dimension
+- `compute_autocorrelation(trajectory, max_lag)` — Temporal autocorrelation for critical slowing down detection
+- `compute_trajectory_divergence(rnn, T, wmode; epsilon, inputs)` — Euclidean distance between reference and perturbed trajectories
 
 **Pruning:**
 - `prune!(W, frac, side)` — Zero out `frac` weights by magnitude (`:top` or `:bottom`)
@@ -180,11 +192,22 @@ HeavyRNN/
 **Sweeps:**
 - `threaded_gain_sweep(rnn, gains, T, warmup_T, wmode)` — Parallel MLE computation across gain values
 
+**Visualization:**
+- `plot_network_activity(trajectory; neurons=50)` — Heatmap of first N neurons over time
+- `plot_mle_transition(gains, mles, g_crit)` — MLE vs gain with critical gain marker
+- `plot_lyapunov_spectrum(spectrum)` — Scatter plot of sorted exponents with zero line
+- `plot_critical_slowing_down(autocorr; log_y=false)` — Autocorrelation decay curve
+- `plot_trajectory_divergence(distances)` — Log-scale divergence between trajectories
+
+**Jacobian Verification:**
+- `check_jacobian(rnn; ε=1e-5)` — Verify analytical Jacobian against finite differences
+
 ## Testing
 
 Run all tests:
 ```bash
-cd NewRNN && julia test_simple.jl
+cd NewRNN && julia --project=. test_simple.jl   # 15 standalone tests
+cd NewRNN && julia --project=. test/runtests.jl # 47 comprehensive tests
 ```
 
 Tests verify:
@@ -195,22 +218,24 @@ Tests verify:
 - ✅ Lévy α-stable sampler and parameter validation
 - ✅ Critical gain prediction (positive, finite, ordering)
 - ✅ Lyapunov spectrum extraction and MLE
-- ✅ Participation ratio computation
+- ✅ Participation ratio from recorded trajectory
 - ✅ Kaplan-Yorke dimension edge cases
 - ✅ Weight pruning fractions
 - ✅ Chaotic vs stable regime detection (MLE sign)
 - ✅ Pre-activation dynamics with external input
 - ✅ Custom input matrix support
+- ✅ Constant vector input (zero-allocation)
+- ✅ Jacobian verification (analytical vs finite-difference)
 
 ## References
 
 **Paper 1**: Sherf et al. (2025) "From Chaos to Coherence"
-- Continuous-time rate model: ẋ = -x + W·φ(x)
+- Continuous-time rate model: $ẋ = -x + W·φ(x)$
 - High-order cyclic correlations
 - Pre-activation semantics
 
 **Paper 2**: Xie et al. (2025) "Slow Transition to Low-Dimensional Chaos"
-- Discrete-time RNN: x_{t+1} = φ(W·x + input)
+- Discrete-time RNN: $x_{t+1} = φ(W·x + input)$
 - Lévy α-stable weight distributions
 - QR-based Lyapunov spectrum (Appendix C)
 
@@ -230,8 +255,9 @@ All measurements on Apple Silicon M1 Pro, Julia 1.10.
 1. **Zero-allocation hot loop** — Annealed weight resampling allocates ~0 bytes per step via pre-allocated buffers and in-place operations
 2. **Type-stable dispatch** — All callables (samplers, activations, dynamics) captured in type parameters for full compiler inlining
 3. **Flexible semantics** — Support both papers' dynamics models via stored callable, not dispatch tags
-4. **Standard library only** — No external dependencies; uses only LinearAlgebra, Statistics, Random (Julia stdlib)
-5. **Zero dynamic dispatch** — Factory functions return named inner functions (not anonymous) for type stability
+4. **GPU-compatible allocations** — `similar()` used throughout instead of hardcoded `Float64`, enabling CuArray support
+5. **Separation of concerns** — Modular file architecture: types, dynamics, weights, simulation, analysis, visualization each in dedicated files
+6. **Zero dynamic dispatch** — Factory functions return named inner functions (not anonymous) for type stability
 
 ## Contributing
 

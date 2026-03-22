@@ -1,0 +1,118 @@
+# simulate.jl — Simulation engine: run_simulation!, _run_loop!, reset_state!
+
+"""
+    reset_state!(rnn::RNN, state_init::Union{AbstractVector,Nothing}=nothing) -> nothing
+
+Reset the RNN state to zero (or to a provided initial state).
+
+# Arguments
+- `rnn::RNN`: The RNN to reset.
+- `state_init::Union{AbstractVector,Nothing}`: Optional initial state. If nothing, uses zeros.
+"""
+function reset_state!(rnn::RNN, state_init::Union{AbstractVector, Nothing} = nothing)
+    if state_init === nothing
+        rnn.state .= 0.0
+    else
+        if length(state_init) != rnn.N
+            error("state_init must have length N=$(rnn.N), got $(length(state_init))")
+        end
+        rnn.state .= state_init
+    end
+end
+
+"""
+    run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
+                    inputs=nothing, warmup_T=0, recorder=nothing) -> nothing
+
+Run the RNN for T timesteps. This is a pure function that only mutates the RNN state.
+All data collection is handled via the recorder closure.
+
+# Arguments
+- `rnn::RNN`: The RNN to simulate.
+- `T::Int`: Number of timesteps to run.
+- `wmode::Union{Quenched,Annealed}`: Weight mode dispatch (Quenched or Annealed).
+- `inputs::Union{Matrix,Vector,Nothing}`: Optional input.
+  - Matrix: N×T input matrix, one column per timestep.
+  - Vector: N-element constant input, reused at every timestep (zero allocation).
+  - Nothing: zero input is used.
+- `warmup_T::Int`: Number of warmup steps (not recorded). Default: 0.
+- `recorder::Union{Function, Tuple, AbstractVector, Nothing}`: Optional recorder to save state at each step.
+  - Function: Called as `recorder(state, t)` after warmup at each step.
+  - Tuple or AbstractVector of Functions: Automatically combined into a single recorder.
+  - Nothing: No recording (default).
+
+# Returns
+Always `nothing`. All output routing is via the provided recorder function.
+
+# Performance
+Uses function barriers to eliminate type-checking inside the hot loop.
+The specific loop method is selected via multiple dispatch before iteration begins.
+Tuple/Vector of recorders are auto-combined using `foreach` for compiler unrolling.
+"""
+function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
+                         inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
+                         warmup_T::Int = 0,
+                         recorder::Union{Function, Tuple, AbstractVector, Nothing} = nothing)
+    N = rnn.N
+
+    # Input validation
+    if inputs isa AbstractMatrix
+        if size(inputs, 1) != N || size(inputs, 2) != T
+            error("inputs matrix must be N×T = $(N)×$(T), got $(size(inputs))")
+        end
+    elseif inputs isa AbstractVector
+        if length(inputs) != N
+            error("inputs vector must have length N=$(N), got $(length(inputs))")
+        end
+    end
+
+    # Auto-combine multiple recorders if a collection is passed
+    actual_recorder = if recorder isa Tuple || recorder isa AbstractVector
+        combine_recorders(recorder...)
+    else
+        recorder
+    end
+
+    # Dispatch to the correct branch-free loop via multiple dispatch
+    _run_loop!(rnn, T, wmode, inputs, warmup_T, actual_recorder)
+
+    return nothing
+end
+
+# Function barrier: Nothing inputs case
+# Allocates _zero_input once outside the loop, on the same device and type as rnn.state
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    ::Nothing, warmup_T::Int, recorder)
+    _zero_input = similar(rnn.state)
+    fill!(_zero_input, 0)
+    for t in 1:T
+        step!(rnn, _zero_input, wmode)
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
+        end
+    end
+end
+
+# Function barrier: AbstractVector inputs case
+# Passes the same vector to step! at each iteration (zero allocation)
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    inputs::AbstractVector, warmup_T::Int, recorder)
+    for t in 1:T
+        step!(rnn, inputs, wmode)
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
+        end
+    end
+end
+
+# Function barrier: AbstractMatrix inputs case
+# Uses @view to pass one column per iteration
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    inputs::AbstractMatrix, warmup_T::Int, recorder)
+    for t in 1:T
+        step!(rnn, @view(inputs[:, t]), wmode)
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
+        end
+    end
+end

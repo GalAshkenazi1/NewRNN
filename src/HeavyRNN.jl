@@ -16,6 +16,7 @@ Supports two dynamics models:
 - **Lyapunov analysis**: Full spectrum via QR method, maximal exponent (MLE), Kaplan-Yorke dimension
 - **Dimensionality measures**: Participation ratio for intrinsic dimensionality
 - **Weight pruning**: Prune bottom or top fractions by magnitude for network analysis
+- **Visualization**: Ready-made plotting functions for activity, spectra, and chaos diagnostics
 
 ## Quick Start
 
@@ -31,17 +32,17 @@ sampler = make_symmetric_stable_sampler(alpha)
 rnn = RNN(N, g_crit, sampler, tanh)
 
 # Run 1000 steps and measure maximal Lyapunov exponent
-mle = compute_mle(rnn, 1000, 100, Quenched)
+mle = compute_mle(rnn, 1000, 100, Quenched())
 println("MLE: \$mle")
 
 # Compute Lyapunov dimension
-spectrum = extract_lyapunov_spectrum(rnn, 1000, 100, Quenched; k=10)
+spectrum = extract_lyapunov_spectrum(rnn, 1000, 100, Quenched(); k=10)
 d_ky = compute_lyapunov_dimension(spectrum)
 println("Kaplan-Yorke dimension: \$d_ky")
 
 # Prune and compare (zero bottom 95% of weights)
 rnn_pruned = with_pruned_weights(rnn, 0.95; mode=:bottom)
-mle_pruned = compute_mle(rnn_pruned, 1000, 100, Quenched)
+mle_pruned = compute_mle(rnn_pruned, 1000, 100, Quenched())
 println("MLE (top 5%): \$mle_pruned")
 ```
 """
@@ -50,52 +51,64 @@ module HeavyRNN
 using LinearAlgebra
 using Statistics
 using Random
+using ForwardDiff
+using Plots
 
-# Core RNN struct, dynamics factories, and simulation
-include("core.jl")
+# Type definitions: Quenched, Annealed, DynamicsBundle, RNN struct + primary constructor
+include("types.jl")
 
-# Weight sampler factories and critical gain prediction
-include("samplers.jl")
+# Step functions, dynamics factories, convenience constructor, Jacobian verification
+include("dynamics.jl")
 
-# Lyapunov spectrum, MLE, participation ratio, Kaplan-Yorke dimension
-include("analysis.jl")
-
-# Weight pruning utilities
-include("pruning.jl")
+# Weight samplers, pruning utilities, gain manipulation
+include("weights.jl")
 
 # Recorder factories for run_simulation!
 include("recorders.jl")
 
+# Simulation engine: run_simulation!, _run_loop!, reset_state!
+include("simulate.jl")
+
+# Lyapunov spectrum, MLE, participation ratio, autocorrelation, trajectory divergence
+include("analysis.jl")
+
 # Parallel parameter sweep utilities
 include("sweeps.jl")
 
-# Exported types
+# Plotting utilities
+include("visualization.jl")
+
+# ===== Exports =====
+
+# Types
 export Quenched, Annealed, RNN, DynamicsBundle
 
-# Exported core functions
+# Simulation
 export step!, run_simulation!, reset_state!, set_gain!
 
-# Exported dynamics factories
+# Dynamics factories
 export make_discrete_post_activation, make_leaky_pre_activation
 export make_leaky_post_activation, make_discrete_linear
+export check_jacobian
 
-# Exported sampler factories
+# Weight utilities (samplers + pruning)
 export make_gaussian_sampler, make_symmetric_stable_sampler, predict_critical_gain
+export prune!, with_pruned_weights
 
-# Exported analysis functions
+# Analysis
 export extract_lyapunov_spectrum, compute_mle
 export compute_participation_ratio, compute_lyapunov_dimension
 export compute_autocorrelation, compute_trajectory_divergence
-export check_jacobian
 
-# Exported pruning functions
-export prune!, with_pruned_weights
-
-# Exported recorder factories
+# Recorders
 export create_subsampler, create_macro_tracker, create_active_fraction_tracker
 export create_full_trajectory_recorder, combine_recorders
 
-# Exported sweep utilities
+# Sweeps
 export threaded_gain_sweep
+
+# Visualization
+export plot_network_activity, plot_mle_transition, plot_lyapunov_spectrum
+export plot_critical_slowing_down, plot_trajectory_divergence
 
 end

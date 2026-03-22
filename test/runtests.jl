@@ -142,12 +142,12 @@ using HeavyRNN
         N = 100
         alpha = 2.0  # Gaussian case
 
-        g_crit_gauss = predict_critical_gain(N, alpha; n_samples=100)
+        g_crit_gauss = predict_critical_gain(N, alpha; n_samples=2000)
         # For Gaussian (α=2), critical gain should be positive and reasonable
         @test 0.5 < g_crit_gauss < 1.5
 
-        # Heavy-tailed should give lower critical gain
-        g_crit_heavy = predict_critical_gain(N, 1.5; n_samples=100)
+        # Heavy-tailed should give lower critical gain (more samples for reliable ordering)
+        g_crit_heavy = predict_critical_gain(N, 1.5; n_samples=2000)
         @test g_crit_heavy < g_crit_gauss
     end
 

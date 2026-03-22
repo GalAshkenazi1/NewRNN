@@ -158,15 +158,20 @@ end
 
 Measures effective dimensionality. PR=1 → all activity in one mode, PR=N → fully dimensional.
 
+`compute_participation_ratio` is a pure function: record the trajectory first, then pass it in.
+
 ```julia
 reset_state!(rnn)
 T = 500
-pr = compute_participation_ratio(rnn, T, Quenched(); warmup_T=100, normalized=false)
+warmup_T = 100
+trajectory, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+pr = compute_participation_ratio(trajectory)
 println("Participation ratio: $(round(pr; digits=2)) / $N")
 
 # Normalized version ∈ [0, 1]
-reset_state!(rnn)
-pr_norm = compute_participation_ratio(rnn, T, Quenched(); warmup_T=100, normalized=true)
+pr_norm = pr / N
 println("Normalized PR: $(round(pr_norm; digits=3))")
 ```
 
@@ -362,7 +367,147 @@ println("Fraction of active neurons over time: ", active_frac[1:10])
 
 ---
 
-## 9. Parallel Parameter Sweeps
+## 9. Chaos Diagnostics
+
+Two direct signatures of chaos that complement Lyapunov analysis.
+
+### Critical Slowing Down (Temporal Autocorrelation)
+
+Near the edge of chaos, fluctuations persist longer — the autocorrelation decays slowly.
+Use this to detect the transition without computing a full Lyapunov spectrum.
+
+```julia
+N = 100
+rnn = RNN(N, 1.0, make_gaussian_sampler(), tanh)
+T = 500
+warmup_T = 100
+
+# Record trajectory, then compute autocorrelation of mean activity
+trajectory, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+autocorr = compute_autocorrelation(trajectory, 50)  # lags 0..50
+println("Autocorrelation at lag 1:  $(round(autocorr[2]; digits=4))")
+println("Autocorrelation at lag 10: $(round(autocorr[11]; digits=4))")
+# Near edge of chaos: slow decay (high values at large lags)
+# Deep in chaos: fast decay toward zero
+```
+
+### Direct Trajectory Divergence
+
+Measure how quickly two nearby initial conditions separate. Exponential growth confirms chaos.
+
+```julia
+reset_state!(rnn)
+
+# Returns ||x(t) - x'(t)||₂ for t = 1..T
+distances = compute_trajectory_divergence(rnn, 200, Quenched(); epsilon=1e-8)
+
+println("Initial distance:   $(distances[1])")
+println("Distance at t=100:  $(distances[100])")
+println("Distance at t=200:  $(distances[end])")
+# In a chaotic network: distances grow roughly exponentially
+# In a stable network: distances stay bounded or decay
+```
+
+### Combining diagnostics for the chaos transition
+
+```julia
+gains = [0.7, 0.9, 1.0, 1.1, 1.3]
+T = 300
+warmup_T = 100
+
+for g in gains
+    rnn_g = RNN(100, g, make_gaussian_sampler(), tanh)
+
+    # MLE
+    mle = compute_mle(rnn_g, T, warmup_T, Quenched())
+
+    # Autocorrelation persistence (lag-10 value)
+    traj, rec = create_full_trajectory_recorder(rnn_g.state, T - warmup_T)
+    run_simulation!(rnn_g, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+    autocorr = compute_autocorrelation(traj, 10)
+    ac10 = autocorr[11]
+
+    # Divergence at t=100
+    reset_state!(rnn_g)
+    dists = compute_trajectory_divergence(rnn_g, 100, Quenched())
+
+    println("g=$g | MLE=$(round(mle;digits=3)) | AC(10)=$(round(ac10;digits=3)) | div=$(round(dists[end];digits=4))")
+end
+```
+
+---
+
+## 10. Visualization
+
+All five plotting functions wrap `Plots.jl`. Call them directly on analysis outputs.
+
+### Network Activity Heatmap
+
+```julia
+rnn = RNN(100, 1.2, make_gaussian_sampler(), tanh)
+T = 200
+trajectory, rec = create_full_trajectory_recorder(rnn.state, T)
+run_simulation!(rnn, T, Quenched(); recorder=rec)
+
+p = plot_network_activity(trajectory; neurons=50)
+# display(p)  # in interactive sessions
+```
+
+### MLE vs Gain (Chaos Transition)
+
+```julia
+N = 100
+gains = 0.6:0.1:1.5
+rnn_base = RNN(N, 1.0, make_gaussian_sampler(), tanh)
+
+mles = threaded_gain_sweep(rnn_base, collect(gains), 300, 100, Quenched())
+g_crit = predict_critical_gain(N, 2.0)
+
+p = plot_mle_transition(collect(gains), mles, g_crit)
+# display(p)
+```
+
+### Lyapunov Spectrum
+
+```julia
+rnn = RNN(50, 1.3, make_gaussian_sampler(), tanh)
+reset_state!(rnn)
+spectrum = extract_lyapunov_spectrum(rnn, 300, 100, Quenched(); k=50)
+
+p = plot_lyapunov_spectrum(spectrum)
+# display(p)
+```
+
+### Critical Slowing Down
+
+```julia
+rnn = RNN(100, 1.0, make_gaussian_sampler(), tanh)
+T = 500
+trajectory, rec = create_full_trajectory_recorder(rnn.state, 400)
+run_simulation!(rnn, 500, Quenched(); warmup_T=100, recorder=rec)
+autocorr = compute_autocorrelation(trajectory, 60)
+
+p_lin = plot_critical_slowing_down(autocorr)               # linear y-axis
+p_log = plot_critical_slowing_down(autocorr; log_y=true)   # log y-axis
+# display(p_log)
+```
+
+### Trajectory Divergence
+
+```julia
+rnn = RNN(100, 1.3, make_gaussian_sampler(), tanh)  # chaotic
+reset_state!(rnn)
+distances = compute_trajectory_divergence(rnn, 200, Quenched())
+
+p = plot_trajectory_divergence(distances)
+# display(p)  # shows exponential growth on log scale
+```
+
+---
+
+## 11. Parallel Parameter Sweeps
 
 Compute Lyapunov exponents across multiple gain values in parallel.
 
@@ -416,9 +561,10 @@ Each thread gets an independent copy of `rnn_base`, so modifications are thread-
 
 ## Next Steps
 
-- Reproduce Paper 2, Fig. 2: MLE vs. gain for α ∈ {1.0, 1.5, 2.0} using `threaded_gain_sweep`
+- Reproduce Paper 2, Fig. 2: MLE vs. gain for α ∈ {1.0, 1.5, 2.0} using `threaded_gain_sweep` + `plot_mle_transition`
 - Measure how pruning affects PR and D_KY
 - Compare pre-activation vs. post-activation vs. leaky-post-activation chaos onset
-- Use callbacks to monitor state statistics and active neuron fractions
-- Study finite-size effects: how does g_crit scale with N?
-- Export trajectories for downstream analysis or visualization
+- Use `compute_autocorrelation` to locate the edge of chaos without computing the full Lyapunov spectrum
+- Use `compute_trajectory_divergence` to visualize sensitivity to initial conditions
+- Study finite-size effects: how does `g_crit` scale with N?
+- Combine `plot_critical_slowing_down` across multiple gain values to observe the transition signature
