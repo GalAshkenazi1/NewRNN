@@ -153,8 +153,18 @@ function compute_participation_ratio(trajectory::AbstractMatrix)
     # Compute N×N covariance matrix (transpose to get T×N, then cov computes covariance of columns)
     C = cov(trajectory', corrected=true)
     lambdas = eigvals(Symmetric(C))
-    lambdas = lambdas[lambdas .> 0]  # filter out numerical zeros
-    return sum(lambdas)^2 / sum(lambdas .^ 2)
+
+    # Filter out tiny negative numerical noise
+    lambdas = max.(lambdas, 0.0)
+
+    sum_sq = sum(lambdas .^ 2)
+
+    # Protect against division by zero (network collapsed to a fixed point)
+    if sum_sq < 1e-12
+        return 1.0
+    end
+
+    return sum(lambdas)^2 / sum_sq
 end
 
 # ===== Temporal autocorrelation =====
@@ -179,6 +189,11 @@ function compute_autocorrelation(trajectory::AbstractMatrix, max_lag::Int)
     T_len = length(mean_activity)
     mu = mean(mean_activity)
     var_act = var(mean_activity)
+
+    # Protect against division by zero (network collapsed to a fixed point)
+    if var_act < 1e-12
+        return ones(Float64, max_lag + 1)
+    end
 
     autocorr = zeros(Float64, max_lag + 1)
     for lag in 0:max_lag

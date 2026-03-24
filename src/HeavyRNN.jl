@@ -110,5 +110,6 @@ export threaded_gain_sweep
 # Visualization
 export plot_network_activity, plot_mle_transition, plot_lyapunov_spectrum
 export plot_critical_slowing_down, plot_trajectory_divergence
+export plot_network_norm
 
 end

@@ -24,7 +24,7 @@ println("="^60)
 # ============================================================================
 println("\n[1] Creating a 100-neuron RNN with Gaussian weights...")
 N = 100
-g = 1.0  # gain parameter
+g = 1.5  # gain parameter
 sampler = make_gaussian_sampler()
 rnn = RNN(N, g, sampler, tanh)
 println("    ✓ RNN created: N=$N, g=$g")
@@ -37,9 +37,17 @@ println("    Weight stats: mean=$(round(mean(rnn.W); digits=3)), std=$(round(std
 println("\n[2] Running Quenched simulation (frozen weights) for 200 steps...")
 T = 200
 warmup_T = 50
-trajectory = run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, record=true)
+
+start_vec = randn(N)
+reset_state!(rnn, start_vec)
+
+trajectory, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
 println("    ✓ Trajectory shape: $(size(trajectory))")
 println("    Final state norm: $(round(norm(trajectory[:, end]); digits=3))")
+
+p = plot_network_norm(trajectory)
+display(p)
 
 # ============================================================================
 # 3. Measure maximal Lyapunov exponent (MLE)
@@ -77,7 +85,7 @@ end
 # ============================================================================
 println("\n[5] Creating network with Lévy α-stable weights (α=1.5)...")
 alpha = 1.5
-sampler_levy = make_levy_sampler(alpha)
+sampler_levy = make_symmetric_stable_sampler(alpha)
 rnn_levy = RNN(N, 1.2, sampler_levy, tanh)
 println("    ✓ Lévy sampler: α=$alpha")
 println("    Weight stats: mean=$(round(mean(rnn_levy.W); digits=3)), std=$(round(std(rnn_levy.W); digits=3))")
@@ -91,8 +99,10 @@ println("    MLE (Lévy, g=1.2): $(round(mle_levy; digits=4))")
 # ============================================================================
 println("\n[6] Measuring network dimensionality...")
 reset_state!(rnn)
-pr = compute_participation_ratio(rnn, T_analysis, Quenched(); warmup_T=warmup_T, normalized=true)
-println("    ✓ Participation Ratio (normalized): $(round(pr; digits=3))")
+traj_pr, rec_pr = create_full_trajectory_recorder(rnn.state, T_analysis - warmup_T)
+run_simulation!(rnn, T_analysis, Quenched(); warmup_T=warmup_T, recorder=rec_pr)
+pr = compute_participation_ratio(traj_pr)
+println("    ✓ Participation Ratio: $(round(pr; digits=3))")
 
 spectrum = extract_lyapunov_spectrum(rnn, T_analysis, warmup_T, Quenched(); k=10)
 d_ky = compute_lyapunov_dimension(spectrum)
@@ -102,7 +112,7 @@ println("    ✓ Kaplan-Yorke dimension (top 10 exponents): $(round(d_ky; digits
 # 7. Weight pruning
 # ============================================================================
 println("\n[7] Weight pruning: keep only top 5% by magnitude...")
-rnn_pruned = with_pruned_weights(rnn, 0.05; mode=:top)
+rnn_pruned = with_pruned_weights(rnn, 0.95; mode=:bottom)
 reset_state!(rnn_pruned)
 mle_pruned = compute_mle(rnn_pruned, T_analysis, warmup_T, Quenched())
 println("    ✓ Original MLE: $(round(mle; digits=4))")

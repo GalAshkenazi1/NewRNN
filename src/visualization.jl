@@ -21,6 +21,16 @@ function plot_network_activity(trajectory::AbstractMatrix; neurons::Int = 50)
         color  = :viridis)
 end
 
+function plot_network_norm(trajectory::AbstractMatrix)
+    norms = vec(norm.(eachcol(trajectory), 2))
+    plot(norms,
+        xlabel = "Time step",
+        ylabel = "Norm",
+        title  = "Network State Norm",
+        legend = false)
+end
+
+
 """
     plot_mle_transition(gains, mles, g_crit::Float64) -> Plot
 
