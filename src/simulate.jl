@@ -31,9 +31,10 @@ All data collection is handled via the recorder closure.
 - `rnn::RNN`: The RNN to simulate.
 - `T::Int`: Number of timesteps to run.
 - `wmode::Union{Quenched,Annealed}`: Weight mode dispatch (Quenched or Annealed).
-- `inputs::Union{Matrix,Vector,Nothing}`: Optional input.
+- `inputs::Union{Matrix,Vector,Function,Nothing}`: Optional input.
   - Matrix: N×T input matrix, one column per timestep.
   - Vector: N-element constant input, reused at every timestep (zero allocation).
+  - Function: Called as `inputs(t)` at each timestep; should return an N-element vector.
   - Nothing: zero input is used.
 - `warmup_T::Int`: Number of warmup steps (not recorded). Default: 0.
 - `recorder::Union{Function, Tuple, AbstractVector, Nothing}`: Optional recorder to save state at each step.
@@ -50,7 +51,7 @@ The specific loop method is selected via multiple dispatch before iteration begi
 Tuple/Vector of recorders are auto-combined using `foreach` for compiler unrolling.
 """
 function run_simulation!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed};
-                         inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
+                         inputs::Union{AbstractMatrix, AbstractVector, Function, Nothing} = nothing,
                          warmup_T::Int = 0,
                          recorder::Union{Function, Tuple, AbstractVector, Nothing} = nothing)
     N = rnn.N
@@ -114,5 +115,35 @@ function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
         if recorder !== nothing && t > warmup_T
             recorder(rnn.state, t - warmup_T)
         end
+    end
+end
+
+# Function barrier: Function inputs case
+# Calls inputs(t) at each step to obtain the current input vector
+function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
+                    inputs::Function, warmup_T::Int, recorder)
+    for t in 1:T
+        curr_input = inputs(t)
+        step!(rnn, curr_input, wmode)
+        if recorder !== nothing && t > warmup_T
+            recorder(rnn.state, t - warmup_T)
+        end
+    end
+end
+
+"""
+    make_white_noise_input(N::Int, sigma::Float64) -> Function
+
+Creates a functional input that generates independent white noise at each timestep.
+Returns a function `(t) -> Vector` where each element is drawn from N(0, sigma^2).
+
+Uses a pre-allocated buffer updated in-place via `randn!` for zero per-step allocation.
+"""
+function make_white_noise_input(N::Int, sigma::Float64)
+    buf = zeros(Float64, N)
+    return (_) -> begin
+        randn!(buf)
+        buf .*= sigma
+        return buf
     end
 end

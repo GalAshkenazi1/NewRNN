@@ -84,7 +84,7 @@ include("visualization.jl")
 export Quenched, Annealed, RNN, DynamicsBundle
 
 # Simulation
-export step!, run_simulation!, reset_state!, set_gain!
+export step!, run_simulation!, reset_state!, set_gain!, make_white_noise_input
 
 # Dynamics factories
 export make_discrete_post_activation, make_leaky_pre_activation
@@ -94,6 +94,7 @@ export check_jacobian
 # Weight utilities (samplers + pruning)
 export make_gaussian_sampler, make_symmetric_stable_sampler, predict_critical_gain
 export prune!, with_pruned_weights
+export apply_sparsity!, make_bernoulli_gaussian_sampler
 
 # Analysis
 export extract_lyapunov_spectrum, compute_mle
@@ -103,6 +104,7 @@ export compute_autocorrelation, compute_trajectory_divergence
 # Recorders
 export create_subsampler, create_macro_tracker, create_active_fraction_tracker
 export create_full_trajectory_recorder, combine_recorders
+export create_strided_trajectory_recorder
 
 # Sweeps
 export threaded_gain_sweep

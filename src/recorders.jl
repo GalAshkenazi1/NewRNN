@@ -3,6 +3,34 @@
 using Statistics
 
 """
+    combine_recorders(recorders...) -> Function
+
+Combines multiple recorder functions into a single zero-allocation recorder.
+
+Uses `foreach` over a tuple, allowing the Julia compiler to unroll the calls
+and avoid dynamic dispatch overhead.
+
+# Example
+```julia
+hist, sub_rec = create_subsampler(rnn.state, [1, 2], 500)
+means, vars, mac_rec = create_macro_tracker(500)
+combined_rec = combine_recorders(sub_rec, mac_rec)
+run_simulation!(rnn, 600, Quenched(); warmup_T=100, recorder=combined_rec)
+```
+
+Alternatively, pass recorders as a tuple directly to `run_simulation!`:
+```julia
+run_simulation!(rnn, 600, Quenched(); warmup_T=100, recorder=(sub_rec, mac_rec))
+```
+"""
+function combine_recorders(recorders...)
+    function combined_recorder(state::AbstractVector, t::Int)
+        foreach(rec -> rec(state, t), recorders)
+    end
+    return combined_recorder
+end
+
+"""
     create_subsampler(state_prototype::AbstractVector, tracked_indices::Vector{Int}, T::Int) -> (Matrix, Function)
 
 Create a recorder that saves only specified indices of the RNN state at each step.
@@ -59,7 +87,7 @@ run_simulation!(rnn, 500, Quenched(); warmup_T=100, recorder=rec)
 function create_macro_tracker(T::Int)
     means = zeros(Float64, T)
     vars = zeros(Float64, T)
-    function recorder(state, t)
+    function recorder(state::AbstractVector, t::Int)
         means[t] = mean(state)
         vars[t] = var(state)
     end
@@ -93,7 +121,7 @@ run_simulation!(rnn, 500, Quenched(); warmup_T=100, recorder=rec)
 """
 function create_active_fraction_tracker(T::Int, epsilon::Float64 = 1e-4)
     active_frac = zeros(Float64, T)
-    function recorder(state, t)
+    function recorder(state::AbstractVector, t::Int)
         active_frac[t] = count(x -> abs(x) > epsilon, state) / length(state)
     end
     return active_frac, recorder
@@ -131,29 +159,34 @@ function create_full_trajectory_recorder(state_prototype::AbstractVector, T::Int
 end
 
 """
-    combine_recorders(recorders...) -> Function
+    create_strided_trajectory_recorder(state_prototype::AbstractVector, T::Int, stride::Int) -> (Matrix, Function)
 
-Combines multiple recorder functions into a single zero-allocation recorder.
+Creates a trajectory recorder that only saves the network state every `stride` timesteps.
+The returned matrix has dimensions `(N, floor(T / stride))`.
 
-Uses `foreach` over a tuple, allowing the Julia compiler to unroll the calls
-and avoid dynamic dispatch overhead.
+# Arguments
+- `state_prototype::AbstractVector`: A reference state to determine array device and type.
+- `T::Int`: Total number of recording steps (should be `T_simulation - warmup_T`).
+- `stride::Int`: Number of steps between recorded snapshots (must be >= 1).
 
 # Example
 ```julia
-hist, sub_rec = create_subsampler(rnn.state, [1, 2], 500)
-means, vars, mac_rec = create_macro_tracker(500)
-combined_rec = combine_recorders(sub_rec, mac_rec)
-run_simulation!(rnn, 600, Quenched(); warmup_T=100, recorder=combined_rec)
-```
-
-Alternatively, pass recorders as a tuple directly to `run_simulation!`:
-```julia
-run_simulation!(rnn, 600, Quenched(); warmup_T=100, recorder=(sub_rec, mac_rec))
+traj, rec = create_strided_trajectory_recorder(rnn.state, 1000, 10)
+run_simulation!(rnn, 1000, Quenched(); recorder=rec)
+# traj[:, k] contains the state at t = k * stride (k = 1, 2, ..., 100)
 ```
 """
-function combine_recorders(recorders...)
-    function combined_recorder(state::AbstractVector, t::Int)
-        foreach(rec -> rec(state, t), recorders)
+function create_strided_trajectory_recorder(state_prototype::AbstractVector, T::Int, stride::Int)
+    if stride < 1
+        error("Stride must be >= 1")
     end
-    return combined_recorder
+    n_steps = div(T, stride)
+    trajectory = similar(state_prototype, length(state_prototype), n_steps)
+    function recorder(state::AbstractVector, t::Int)
+        if t % stride == 0
+            idx = div(t, stride)
+            trajectory[:, idx] .= state
+        end
+    end
+    return trajectory, recorder
 end

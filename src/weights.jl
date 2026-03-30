@@ -225,3 +225,37 @@ function with_pruned_weights(rnn::RNN, frac::Float64; mode::Symbol = :bottom)
 
     return rnn_new
 end
+
+# ===== Sparsity utilities =====
+
+"""
+    apply_sparsity!(W::AbstractMatrix, p::Float64) -> nothing
+
+Randomly zero out elements of W such that each element has probability `p` of remaining non-zero.
+Scales the remaining elements by `1/sqrt(p)` to preserve the overall variance and network gain.
+"""
+function apply_sparsity!(W::AbstractMatrix, p::Float64)
+    if !(0.0 < p <= 1.0)
+        error("Sparsity probability p must be in (0, 1]")
+    end
+    mask = rand(size(W)...) .< p
+    W .*= mask
+    W ./= sqrt(p)
+    return nothing
+end
+
+"""
+    make_bernoulli_gaussian_sampler(p::Float64) -> Function
+
+Returns a sampler that generates a sparse Bernoulli-Gaussian weight matrix.
+Each connection exists with probability `p` and its non-zero values follow a Gaussian
+distribution scaled to maintain the overall gain `g`.
+"""
+function make_bernoulli_gaussian_sampler(p::Float64)
+    gaussian_sampler! = make_gaussian_sampler()
+    function bg_sampler!(W::AbstractMatrix, N::Int, g::Float64)
+        gaussian_sampler!(W, N, g)
+        apply_sparsity!(W, p)
+    end
+    return bg_sampler!
+end
