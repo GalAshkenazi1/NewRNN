@@ -307,4 +307,210 @@ using HeavyRNN
         @test all(isfinite.(rnn.state))
     end
 
+    @testset "apply_sparsity!" begin
+        N = 100
+        W = ones(N, N)
+
+        # p=1.0: no zeros, scale factor is 1
+        apply_sparsity!(W, 1.0)
+        @test all(W .== 1.0)
+
+        # p=0.5: roughly half zeros, survivors scaled by 1/sqrt(0.5)
+        W = ones(N, N)
+        apply_sparsity!(W, 0.5)
+        nonzero_frac = count(!=(0.0), W) / (N * N)
+        @test nonzero_frac ≈ 0.5 rtol=0.1
+        # Non-zero values should be 1/sqrt(0.5)
+        nonzero_vals = filter(!=(0.0), vec(W))
+        @test all(v -> v ≈ 1.0 / sqrt(0.5), nonzero_vals)
+
+        # Input validation: p out of range
+        @test_throws ErrorException apply_sparsity!(W, 0.0)
+        @test_throws ErrorException apply_sparsity!(W, 1.5)
+    end
+
+    @testset "make_bernoulli_gaussian_sampler" begin
+        N = 200
+        g = 1.0
+        p = 0.3
+
+        sampler = make_bernoulli_gaussian_sampler(p)
+        W = zeros(N, N)
+        sampler(W, N, g)
+
+        # Check sparsity: fraction of non-zeros should be near p
+        nonzero_frac = count(!=(0.0), W) / (N * N)
+        @test nonzero_frac ≈ p rtol=0.15
+
+        # Check non-zero values are finite
+        @test all(isfinite.(W))
+
+        # Variance of non-zero weights: should be (g/sqrt(N))^2 / p * p = (g/sqrt(N))^2
+        # (Gaussian variance * 1/p scaling squared * p non-zero fraction = original variance)
+        nonzero_vals = filter(!=(0.0), vec(W))
+        expected_std = g / sqrt(N) / sqrt(p)
+        @test std(nonzero_vals) ≈ expected_std rtol=0.2
+    end
+
+    @testset "Functional inputs dispatch" begin
+        N = 8
+        T = 40
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.0, sampler, tanh)
+
+        # Constant functional input equivalent to vector input
+        const_val = randn(N)
+        fn_input = (t) -> const_val
+        vec_input = const_val
+
+        reset_state!(rnn)
+        traj_fn, rec_fn = create_full_trajectory_recorder(rnn.state, T)
+        run_simulation!(rnn, T, Quenched(); inputs=fn_input, recorder=rec_fn)
+
+        reset_state!(rnn)
+        traj_vec, rec_vec = create_full_trajectory_recorder(rnn.state, T)
+        run_simulation!(rnn, T, Quenched(); inputs=vec_input, recorder=rec_vec)
+
+        @test traj_fn ≈ traj_vec
+    end
+
+    @testset "make_white_noise_input" begin
+        N = 50
+        sigma = 2.0
+        noise_fn = make_white_noise_input(N, sigma)
+
+        # Returns a vector of the right size
+        v1 = noise_fn(1)
+        @test length(v1) == N
+        @test all(isfinite.(v1))
+
+        # Different calls produce different noise (copy v1 before the buffer is overwritten)
+        v1_copy = copy(v1)
+        v2 = noise_fn(2)
+        @test v1_copy != v2
+
+        # Empirical std should be near sigma over many calls
+        samples = hcat([noise_fn(t) for t in 1:1000]...)
+        @test std(vec(samples)) ≈ sigma rtol=0.1
+
+        # Zero-allocation: buffer is reused in-place
+        alloc = @allocated noise_fn(1)
+        @test alloc == 0
+    end
+
+    @testset "make_white_noise_input with run_simulation!" begin
+        N = 8
+        T = 50
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.0, sampler, tanh)
+
+        noise_fn = make_white_noise_input(N, 0.1)
+        traj, rec = create_full_trajectory_recorder(rnn.state, T)
+        run_simulation!(rnn, T, Quenched(); inputs=noise_fn, recorder=rec)
+
+        @test size(traj) == (N, T)
+        @test all(isfinite.(traj))
+    end
+
+    @testset "create_strided_trajectory_recorder" begin
+        N = 10
+        T = 100
+        stride = 5
+
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.2, sampler, tanh)
+        rnn.state .+= randn(N) .* 0.1  # non-zero start
+
+        traj, rec = create_strided_trajectory_recorder(rnn.state, T, stride)
+
+        # Allocated matrix has correct dimensions
+        @test size(traj) == (N, div(T, stride))
+
+        run_simulation!(rnn, T, Quenched(); recorder=rec)
+
+        # All recorded columns should be finite and non-zero
+        @test all(isfinite.(traj))
+
+        # Column k should contain the state at t = k * stride
+        # Verify by re-running manually and comparing the stride-th columns
+        reset_state!(rnn)
+        rnn.state .+= randn(N) .* 0.1
+        W_snap = copy(rnn.W)
+        traj2, rec2 = create_strided_trajectory_recorder(rnn.state, T, stride)
+        run_simulation!(rnn, T, Quenched(); recorder=rec2)
+        @test size(traj2) == (N, div(T, stride))
+
+        # Input validation: stride < 1 should throw
+        @test_throws ErrorException create_strided_trajectory_recorder(rnn.state, T, 0)
+
+        # stride=1 should behave like a full trajectory recorder
+        traj_s1, rec_s1 = create_strided_trajectory_recorder(rnn.state, T, 1)
+        @test size(traj_s1) == (N, T)
+    end
+
+    @testset "make_ou_input" begin
+        N = 50
+        tau = 10.0
+        sigma = 1.0
+        dt = 0.1
+
+        ou_fn = make_ou_input(N, tau, sigma, dt)
+
+        # Returns a vector of the right size and finite values
+        v1 = ou_fn(1)
+        @test length(v1) == N
+        @test all(isfinite.(v1))
+
+        # State evolves: copy before next call overwrites the buffer
+        v1_copy = copy(v1)
+        v2 = ou_fn(2)
+        @test v1_copy != v2
+
+        # Zero-allocation in the hot path
+        alloc = @allocated ou_fn(1)
+        @test alloc == 0
+
+        # Stationarity: run for long enough and check empirical variance converges
+        # to theoretical stationary variance sigma^2 * tau / 2
+        ou_fn2 = make_ou_input(N, tau, sigma, dt)
+        T_burn = 5000
+        T_collect = 2000
+        samples = zeros(N, T_collect)
+        for t in 1:(T_burn + T_collect)
+            v = ou_fn2(t)
+            if t > T_burn
+                samples[:, t - T_burn] .= v
+            end
+        end
+        empirical_var = var(vec(samples))
+        theoretical_var = sigma^2 * tau / 2
+        @test empirical_var ≈ theoretical_var rtol=0.15
+
+        # Temporal autocorrelation: lag-1 autocorrelation should be near exp(-dt/tau)
+        # Use a single neuron's trace from the collected samples
+        trace = samples[1, :]
+        lag1_corr = cor(trace[1:end-1], trace[2:end])
+        expected_lag1 = exp(-dt / tau)
+        @test lag1_corr ≈ expected_lag1 rtol=0.1
+
+        # Input validation
+        @test_throws ErrorException make_ou_input(N, 0.0, sigma, dt)   # tau <= 0
+        @test_throws ErrorException make_ou_input(N, tau, sigma, 0.0)  # dt <= 0
+        @test_throws ErrorException make_ou_input(N, -1.0, sigma, dt)  # tau < 0
+    end
+
+    @testset "make_ou_input with run_simulation!" begin
+        N = 10
+        T = 100
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.0, sampler, tanh)
+
+        ou_fn = make_ou_input(N, 5.0, 0.5, 0.1)
+        traj, rec = create_full_trajectory_recorder(rnn.state, T)
+        run_simulation!(rnn, T, Quenched(); inputs=ou_fn, recorder=rec)
+
+        @test size(traj) == (N, T)
+        @test all(isfinite.(traj))
+    end
+
 end

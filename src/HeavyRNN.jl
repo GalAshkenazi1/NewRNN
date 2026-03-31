@@ -84,7 +84,7 @@ include("visualization.jl")
 export Quenched, Annealed, RNN, DynamicsBundle
 
 # Simulation
-export step!, run_simulation!, reset_state!, set_gain!, make_white_noise_input
+export step!, run_simulation!, reset_state!, set_gain!, make_white_noise_input, make_ou_input
 
 # Dynamics factories
 export make_discrete_post_activation, make_leaky_pre_activation

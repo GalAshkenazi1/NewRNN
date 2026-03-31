@@ -118,6 +118,8 @@ function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
     end
 end
 
+# ===== Function inputs case =====
+
 # Function barrier: Function inputs case
 # Calls inputs(t) at each step to obtain the current input vector
 function _run_loop!(rnn::RNN, T::Int, wmode::Union{Quenched,Annealed},
@@ -145,5 +147,57 @@ function make_white_noise_input(N::Int, sigma::Float64)
         randn!(buf)
         buf .*= sigma
         return buf
+    end
+end
+
+"""
+    make_ou_input(N::Int, tau::Float64, sigma::Float64, dt::Float64) -> Function
+
+Creates a functional input that generates an Ornstein-Uhlenbeck (Red Noise) process.
+The process has a correlation time `tau` and noise magnitude `sigma`.
+
+The state is integrated via the Euler-Maruyama scheme:
+    x(t+dt) = x(t) - (dt/τ) * x(t) + σ * sqrt(dt) * ξ,  ξ ~ N(0, 1)
+
+The stationary variance is `sigma^2 * tau / 2` (in continuous time), approached
+as the process runs. The autocorrelation decays as `exp(-|Δt| / tau)`.
+
+Returns a closure `(_) -> state` that updates and returns the N-dimensional OU state
+vector in-place at each call. Both the OU state and white noise buffers are
+pre-allocated outside the closure to ensure zero per-step allocations.
+
+# Arguments
+- `N::Int`: Dimensionality of the noise vector.
+- `tau::Float64`: Correlation time (mean-reversion timescale, must be > 0).
+- `sigma::Float64`: Noise magnitude (diffusion coefficient).
+- `dt::Float64`: Integration timestep (must be > 0 and < tau for stability).
+"""
+function make_ou_input(N::Int, tau::Float64, sigma::Float64, dt::Float64)
+    if tau <= 0.0
+        error("tau must be > 0, got $tau")
+    end
+    if dt <= 0.0
+        error("dt must be > 0, got $dt")
+    end
+
+    # Internal state of the OU process (initialized at zero = process mean)
+    ou_state = zeros(Float64, N)
+    # Pre-allocated buffer for the white noise component ξ
+    noise_buf = zeros(Float64, N)
+
+    # Pre-compute loop constants to avoid redundant arithmetic inside the hot path
+    decay_factor = dt / tau
+    diffusion_factor = sigma * sqrt(dt)
+
+    return (_) -> begin
+        # Generate standard normal noise in-place
+        randn!(noise_buf)
+
+        # Euler-Maruyama update: x += -decay*x + diffusion*ξ
+        @simd for i in 1:N
+            @inbounds ou_state[i] += -decay_factor * ou_state[i] + diffusion_factor * noise_buf[i]
+        end
+
+        return ou_state
     end
 end
