@@ -107,7 +107,7 @@ export create_full_trajectory_recorder, combine_recorders
 export create_strided_trajectory_recorder
 
 # Sweeps
-export threaded_gain_sweep
+export threaded_gain_sweep, run_scaling_experiment
 
 # Visualization
 export plot_network_activity, plot_mle_transition, plot_lyapunov_spectrum
