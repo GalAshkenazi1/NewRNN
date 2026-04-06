@@ -105,9 +105,9 @@ function predict_critical_gain(N::Int, alpha::Float64; n_samples::Int = 1000)
     zj_buffer = zeros(Float64, N, 1)  # Use a matrix (N×1) instead of vector
 
     for i in 1:n_samples
-        # Draw N samples from L_α(1) by sampling with g=√N (cancels √N in sampler scaling)
-        # The sampler fills with N(0, (g/√N)²), so with g=√N we get N(0,1)
-        sampler(zj_buffer, N, sqrt(Float64(N)))
+        # Draw N samples from L_α(1).
+
+        sampler(zj_buffer, N, float64(N)^(1/alpha)) # Scale by N^(1/α) to get unit scale
         zj_vec = vec(zj_buffer)  # Convert to vector for easier computation
         zj_abs_alpha = abs.(zj_vec) .^ alpha
 
