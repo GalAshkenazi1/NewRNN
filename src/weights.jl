@@ -47,11 +47,6 @@ function make_symmetric_stable_sampler(alpha::Float64)
         error("alpha must be in (0, 2], got $alpha")
     end
 
-    # Special case: α=2 is Gaussian
-    if alpha ≈ 2.0
-        return make_gaussian_sampler()  # Use Gaussian for numerical stability
-    end
-
     function symmetric_stable_sampler!(W::AbstractMatrix, N::Int, g::Float64)
         σ = g / (N ^ (1/alpha))
         # Batch-generate all random numbers upfront for SIMD vectorization
@@ -107,7 +102,7 @@ function predict_critical_gain(N::Int, alpha::Float64; n_samples::Int = 1000)
     for i in 1:n_samples
         # Draw N samples from L_α(1).
 
-        sampler(zj_buffer, N, float64(N)^(1/alpha)) # Scale by N^(1/α) to get unit scale
+        sampler(zj_buffer, N, Float64(N)^(1/alpha)) # Scale by N^(1/α) to get unit scale
         zj_vec = vec(zj_buffer)  # Convert to vector for easier computation
         zj_abs_alpha = abs.(zj_vec) .^ alpha
 
