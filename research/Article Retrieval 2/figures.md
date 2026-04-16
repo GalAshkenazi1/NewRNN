@@ -53,7 +53,7 @@ A graph of the Maximum Lyapunov Exponent as function of the gain (g), computed o
 
 The curves in the graph show mean across 10 trials. The relevant `function: compute_mle(rnn::RNN, T::Int warmup_T::Int, wmode::Union{Quenched,Annealed};inputs=nothing, dt::Float64=0.1)`.
 
-There should be no input, but the systems can't strat on the 0-vectroe (it'll stay there).
+There should be no input, but the systems can't start on the 0-vector. (it'll stay there).
 
 ## Parameters
 - N: (A) 1000, (B) 3000, (C) 10000
@@ -69,3 +69,5 @@ Distributions of top 100 Lyapunov exponents for varying alphas.
 x-axis (exponents) truncated at the left to omit near-zero tails for clarity. Y-axis is the probability density.
 
 The curves in the graph show mean across 10 trials.
+
+# Figure 3B
