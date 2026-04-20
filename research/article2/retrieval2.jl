@@ -5,27 +5,30 @@ Reconstruction of figures from:
 "Slow Transition to Low-Dimensional Chaos in Heavy-Tailed Recurrent Neural Networks"
 Xie et al., 2025
 
-Figures:
-  1A  — Predicted critical gain g* vs N for α ∈ {1.0, 1.5, 2.0}
-  1B  — Fraction of small final-state components vs g, tanh net, N = 3000
-  1C  — Same as 1B, N = 100
-  2   — MLE vs g for N ∈ {1000, 3000, 10000}, mean across 10 trials (quenched, tanh)
-  3A  — Distribution of top-100 Lyapunov exponents for α ∈ {0.5, 1.0, 1.5, 2.0}
+Figures implemented:
+  1A       — Predicted g* vs N
+  1B/1C    — Fraction of small components vs g
+  2        — MLE vs g, N ∈ {1000, 3000, 10000}, ±1 std (quenched, tanh)
+  3A       — PDF of top-100 Lyapunov exponents, g = g* per α, ±1 std
+  3B       — Lyapunov dimension vs g, ±1 std
+  3C       — Participation ratio vs g, ±1 std
+  4        — MLE vs g, α ∈ {0.5,1.0,1.5,2.0} (no input)
+  5        — MLE vs g, α ∈ {0.5,1.0,1.5,2.0} (noisy input, σ=0.1)
+  6A/B/C   — 3A/3B/3C with noisy input
+  9/10     — Robustness of MLE (no input / noisy), N=1000, 3 panels
+  11/12    — Robustness of Lyapunov PDF (no input / noisy), 3 panels
+  13/14    — Robustness of Lyapunov dimension (no input / noisy), 3 panels
+  15/16    — Robustness of participation ratio (no input / noisy), 3 panels
 
-RNN dynamics (all figures):
-  x_i(t+1) = φ( Σ_j W_ij x_j(t) + I_i(t) )
-  with post-activation discrete map (make_discrete_post_activation(tanh)).
-
-Usage:
-  julia retrieval2.jl          # run all figures
-  julia retrieval2.jl 1A       # run only Figure 1A
-  julia retrieval2.jl 2        # run only Figure 2
-  julia retrieval2.jl 1A 3A    # run Figure 1A then Figure 3A
-  julia retrieval2.jl 1        # run Figures 1A + 1B + 1C
+Usage (CLI):
+  julia retrieval2.jl               # all figures
+  julia retrieval2.jl 1A            # only Figure 1A
+  julia retrieval2.jl 2             # only Figure 2
+  julia retrieval2.jl 1A 3A 3B      # multiple figures
 
 REPL / VS Code interactive:
-  include("retrieval2.jl")     # loads all functions, does NOT execute
-  run_fig_1A()                 # call any figure directly
+  include("retrieval2.jl")          # loads all functions, does NOT execute
+  run_fig_1A()
 """
 
 # ─── Environment ──────────────────────────────────────────────────────────────
@@ -35,32 +38,42 @@ Pkg.activate(joinpath(@__DIR__, "..", ".."))
 using HeavyRNN
 using Dates
 using Random
+using Serialization
 using Statistics
 using Plots
 
-const OUTPUT_DIR = @__DIR__
-savepath(name) = joinpath(OUTPUT_DIR, name)
+# ─── Output directories ───────────────────────────────────────────────────────
+const OUTPUT_DIR  = @__DIR__
+
+# ← Change this string to name a run. All outputs (PNGs + data + seeds.txt)
+#   will be written to figures/<RUN_NAME>/
+const RUN_NAME    = "default"
+
+const FIGURES_DIR = joinpath(OUTPUT_DIR, "figures", RUN_NAME)
+mkpath(FIGURES_DIR)
+
+savepath(name) = joinpath(FIGURES_DIR, name)
+
+"""Save raw data (pre-plot arrays) alongside the PNG for reproducibility."""
+function save_data(name::String, data)
+    serialize(savepath(name * ".jls"), data)
+end
 
 # ─── Color conventions (figures.md) ───────────────────────────────────────────
-#   alpha: 2.0 → pink | 1.5 → cyan | 1.0 → yellow | 0.5 → blue
-#   annealed → orange | quenched → blue
 const ALPHA_COLORS   = Dict(2.0 => :pink, 1.5 => :cyan, 1.0 => :yellow, 0.5 => :blue)
 const ANNEALED_COLOR = :orange
 const QUENCHED_COLOR = :blue
 
 # ─── Reproducibility ──────────────────────────────────────────────────────────
-# figure_seed(label) derives a deterministic UInt32 seed from MASTER_SEED + label.
-# Order-independent: the same seed is returned for a given label regardless of
-# which other figures are run. Seeds are appended to seeds.txt for audit.
-# Note: Julia's hash() is stable within a minor version but not across major versions.
 const MASTER_SEED = 42
 const SEED_FILE   = savepath("seeds.txt")
 
 """
     figure_seed(label) -> UInt32
 
-Return a deterministic, order-independent seed for `label` derived from MASTER_SEED.
-Appends `label = seed` to seeds.txt as an audit log entry.
+Deterministic, order-independent seed derived from MASTER_SEED + label via
+Julia's built-in chained hash (zero allocation). Appends to seeds.txt audit log.
+Note: hash() is stable within a Julia minor version.
 """
 function figure_seed(label::String)::UInt32
     s = UInt32(hash(label, hash(MASTER_SEED)) & 0xFFFFFFFF)
@@ -70,17 +83,21 @@ end
 
 
 # ════════════════════════════════════════════════════════════════════════════════
-# Shared helpers (module-level: pure functions used by multiple figures)
+# Shared compute helpers
 # ════════════════════════════════════════════════════════════════════════════════
 
-"""
-Compute the fraction of final-state components |x_i| <= ε after T steps for a
-tanh RNN, as a function of gain g.
+"""Predict g* for each α at network size N. Seeds internally."""
+function _compute_g_crits(N::Int, alphas::Vector{Float64}; n_samples::Int = 500)
+    return Dict{Float64, Float64}(α => begin
+        Random.seed!(figure_seed("gcrit_N$(N)_α$(α)"))
+        predict_critical_gain(N, α; n_samples = n_samples)
+    end for α in alphas)
+end
 
-Returns (ann_frac, qch_fracs, qch_mean) where:
-  ann_frac   : length(gains) vector  — annealed, one run per g
-  qch_fracs  : length(gains) × n_real matrix — individual quenched realizations
-  qch_mean   : length(gains) vector  — mean over quenched realizations
+"""
+Compute the fraction of final-state components |x_i| <= ε after T steps
+as a function of gain g (tanh dynamics, annealed + quenched).
+Returns (ann_frac, qch_fracs, qch_mean).
 """
 function compute_small_fractions(N::Int, α::Float64, T::Int, ε::Float64,
                                   n_real::Int, gains::AbstractVector{<:Real})
@@ -88,7 +105,6 @@ function compute_small_fractions(N::Int, α::Float64, T::Int, ε::Float64,
     dynamics = make_discrete_post_activation(tanh)
     ng = length(gains)
 
-    # Annealed: one simulation per gain value
     ann_frac = Vector{Float64}(undef, ng)
     for (gi, g) in enumerate(gains)
         rnn = RNN(N, Float64(g), sampler, dynamics)
@@ -97,7 +113,6 @@ function compute_small_fractions(N::Int, α::Float64, T::Int, ε::Float64,
         ann_frac[gi] = mean(abs.(rnn.state) .<= ε)
     end
 
-    # Quenched: n_real independent realizations, each with a fresh W
     qch_fracs = Matrix{Float64}(undef, ng, n_real)
     for r in 1:n_real
         for (gi, g) in enumerate(gains)
@@ -108,101 +123,309 @@ function compute_small_fractions(N::Int, α::Float64, T::Int, ε::Float64,
         end
     end
 
-    return ann_frac, qch_fracs, vec(mean(qch_fracs; dims=2))
+    return ann_frac, qch_fracs, vec(mean(qch_fracs; dims = 2))
 end
+
+"""
+MLE vs g sweep. Returns Dict{α => (mean_mle, std_mle)} over gains.
+
+- noise_sigma: if provided, pre-generates an N×T Gaussian noise matrix (σ=noise_sigma)
+  per RNN evaluation and passes it as inputs to compute_mle.
+"""
+function _compute_mle_sweep(N::Int, alphas::Vector{Float64},
+                             gains::AbstractVector{Float64},
+                             T::Int, K::Int, n_trials::Int, label::String;
+                             noise_sigma::Union{Float64, Nothing} = nothing)
+    warmup  = T - K
+    results = Dict{Float64, Tuple{Vector{Float64}, Vector{Float64}}}()
+
+    for α in alphas
+        sampler  = make_symmetric_stable_sampler(α)
+        dynamics = make_discrete_post_activation(tanh)
+        mle_mat  = zeros(Float64, length(gains), n_trials)
+
+        for trial in 1:n_trials
+            Random.seed!(figure_seed("$(label)_α$(α)_trial$(trial)"))
+            for (gi, g) in enumerate(gains)
+                rnn = RNN(N, g, sampler, dynamics)
+                reset_state!(rnn, randn(N))
+                inputs = noise_sigma === nothing ? nothing : randn(N, T) .* noise_sigma
+                mle_mat[gi, trial] = compute_mle(rnn, T, warmup, Quenched(); inputs = inputs)
+            end
+        end
+
+        results[α] = (vec(mean(mle_mat; dims = 2)), vec(std(mle_mat; dims = 2)))
+    end
+
+    return results
+end
+
+"""
+Lyapunov dimension vs g sweep. Returns Dict{α => (mean_dim, std_dim)} over gains.
+
+- k_spec: number of exponents computed (determines maximum representable dimension).
+"""
+function _compute_lyap_dim_sweep(N::Int, alphas::Vector{Float64},
+                                  gains::AbstractVector{Float64},
+                                  T::Int, K::Int, n_trials::Int, label::String;
+                                  noise_sigma::Union{Float64, Nothing} = nothing,
+                                  k_spec::Int = min(N, 200))
+    warmup  = T - K
+    results = Dict{Float64, Tuple{Vector{Float64}, Vector{Float64}}}()
+
+    for α in alphas
+        sampler  = make_symmetric_stable_sampler(α)
+        dynamics = make_discrete_post_activation(tanh)
+        dim_mat  = zeros(Float64, length(gains), n_trials)
+
+        for trial in 1:n_trials
+            Random.seed!(figure_seed("$(label)_α$(α)_trial$(trial)"))
+            for (gi, g) in enumerate(gains)
+                rnn = RNN(N, g, sampler, dynamics)
+                reset_state!(rnn, randn(N))
+                inputs = noise_sigma === nothing ? nothing : randn(N, T) .* noise_sigma
+                spec = extract_lyapunov_spectrum(rnn, T, warmup, Quenched();
+                                                  inputs = inputs, k = k_spec)
+                dim_mat[gi, trial] = compute_lyapunov_dimension(spec)
+            end
+        end
+
+        results[α] = (vec(mean(dim_mat; dims = 2)), vec(std(dim_mat; dims = 2)))
+    end
+
+    return results
+end
+
+"""
+Participation ratio vs g sweep. Returns Dict{α => (mean_pr, std_pr)} over gains.
+
+Uses create_full_trajectory_recorder to record the last K steps, then
+compute_participation_ratio on the resulting trajectory.
+run_simulation! accepts a Function for inputs, so make_white_noise_input works directly.
+"""
+function _compute_pr_sweep(N::Int, alphas::Vector{Float64},
+                            gains::AbstractVector{Float64},
+                            T::Int, K::Int, n_trials::Int, label::String;
+                            noise_sigma::Union{Float64, Nothing} = nothing)
+    warmup  = T - K
+    results = Dict{Float64, Tuple{Vector{Float64}, Vector{Float64}}}()
+
+    for α in alphas
+        sampler  = make_symmetric_stable_sampler(α)
+        dynamics = make_discrete_post_activation(tanh)
+        pr_mat   = zeros(Float64, length(gains), n_trials)
+
+        for trial in 1:n_trials
+            Random.seed!(figure_seed("$(label)_α$(α)_trial$(trial)"))
+            for (gi, g) in enumerate(gains)
+                rnn = RNN(N, g, sampler, dynamics)
+                reset_state!(rnn, randn(N))
+                traj, rec = create_full_trajectory_recorder(rnn.state, K)
+                inputs = noise_sigma === nothing ? nothing :
+                         make_white_noise_input(N, noise_sigma)
+                run_simulation!(rnn, T, Quenched();
+                                inputs = inputs, warmup_T = warmup, recorder = rec)
+                pr_mat[gi, trial] = compute_participation_ratio(traj)
+            end
+        end
+
+        results[α] = (vec(mean(pr_mat; dims = 2)), vec(std(pr_mat; dims = 2)))
+    end
+
+    return results
+end
+
+"""
+Compute Lyapunov spectrum PDF data for varying α, each at its own g* (g_per_alpha dict).
+Returns Dict{α => Matrix(k_top × n_trials)} of raw exponent arrays.
+"""
+function _compute_spectrum_pdf(N::Int, alphas::Vector{Float64},
+                                g_per_alpha::Dict{Float64, Float64},
+                                T::Int, K::Int, n_trials::Int, label::String;
+                                noise_sigma::Union{Float64, Nothing} = nothing,
+                                k_top::Int = 100)
+    warmup     = T - K
+    all_spectra = Dict{Float64, Matrix{Float64}}()
+
+    for α in alphas
+        sampler    = make_symmetric_stable_sampler(α)
+        dynamics   = make_discrete_post_activation(tanh)
+        all_trials = zeros(Float64, k_top, n_trials)
+        g          = g_per_alpha[α]
+
+        for trial in 1:n_trials
+            Random.seed!(figure_seed("$(label)_α$(α)_trial$(trial)"))
+            rnn = RNN(N, g, sampler, dynamics)
+            reset_state!(rnn, randn(N))
+            inputs = noise_sigma === nothing ? nothing : randn(N, T) .* noise_sigma
+            spec = extract_lyapunov_spectrum(rnn, T, warmup, Quenched();
+                                              inputs = inputs, k = k_top)
+            all_trials[:, trial] .= spec
+        end
+
+        all_spectra[α] = all_trials
+    end
+
+    return all_spectra
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Shared plot helpers
+# ════════════════════════════════════════════════════════════════════════════════
 
 function make_fig1bc_plot(gains, ann_frac, qch_fracs, qch_mean, title_str::String)
     n_real = size(qch_fracs, 2)
-    p = plot(title=title_str,
-             xlabel="g", ylabel="Fraction of small components (|x_i| ≤ ε)",
-             xscale=:log10, legend=:topright)
-
-    # Individual quenched realizations — thin, semi-transparent
+    p = plot(title = title_str,
+             xlabel = "g", ylabel = "Fraction of small components (|x_i| ≤ ε)",
+             xscale = :log10, legend = :topright)
     for r in 1:n_real
         plot!(p, gains, qch_fracs[:, r];
-              label=(r == 1 ? "Quenched (single)" : ""),
-              color=QUENCHED_COLOR, seriesalpha=0.25, linewidth=0.7)
+              label  = (r == 1 ? "Quenched (single)" : ""),
+              color  = QUENCHED_COLOR, seriesalpha = 0.25, linewidth = 0.7)
     end
-    # Quenched mean — thick
     plot!(p, gains, qch_mean;
-          label="Quenched (mean)", color=QUENCHED_COLOR, linewidth=2.5)
-    # Annealed — orange
+          label = "Quenched (mean)", color = QUENCHED_COLOR, linewidth = 2.5)
     plot!(p, gains, ann_frac;
-          label="Annealed", color=ANNEALED_COLOR, linewidth=2)
+          label = "Annealed", color = ANNEALED_COLOR, linewidth = 2)
+    return p
+end
 
+"""
+Generic y-vs-g plot with ±1 std shading and vertical g* lines.
+results: Dict{α => (mean_y, std_y)}
+"""
+function _plot_vs_g(gains, results::Dict{Float64, Tuple{Vector{Float64}, Vector{Float64}}},
+                    alphas::Vector{Float64}, g_crits::Dict{Float64, Float64},
+                    title_str::String, ylabel_str::String)
+    p = plot(title = title_str, xlabel = "g", ylabel = ylabel_str,
+             xscale = :log10, legend = :topleft)
+    for α in alphas
+        mn, sd = results[α]
+        plot!(p, gains, mn; ribbon = sd, fillalpha = 0.2,
+              label = "α = $α", color = ALPHA_COLORS[α], linewidth = 2)
+        vline!(p, [g_crits[α]]; label = "g*(α=$α)",
+               color = ALPHA_COLORS[α], linestyle = :dash, linewidth = 1)
+    end
+    return p
+end
+
+"""Normalized histogram density over uniform bin_edges (no external package)."""
+function _hist_density(data::AbstractVector{Float64}, bin_edges::Vector{Float64})
+    nbins     = length(bin_edges) - 1
+    counts    = zeros(Float64, nbins)
+    bin_width = bin_edges[2] - bin_edges[1]
+    for x in data
+        i = searchsortedlast(bin_edges, x)
+        1 <= i <= nbins && (counts[i] += 1.0)
+    end
+    total = sum(counts)
+    return total > 0 ? counts ./ (total * bin_width) : counts
+end
+
+"""
+Plot Lyapunov spectrum PDF with mean ± std across trials.
+all_spectra: Dict{α => k_top × n_trials matrix}.
+"""
+function _plot_spectrum_pdf(all_spectra::Dict{Float64, Matrix{Float64}},
+                             alphas::Vector{Float64}, x_lo::Float64, title_str::String)
+    all_vals = vcat([vec(all_spectra[α]) for α in alphas]...)
+    x_hi     = maximum(all_vals)
+    bin_edges  = collect(range(x_lo, x_hi; length = 21))   # 20 bins
+    bin_centers = [(bin_edges[i] + bin_edges[i + 1]) / 2 for i in 1:20]
+
+    p = plot(title = title_str, xlabel = "Lyapunov exponent", ylabel = "Density",
+             legend = :topright)
+
+    for α in alphas
+        mat      = all_spectra[α]   # k_top × n_trials
+        n_trials = size(mat, 2)
+        densities = zeros(Float64, 20, n_trials)
+        for t in 1:n_trials
+            densities[:, t] = _hist_density(vec(mat[:, t]), bin_edges)
+        end
+        mn = vec(mean(densities; dims = 2))
+        sd = vec(std(densities; dims = 2))
+        plot!(p, bin_centers, mn; ribbon = sd, fillalpha = 0.2,
+              label = "α = $α", color = ALPHA_COLORS[α], linewidth = 2)
+    end
+
+    xlims!(p, (x_lo, x_hi))
     return p
 end
 
 
 # ════════════════════════════════════════════════════════════════════════════════
-# Figure functions
+# Figure 1A — Predicted critical gain g* vs N
 # ════════════════════════════════════════════════════════════════════════════════
-
 function run_fig_1A()
     println("\n═══ Figure 1A — Predicted g* vs N ═══")
 
     alphas    = [1.0, 1.5, 2.0]
-    Ns        = round.(Int, exp10.(range(0, 4; length=30)))
+    Ns        = round.(Int, exp10.(range(0, 4; length = 30)))
     n_samples = 1000
 
     g_crits = Dict{Float64, Vector{Float64}}()
     for α in alphas
         println("  α = $α …")
         Random.seed!(figure_seed("fig1A_α$(α)"))
-        g_crits[α] = [predict_critical_gain(N, α; n_samples=n_samples) for N in Ns]
+        g_crits[α] = [predict_critical_gain(N, α; n_samples = n_samples) for N in Ns]
     end
 
-    p = plot(title="Figure 1A — Predicted critical gain g* vs N",
-             xlabel="N", ylabel="g*",
-             xscale=:log10, yscale=:log10, legend=:topright)
+    p = plot(title = "Figure 1A — Predicted critical gain g* vs N",
+             xlabel = "N", ylabel = "g*",
+             xscale = :log10, yscale = :log10, legend = :topright)
     for α in alphas
-        plot!(p, Ns, g_crits[α];
-              label="α = $α", color=ALPHA_COLORS[α], linewidth=2,
-              marker=:circle, markersize=3)
+        plot!(p, Ns, g_crits[α]; label = "α = $α", color = ALPHA_COLORS[α],
+              linewidth = 2, marker = :circle, markersize = 3)
     end
-    hline!(p, [1/sqrt(2)]; label="Gaussian limit (α=2, N→∞)",
-           linestyle=:dot, color=:black, linewidth=1)
+    hline!(p, [1 / sqrt(2)]; label = "Gaussian limit (α=2, N→∞)",
+           linestyle = :dot, color = :black, linewidth = 1)
 
+    save_data("fig1A_data", Dict("Ns" => Ns, "g_crits" => g_crits, "alphas" => alphas))
     savefig(p, savepath("fig1A_critical_gain.png"))
     println("  → fig1A_critical_gain.png")
 end
 
 
+# ════════════════════════════════════════════════════════════════════════════════
+# Figures 1B / 1C — Fraction of small components vs g
+# ════════════════════════════════════════════════════════════════════════════════
 function run_fig_1B()
     println("\n═══ Figure 1B — small-fraction vs g, N = 3000 ═══")
-
     α     = 1.0
-    gains = exp10.(range(-2, 1; length=40))
-
+    gains = exp10.(range(-2, 1; length = 40))
     Random.seed!(figure_seed("fig1B"))
     ann, qch, mn = compute_small_fractions(3000, α, 100, 0.1, 20, gains)
     p = make_fig1bc_plot(gains, ann, qch, mn,
                          "Figure 1B — tanh net, N=3000, α=$(α), T=100")
+    save_data("fig1B_data", Dict("gains" => gains, "ann_frac" => ann,
+                                  "qch_fracs" => qch, "qch_mean" => mn))
     savefig(p, savepath("fig1B_small_fraction_N3000.png"))
     println("  → fig1B_small_fraction_N3000.png")
 end
 
-
 function run_fig_1C()
     println("\n═══ Figure 1C — small-fraction vs g, N = 100 ═══")
-
     α     = 1.0
-    gains = exp10.(range(-2, 1; length=40))
-
+    gains = exp10.(range(-2, 1; length = 40))
     Random.seed!(figure_seed("fig1C"))
     ann, qch, mn = compute_small_fractions(100, α, 100, 0.1, 20, gains)
     p = make_fig1bc_plot(gains, ann, qch, mn,
                          "Figure 1C — tanh net, N=100, α=$(α), T=100")
+    save_data("fig1C_data", Dict("gains" => gains, "ann_frac" => ann,
+                                  "qch_fracs" => qch, "qch_mean" => mn))
     savefig(p, savepath("fig1C_small_fraction_N100.png"))
     println("  → fig1C_small_fraction_N100.png")
 end
 
 
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 2 — MLE vs g (quenched, tanh, ±1 std)
+#
+# Wall-time estimate (single thread): N=1000 ~5 min | N=3000 ~30 min | N=10000 ~3 h
+# ════════════════════════════════════════════════════════════════════════════════
 function run_fig_2()
-    # ─── NOTE: computationally intensive ────────────────────────────────────────
-    # Each compute_mle call does K=100 Jacobian updates at O(N²) cost.
-    # Expected rough wall-time per sub-figure (single thread):
-    #   N=1000  → ~5  min  |  N=3000 → ~30 min  |  N=10000 → ~3 h
     println("\n═══ Figure 2 — MLE vs g ═══")
 
     alphas   = [1.0, 1.5, 2.0]
@@ -211,8 +434,7 @@ function run_fig_2()
     n_trials = 10
     T        = 3000
     K        = 100
-    warmup   = T - K       # 2900 warmup steps
-    gains    = exp10.(range(-2, 1; length=30))
+    gains    = exp10.(range(-2, 1; length = 30))
 
     plots_2 = Plots.Plot[]
 
@@ -220,95 +442,452 @@ function run_fig_2()
         tag = tags[fi]
         println("  Fig 2$tag — N = $N")
 
-        g_crits = Dict(α => predict_critical_gain(N, α; n_samples=500) for α in alphas)
+        g_crits = _compute_g_crits(N, alphas)
+        results = _compute_mle_sweep(N, alphas, gains, T, K, n_trials, "fig2_N$(N)")
 
-        p = plot(title="Figure 2$tag — MLE vs g  (N = $N)",
-                 xlabel="g", ylabel="MLE",
-                 xscale=:log10, legend=:topleft)
-        hline!(p, [0.0]; label="MLE = 0", linestyle=:dot, color=:black, linewidth=1)
+        p = _plot_vs_g(gains, results, alphas, g_crits,
+                       "Figure 2$tag — MLE vs g  (N = $N)", "MLE")
+        hline!(p, [0.0]; label = "MLE = 0", linestyle = :dot, color = :black, linewidth = 1)
 
-        for α in alphas
-            sampler  = make_symmetric_stable_sampler(α)
-            dynamics = make_discrete_post_activation(tanh)
-            mle_mat  = zeros(Float64, length(gains), n_trials)
-
-            for trial in 1:n_trials
-                print("    α=$(α)  trial $(trial)/$(n_trials)\r")
-                Random.seed!(figure_seed("fig2_N$(N)_α$(α)_trial$(trial)"))
-                for (gi, g) in enumerate(gains)
-                    rnn = RNN(N, g, sampler, dynamics)
-                    reset_state!(rnn, randn(N))
-                    mle_mat[gi, trial] = compute_mle(rnn, T, warmup, Quenched())
-                end
-            end
-            println()
-
-            mean_mle = vec(mean(mle_mat; dims=2))
-            plot!(p, gains, mean_mle;
-                  label="α = $α", color=ALPHA_COLORS[α], linewidth=2)
-            vline!(p, [g_crits[α]];
-                   label="g*(α=$α)", color=ALPHA_COLORS[α], linestyle=:dash, linewidth=1)
-        end
-
-        push!(plots_2, p)
+        save_data("fig2$(tag)_data", Dict("gains" => gains, "results" => results,
+                                           "g_crits" => g_crits, "N" => N))
         savefig(p, savepath("fig2$(tag)_mle_N$(N).png"))
+        push!(plots_2, p)
         println("  → fig2$(tag)_mle_N$(N).png")
     end
 
-    p_combined = plot(plots_2...; layout=(1, 3), size=(1500, 500))
+    p_combined = plot(plots_2...; layout = (1, 3), size = (1500, 500))
     savefig(p_combined, savepath("fig2_mle_combined.png"))
     println("  → fig2_mle_combined.png")
 end
 
 
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 3A — PDF of top-100 Lyapunov exponents, g = g*(N,α), ±1 std
+# ════════════════════════════════════════════════════════════════════════════════
 function run_fig_3A()
     println("\n═══ Figure 3A — Lyapunov spectrum distribution ═══")
 
-    N        = 3000
+    N        = 1000
     alphas   = [0.5, 1.0, 1.5, 2.0]
-    g        = 2.0       # clearly chaotic: well above g* for all α
-    T        = 2000
-    warmup   = 1000
+    T        = 3000
+    K        = 100
     k_top    = 100
     n_trials = 10
 
-    # Collect all mean spectra first so we can compute shared bin edges
-    mean_specs = Dict{Float64, Vector{Float64}}()
+    g_per_alpha = _compute_g_crits(N, alphas; n_samples = 1000)
+    println("  g* values: ", g_per_alpha)
 
-    for α in alphas
-        sampler  = make_symmetric_stable_sampler(α)
-        dynamics = make_discrete_post_activation(tanh)
-        all_trials = zeros(Float64, k_top, n_trials)
+    all_spectra = _compute_spectrum_pdf(N, alphas, g_per_alpha, T, K, n_trials, "fig3A";
+                                         k_top = k_top)
 
-        println("  α = $α …")
-        for trial in 1:n_trials
-            Random.seed!(figure_seed("fig3A_α$(α)_trial$(trial)"))
-            rnn  = RNN(N, g, sampler, dynamics)
-            reset_state!(rnn, randn(N))
-            spec = extract_lyapunov_spectrum(rnn, T, warmup, Quenched(); k=k_top)
-            all_trials[:, trial] .= spec
-        end
+    p = _plot_spectrum_pdf(all_spectra, alphas, -0.40,
+                           "Figure 3A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=g*)")
 
-        mean_specs[α] = vec(mean(all_trials; dims=2))
-    end
-
-    # Shared bin edges across all α (clip far-left tail at -0.5)
-    all_vals    = vcat(values(mean_specs)...)
-    x_lo        = max(-0.5, minimum(all_vals))
-    x_hi        = maximum(all_vals)
-    shared_bins = range(x_lo, x_hi; length=21)   # 20 bins
-
-    p = plot(title="Figure 3A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=$(g))",
-             xlabel="Lyapunov exponent", ylabel="Density", legend=:topright)
-    for α in alphas
-        histogram!(p, mean_specs[α];
-                   label="α = $α", color=ALPHA_COLORS[α], fillalpha=0.5,
-                   normalize=:pdf, bins=collect(shared_bins))
-    end
-    xlims!(p, (x_lo, x_hi))
-
+    save_data("fig3A_data", Dict("all_spectra" => all_spectra, "g_per_alpha" => g_per_alpha,
+                                  "N" => N, "T" => T, "K" => K))
     savefig(p, savepath("fig3A_lyapunov_distribution.png"))
     println("  → fig3A_lyapunov_distribution.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 3B — Lyapunov dimension vs g, ±1 std
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_3B()
+    println("\n═══ Figure 3B — Lyapunov dimension vs g ═══")
+
+    N        = 1000
+    alphas   = [1.0, 1.5, 2.0]
+    T        = 2950
+    K        = 50
+    n_trials = 5   # computationally intensive: k_spec=200 exponents per call
+    gains    = exp10.(range(-1, 1; length = 30))
+
+    g_crits = _compute_g_crits(N, alphas)
+    results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials, "fig3B";
+                                       k_spec = 200)
+
+    p = _plot_vs_g(gains, results, alphas, g_crits,
+                   "Figure 3B — Lyapunov dimension vs g  (N=$N)", "Lyapunov dimension (D_KY)")
+
+    save_data("fig3B_data", Dict("gains" => gains, "results" => results,
+                                  "g_crits" => g_crits, "N" => N, "T" => T, "K" => K))
+    savefig(p, savepath("fig3B_lyapunov_dimension.png"))
+    println("  → fig3B_lyapunov_dimension.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 3C — Participation ratio vs g, ±1 std
+# T = 2900 + N + 50 = 3950, K = N + 50 = 1050
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_3C()
+    println("\n═══ Figure 3C — Participation ratio vs g ═══")
+
+    N        = 1000
+    alphas   = [1.0, 1.5, 2.0]
+    T        = 3950   # 2900 + N + 50
+    K        = 1050   # N + 50
+    n_trials = 5
+    gains    = exp10.(range(-1, 1; length = 30))
+
+    g_crits = _compute_g_crits(N, alphas)
+    results = _compute_pr_sweep(N, alphas, gains, T, K, n_trials, "fig3C")
+
+    p = _plot_vs_g(gains, results, alphas, g_crits,
+                   "Figure 3C — Participation ratio vs g  (N=$N)", "Participation Ratio")
+
+    save_data("fig3C_data", Dict("gains" => gains, "results" => results,
+                                  "g_crits" => g_crits, "N" => N, "T" => T, "K" => K))
+    savefig(p, savepath("fig3C_participation_ratio.png"))
+    println("  → fig3C_participation_ratio.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 4 — MLE vs g, α ∈ {0.5, 1.0, 1.5, 2.0} (no input)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_4()
+    println("\n═══ Figure 4 — MLE vs g (α=0.5 added, no input) ═══")
+
+    alphas   = [0.5, 1.0, 1.5, 2.0]
+    Ns       = [1000, 3000, 10000]
+    tags     = ["A", "B", "C"]
+    n_trials = 10
+    T        = 3000
+    K        = 100
+    gains    = exp10.(range(-2, 1; length = 30))
+
+    plots_4 = Plots.Plot[]
+
+    for (fi, N) in enumerate(Ns)
+        tag = tags[fi]
+        println("  Fig 4$tag — N = $N")
+
+        g_crits = _compute_g_crits(N, alphas)
+        results = _compute_mle_sweep(N, alphas, gains, T, K, n_trials, "fig4_N$(N)")
+
+        p = _plot_vs_g(gains, results, alphas, g_crits,
+                       "Figure 4$tag — MLE vs g  (N=$N, no input)", "MLE")
+        hline!(p, [0.0]; label = "MLE = 0", linestyle = :dot, color = :black, linewidth = 1)
+
+        save_data("fig4$(tag)_data", Dict("gains" => gains, "results" => results,
+                                           "g_crits" => g_crits, "N" => N))
+        savefig(p, savepath("fig4$(tag)_mle_N$(N).png"))
+        push!(plots_4, p)
+        println("  → fig4$(tag)_mle_N$(N).png")
+    end
+
+    p_combined = plot(plots_4...; layout = (1, 3), size = (1500, 500))
+    savefig(p_combined, savepath("fig4_mle_combined.png"))
+    println("  → fig4_mle_combined.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 5 — MLE vs g, α ∈ {0.5, 1.0, 1.5, 2.0} (white noise input, σ=0.1)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_5()
+    println("\n═══ Figure 5 — MLE vs g (noisy input σ=0.1) ═══")
+
+    alphas     = [0.5, 1.0, 1.5, 2.0]
+    Ns         = [1000, 3000, 10000]
+    tags       = ["A", "B", "C"]
+    n_trials   = 10
+    T          = 3000
+    K          = 100
+    gains      = exp10.(range(-2, 1; length = 30))
+    noise_sigma = 0.1   # variance = 0.01
+
+    plots_5 = Plots.Plot[]
+
+    for (fi, N) in enumerate(Ns)
+        tag = tags[fi]
+        println("  Fig 5$tag — N = $N")
+
+        g_crits = _compute_g_crits(N, alphas)
+        results = _compute_mle_sweep(N, alphas, gains, T, K, n_trials, "fig5_N$(N)";
+                                      noise_sigma = noise_sigma)
+
+        p = _plot_vs_g(gains, results, alphas, g_crits,
+                       "Figure 5$tag — MLE vs g  (N=$N, noise σ=$(noise_sigma))", "MLE")
+        hline!(p, [0.0]; label = "MLE = 0", linestyle = :dot, color = :black, linewidth = 1)
+
+        save_data("fig5$(tag)_data", Dict("gains" => gains, "results" => results,
+                                           "g_crits" => g_crits, "N" => N,
+                                           "noise_sigma" => noise_sigma))
+        savefig(p, savepath("fig5$(tag)_mle_noise_N$(N).png"))
+        push!(plots_5, p)
+        println("  → fig5$(tag)_mle_noise_N$(N).png")
+    end
+
+    p_combined = plot(plots_5...; layout = (1, 3), size = (1500, 500))
+    savefig(p_combined, savepath("fig5_mle_noise_combined.png"))
+    println("  → fig5_mle_noise_combined.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 6A — Lyapunov spectrum PDF with noisy input (same params as 3A)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_6A()
+    println("\n═══ Figure 6A — Lyapunov spectrum PDF (noisy input) ═══")
+
+    N          = 1000
+    alphas     = [0.5, 1.0, 1.5, 2.0]
+    T          = 3000
+    K          = 100
+    k_top      = 100
+    n_trials   = 10
+    noise_sigma = 0.1
+
+    g_per_alpha = _compute_g_crits(N, alphas; n_samples = 1000)
+    all_spectra = _compute_spectrum_pdf(N, alphas, g_per_alpha, T, K, n_trials, "fig6A";
+                                         noise_sigma = noise_sigma, k_top = k_top)
+
+    p = _plot_spectrum_pdf(all_spectra, alphas, -0.40,
+                           "Figure 6A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=g*, noise σ=$(noise_sigma))")
+
+    save_data("fig6A_data", Dict("all_spectra" => all_spectra, "g_per_alpha" => g_per_alpha))
+    savefig(p, savepath("fig6A_lyapunov_distribution_noise.png"))
+    println("  → fig6A_lyapunov_distribution_noise.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 6B — Lyapunov dimension vs g with noisy input (same params as 3B)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_6B()
+    println("\n═══ Figure 6B — Lyapunov dimension vs g (noisy input) ═══")
+
+    N          = 1000
+    alphas     = [1.0, 1.5, 2.0]
+    T          = 2950
+    K          = 50
+    n_trials   = 5
+    gains      = exp10.(range(-1, 1; length = 30))
+    noise_sigma = 0.1
+
+    g_crits = _compute_g_crits(N, alphas)
+    results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials, "fig6B";
+                                       noise_sigma = noise_sigma, k_spec = 200)
+
+    p = _plot_vs_g(gains, results, alphas, g_crits,
+                   "Figure 6B — Lyapunov dimension vs g  (N=$N, noise σ=$(noise_sigma))",
+                   "Lyapunov dimension (D_KY)")
+
+    save_data("fig6B_data", Dict("gains" => gains, "results" => results, "g_crits" => g_crits))
+    savefig(p, savepath("fig6B_lyapunov_dimension_noise.png"))
+    println("  → fig6B_lyapunov_dimension_noise.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figure 6C — Participation ratio vs g with noisy input (same params as 3C)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_6C()
+    println("\n═══ Figure 6C — Participation ratio vs g (noisy input) ═══")
+
+    N          = 1000
+    alphas     = [1.0, 1.5, 2.0]
+    T          = 3950
+    K          = 1050
+    n_trials   = 5
+    gains      = exp10.(range(-1, 1; length = 30))
+    noise_sigma = 0.1
+
+    g_crits = _compute_g_crits(N, alphas)
+    results = _compute_pr_sweep(N, alphas, gains, T, K, n_trials, "fig6C";
+                                 noise_sigma = noise_sigma)
+
+    p = _plot_vs_g(gains, results, alphas, g_crits,
+                   "Figure 6C — Participation ratio vs g  (N=$N, noise σ=$(noise_sigma))",
+                   "Participation Ratio")
+
+    save_data("fig6C_data", Dict("gains" => gains, "results" => results, "g_crits" => g_crits))
+    savefig(p, savepath("fig6C_participation_ratio_noise.png"))
+    println("  → fig6C_participation_ratio_noise.png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Robustness helper — builds a 3-panel figure from (T, K, N) parameter variants
+# ════════════════════════════════════════════════════════════════════════════════
+
+function _robustness_mle_fig(panels, alphas, n_trials, label, file_stem;
+                              noise_sigma = nothing)
+    gains   = exp10.(range(-2, 1; length = 30))
+    sub_ps  = Plots.Plot[]
+
+    for (tag, K, T, N) in panels
+        println("  Panel $tag — N=$N, T=$T, K=$K")
+        g_crits = _compute_g_crits(N, alphas)
+        results = _compute_mle_sweep(N, alphas, gains, T, K, n_trials,
+                                      "$(label)$(tag)"; noise_sigma = noise_sigma)
+        noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
+        p = _plot_vs_g(gains, results, alphas, g_crits,
+                       "$label Panel $tag — MLE ($(noise_str), N=$N, T=$T, K=$K)", "MLE")
+        hline!(p, [0.0]; label = "MLE=0", linestyle = :dot, color = :black, linewidth = 1)
+        push!(sub_ps, p)
+    end
+
+    p_comb = plot(sub_ps...; layout = (1, 3), size = (1500, 500))
+    savefig(p_comb, savepath("$(file_stem).png"))
+    println("  → $(file_stem).png")
+end
+
+function _robustness_pdf_fig(panels, alphas, n_trials, label, file_stem;
+                              noise_sigma = nothing)
+    sub_ps = Plots.Plot[]
+
+    for (tag, K, T, N) in panels
+        println("  Panel $tag — N=$N, T=$T, K=$K")
+        g_per_alpha = _compute_g_crits(N, alphas; n_samples = 500)
+        all_spectra = _compute_spectrum_pdf(N, alphas, g_per_alpha, T, K, n_trials,
+                                             "$(label)$(tag)"; noise_sigma = noise_sigma,
+                                             k_top = 100)
+        noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
+        p = _plot_spectrum_pdf(all_spectra, alphas, -0.40,
+                               "$label Panel $tag — PDF ($(noise_str), N=$N, T=$T, K=$K)")
+        push!(sub_ps, p)
+    end
+
+    p_comb = plot(sub_ps...; layout = (1, 3), size = (1500, 500))
+    savefig(p_comb, savepath("$(file_stem).png"))
+    println("  → $(file_stem).png")
+end
+
+function _robustness_dim_fig(panels, alphas, n_trials, label, file_stem;
+                              noise_sigma = nothing)
+    gains  = exp10.(range(-1, 1; length = 30))
+    sub_ps = Plots.Plot[]
+
+    for (tag, K, T, N) in panels
+        println("  Panel $tag — N=$N, T=$T, K=$K")
+        g_crits = _compute_g_crits(N, alphas)
+        results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials,
+                                           "$(label)$(tag)"; noise_sigma = noise_sigma,
+                                           k_spec = min(N, 200))
+        noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
+        p = _plot_vs_g(gains, results, alphas, g_crits,
+                       "$label Panel $tag — D_KY ($(noise_str), N=$N, T=$T, K=$K)",
+                       "Lyapunov dimension (D_KY)")
+        push!(sub_ps, p)
+    end
+
+    p_comb = plot(sub_ps...; layout = (1, 3), size = (1500, 500))
+    savefig(p_comb, savepath("$(file_stem).png"))
+    println("  → $(file_stem).png")
+end
+
+function _robustness_pr_fig(panels, alphas, n_trials, label, file_stem;
+                             noise_sigma = nothing)
+    gains  = exp10.(range(-1, 1; length = 30))
+    sub_ps = Plots.Plot[]
+
+    for (tag, K, T, N) in panels
+        println("  Panel $tag — N=$N, T=$T, K=$K")
+        g_crits = _compute_g_crits(N, alphas)
+        results = _compute_pr_sweep(N, alphas, gains, T, K, n_trials,
+                                     "$(label)$(tag)"; noise_sigma = noise_sigma)
+        noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
+        p = _plot_vs_g(gains, results, alphas, g_crits,
+                       "$label Panel $tag — PR ($(noise_str), N=$N, T=$T, K=$K)",
+                       "Participation Ratio")
+        push!(sub_ps, p)
+    end
+
+    p_comb = plot(sub_ps...; layout = (1, 3), size = (1500, 500))
+    savefig(p_comb, savepath("$(file_stem).png"))
+    println("  → $(file_stem).png")
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figures 9 / 10 — Robustness of MLE (fig 4 parameters, 3 trials)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_9()
+    println("\n═══ Figure 9 — Robustness of MLE (no input) ═══")
+    panels = [("A", 100, 3000, 1000),   # (tag, K, T, N)
+              ("B", 150, 3000, 1000),
+              ("C", 100, 4000, 1000)]
+    _robustness_mle_fig(panels, [0.5, 1.0, 1.5, 2.0], 3, "fig9", "fig9_mle_robustness")
+end
+
+function run_fig_10()
+    println("\n═══ Figure 10 — Robustness of MLE (noisy input) ═══")
+    panels = [("A", 100, 3000, 1000),
+              ("B", 150, 3000, 1000),
+              ("C", 100, 4000, 1000)]
+    _robustness_mle_fig(panels, [0.5, 1.0, 1.5, 2.0], 3, "fig10",
+                         "fig10_mle_noise_robustness"; noise_sigma = 0.1)
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figures 11 / 12 — Robustness of Lyapunov PDF (3A parameters, 3 trials)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_11()
+    println("\n═══ Figure 11 — Robustness of Lyapunov PDF (no input) ═══")
+    panels = [("A", 100, 3000, 3000),
+              ("B", 150, 3000, 3000),
+              ("C", 100, 4000, 3000)]
+    _robustness_pdf_fig(panels, [0.5, 1.0, 1.5, 2.0], 3, "fig11",
+                         "fig11_pdf_robustness")
+end
+
+function run_fig_12()
+    println("\n═══ Figure 12 — Robustness of Lyapunov PDF (noisy input) ═══")
+    panels = [("A", 100, 3000, 3000),
+              ("B", 150, 3000, 3000),
+              ("C", 100, 4000, 3000)]
+    _robustness_pdf_fig(panels, [0.5, 1.0, 1.5, 2.0], 3, "fig12",
+                         "fig12_pdf_noise_robustness"; noise_sigma = 0.1)
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figures 13 / 14 — Robustness of Lyapunov dimension (3B parameters, 3 trials)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_13()
+    println("\n═══ Figure 13 — Robustness of Lyapunov dimension (no input) ═══")
+    panels = [("A",  50, 2950, 3000),
+              ("B", 100, 2950, 1000),
+              ("C",  50, 3950, 1000)]
+    _robustness_dim_fig(panels, [1.0, 1.5, 2.0], 3, "fig13",
+                         "fig13_lyap_dim_robustness")
+end
+
+function run_fig_14()
+    println("\n═══ Figure 14 — Robustness of Lyapunov dimension (noisy input) ═══")
+    panels = [("A",  50, 2950, 3000),
+              ("B", 100, 2950, 1000),
+              ("C",  50, 3950, 1000)]
+    _robustness_dim_fig(panels, [1.0, 1.5, 2.0], 3, "fig14",
+                         "fig14_lyap_dim_noise_robustness"; noise_sigma = 0.1)
+end
+
+
+# ════════════════════════════════════════════════════════════════════════════════
+# Figures 15 / 16 — Robustness of Participation Ratio (3C parameters, 3 trials)
+# ════════════════════════════════════════════════════════════════════════════════
+function run_fig_15()
+    println("\n═══ Figure 15 — Robustness of Participation Ratio (no input) ═══")
+    panels = [("A", 1050, 3950, 3000),
+              ("B", 1100, 3950, 1000),
+              ("C", 1050, 4950, 1000)]
+    _robustness_pr_fig(panels, [1.0, 1.5, 2.0], 3, "fig15",
+                        "fig15_pr_robustness")
+end
+
+function run_fig_16()
+    println("\n═══ Figure 16 — Robustness of Participation Ratio (noisy input) ═══")
+    panels = [("A", 1050, 3950, 3000),
+              ("B", 1100, 3950, 1000),
+              ("C", 1050, 4950, 1000)]
+    _robustness_pr_fig(panels, [1.0, 1.5, 2.0], 3, "fig16",
+                        "fig16_pr_noise_robustness"; noise_sigma = 0.1)
 end
 
 
@@ -317,25 +896,47 @@ end
 # ════════════════════════════════════════════════════════════════════════════════
 
 const FIGURE_MAP = Dict{String, Vector{Function}}(
-    "1A" => [run_fig_1A],
-    "1B" => [run_fig_1B],
-    "1C" => [run_fig_1C],
-    "1"  => [run_fig_1A, run_fig_1B, run_fig_1C],
-    "2"  => [run_fig_2],
-    "3A" => [run_fig_3A],
-    "3"  => [run_fig_3A],
+    "1A"  => [run_fig_1A],
+    "1B"  => [run_fig_1B],
+    "1C"  => [run_fig_1C],
+    "1"   => [run_fig_1A, run_fig_1B, run_fig_1C],
+    "2"   => [run_fig_2],
+    "3A"  => [run_fig_3A],
+    "3B"  => [run_fig_3B],
+    "3C"  => [run_fig_3C],
+    "3"   => [run_fig_3A, run_fig_3B, run_fig_3C],
+    "4"   => [run_fig_4],
+    "5"   => [run_fig_5],
+    "6A"  => [run_fig_6A],
+    "6B"  => [run_fig_6B],
+    "6C"  => [run_fig_6C],
+    "6"   => [run_fig_6A, run_fig_6B, run_fig_6C],
+    "9"   => [run_fig_9],
+    "10"  => [run_fig_10],
+    "11"  => [run_fig_11],
+    "12"  => [run_fig_12],
+    "13"  => [run_fig_13],
+    "14"  => [run_fig_14],
+    "15"  => [run_fig_15],
+    "16"  => [run_fig_16],
 )
 
 function parse_and_run(args::Vector{String})
-    # Append a session header — never overwrite seed history
+    # Append session header — never overwrite seed history
     open(SEED_FILE, "a") do io
         println(io, "\n=== $(Dates.now())  args: $(isempty(args) ? "all" : join(args, " ")) ===")
     end
 
+    all_fns = [run_fig_1A, run_fig_1B, run_fig_1C, run_fig_2,
+               run_fig_3A, run_fig_3B, run_fig_3C,
+               run_fig_4, run_fig_5,
+               run_fig_6A, run_fig_6B, run_fig_6C,
+               run_fig_9, run_fig_10,
+               run_fig_11, run_fig_12, run_fig_13, run_fig_14,
+               run_fig_15, run_fig_16]
+
     if isempty(args)
-        for f in [run_fig_1A, run_fig_1B, run_fig_1C, run_fig_2, run_fig_3A]
-            f()
-        end
+        for f in all_fns; f(); end
         println("\n═══ All figures complete ═══")
         return
     end
@@ -344,7 +945,8 @@ function parse_and_run(args::Vector{String})
     fns = Function[]
     for token in args
         haskey(FIGURE_MAP, token) || error(
-            "Unknown figure: \"$token\". Valid keys: $(join(sort(collect(keys(FIGURE_MAP))), ", "))")
+            "Unknown figure: \"$token\". Valid keys: " *
+            join(sort(collect(keys(FIGURE_MAP))), ", "))
         append!(fns, FIGURE_MAP[token])
     end
 
@@ -360,8 +962,7 @@ function parse_and_run(args::Vector{String})
 end
 
 # REPL-safe entry-point guard:
-# `include("retrieval2.jl")` in the REPL loads all functions without executing.
-# Call run_fig_1A(), run_fig_2(), etc. interactively after include.
+# `include("retrieval2.jl")` in the REPL/VS Code loads all functions without executing.
 if abspath(PROGRAM_FILE) == @__FILE__
     parse_and_run(ARGS)
 end

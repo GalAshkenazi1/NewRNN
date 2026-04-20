@@ -11,6 +11,8 @@ $$x_i(t+1) = \phi\left(\sum_{j=1}^{N} W_{ij}x_j(t) + I_i(t)\right)$$
 - Alpha values: 2.0 (pink), 1.5 (cyan), 1.0 (yellow), 0.5 (blue)
 - Quenched vs Annealed: annealed (orange), quenched (blue)
 
+# Saving conventions
+All data should be saved in a `/research/article2/figures` as png images + raw data (input to the plot functions).
 
 # Figure 1A
 
