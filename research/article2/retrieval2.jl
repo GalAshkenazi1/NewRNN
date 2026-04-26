@@ -66,7 +66,7 @@ const QUENCHED_COLOR = :blue
 
 # ─── Reproducibility ──────────────────────────────────────────────────────────
 const MASTER_SEED = 42
-const SEED_FILE   = savepath("seeds.txt")
+const SEED_FILE   = joinpath(OUTPUT_DIR, "seeds.txt")
 
 """
     figure_seed(label) -> UInt32
@@ -329,8 +329,10 @@ all_spectra: Dict{α => k_top × n_trials matrix}.
 """
 function _plot_spectrum_pdf(all_spectra::Dict{Float64, Matrix{Float64}},
                              alphas::Vector{Float64}, x_lo::Float64, title_str::String)
-    all_vals = vcat([vec(all_spectra[α]) for α in alphas]...)
-    x_hi     = maximum(all_vals)
+    all_vals  = vcat([vec(all_spectra[α]) for α in alphas]...)
+    x_hi_raw  = maximum(all_vals)
+    # add 15 % right-padding so the rightmost histogram peak is never clipped
+    x_hi      = x_hi_raw + 0.15 * (x_hi_raw - x_lo)
     bin_edges  = collect(range(x_lo, x_hi; length = 21))   # 20 bins
     bin_centers = [(bin_edges[i] + bin_edges[i + 1]) / 2 for i in 1:20]
 
