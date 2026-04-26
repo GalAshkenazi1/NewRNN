@@ -96,11 +96,89 @@ fig2_N10000_α2.0_trial8 = 3643213400
 fig2_N10000_α2.0_trial9 = 1412397435
 fig2_N10000_α2.0_trial10 = 2547993239
 
-=== 2026-04-21T18:49:12.023  args: 3A ===
-gcrit_N1000_α0.5 = 2599613395
+=== 2026-04-26T13:59:45  args: fig 3B ===
+
+=== 2026-04-26T14:00:26.634  args: 3B ===
 gcrit_N1000_α1.0 = 361413965
 gcrit_N1000_α1.5 = 1528937768
 gcrit_N1000_α2.0 = 2464338196
+fig3B_α1.0_trial1 = 899784925
+fig3B_α1.0_trial2 = 2258700599
+fig3B_α1.0_trial3 = 1115413501
+fig3B_α1.0_trial4 = 2330181029
+fig3B_α1.0_trial5 = 295597612
+fig3B_α1.5_trial1 = 2235578192
+fig3B_α1.5_trial2 = 151044424
+fig3B_α1.5_trial3 = 3008229754
+fig3B_α1.5_trial4 = 3944921678
+fig3B_α1.5_trial5 = 430888371
+fig3B_α2.0_trial1 = 1965710990
+fig3B_α2.0_trial2 = 4052201261
+fig3B_α2.0_trial3 = 2599226784
+fig3B_α2.0_trial4 = 4068723344
+fig3B_α2.0_trial5 = 1122973327
+
+=== 2026-04-26T14:09:02.434  args: 3C ===
+gcrit_N1000_α1.0 = 361413965
+gcrit_N1000_α1.5 = 1528937768
+gcrit_N1000_α2.0 = 2464338196
+fig3C_α1.0_trial1 = 863476645
+fig3C_α1.0_trial2 = 756276747
+fig3C_α1.0_trial3 = 1831374110
+fig3C_α1.0_trial4 = 826041830
+fig3C_α1.0_trial5 = 3166521149
+fig3C_α1.5_trial1 = 1315818023
+fig3C_α1.5_trial2 = 235361283
+fig3C_α1.5_trial3 = 497140498
+fig3C_α1.5_trial4 = 348870904
+fig3C_α1.5_trial5 = 3304688087
+fig3C_α2.0_trial1 = 188404611
+fig3C_α2.0_trial2 = 4068944892
+fig3C_α2.0_trial3 = 2113015179
+fig3C_α2.0_trial4 = 1513384217
+fig3C_α2.0_trial5 = 3745351747
+
+=== 2026-04-26T14:22:47.571  args: 3A ===
+fig3A_gcrit_α0.5_trial1 = 3812242706
+fig3A_gcrit_α0.5_trial2 = 1668891320
+fig3A_gcrit_α0.5_trial3 = 395815504
+fig3A_gcrit_α0.5_trial4 = 2015757152
+fig3A_gcrit_α0.5_trial5 = 1821869523
+fig3A_gcrit_α0.5_trial6 = 3537769271
+fig3A_gcrit_α0.5_trial7 = 3019513107
+fig3A_gcrit_α0.5_trial8 = 3844050935
+fig3A_gcrit_α0.5_trial9 = 3615081950
+fig3A_gcrit_α0.5_trial10 = 3913790448
+fig3A_gcrit_α1.0_trial1 = 1814541607
+fig3A_gcrit_α1.0_trial2 = 3648029816
+fig3A_gcrit_α1.0_trial3 = 2204100558
+fig3A_gcrit_α1.0_trial4 = 3611136203
+fig3A_gcrit_α1.0_trial5 = 927166872
+fig3A_gcrit_α1.0_trial6 = 3876268595
+fig3A_gcrit_α1.0_trial7 = 146707310
+fig3A_gcrit_α1.0_trial8 = 3627583121
+fig3A_gcrit_α1.0_trial9 = 3626755160
+fig3A_gcrit_α1.0_trial10 = 2503881711
+fig3A_gcrit_α1.5_trial1 = 2645871738
+fig3A_gcrit_α1.5_trial2 = 361483743
+fig3A_gcrit_α1.5_trial3 = 2173664372
+fig3A_gcrit_α1.5_trial4 = 3330947194
+fig3A_gcrit_α1.5_trial5 = 903518339
+fig3A_gcrit_α1.5_trial6 = 2780783384
+fig3A_gcrit_α1.5_trial7 = 1976666750
+fig3A_gcrit_α1.5_trial8 = 793147666
+fig3A_gcrit_α1.5_trial9 = 1058056637
+fig3A_gcrit_α1.5_trial10 = 468572871
+fig3A_gcrit_α2.0_trial1 = 2789640276
+fig3A_gcrit_α2.0_trial2 = 4265758844
+fig3A_gcrit_α2.0_trial3 = 1187909527
+fig3A_gcrit_α2.0_trial4 = 1673758223
+fig3A_gcrit_α2.0_trial5 = 541896848
+fig3A_gcrit_α2.0_trial6 = 1912212964
+fig3A_gcrit_α2.0_trial7 = 2048428201
+fig3A_gcrit_α2.0_trial8 = 551678834
+fig3A_gcrit_α2.0_trial9 = 3088612476
+fig3A_gcrit_α2.0_trial10 = 508872875
 fig3A_α0.5_trial1 = 1749451190
 fig3A_α0.5_trial2 = 85999684
 fig3A_α0.5_trial3 = 3517156397

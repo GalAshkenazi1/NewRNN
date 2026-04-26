@@ -30,13 +30,13 @@ all_spectra = data["all_spectra"]
 N           = data["N"]
 
 alphas   = sort(collect(keys(all_spectra)))
-x_lo     = -0.40
 all_vals = vcat([vec(all_spectra[α]) for α in alphas]...)
-x_hi_raw = maximum(all_vals)
-x_hi     = x_hi_raw + 0.15 * (x_hi_raw - x_lo)
+x_lo     = minimum(all_vals) - 0.15
+x_hi     = maximum(all_vals) + 0.15
 
-bin_edges   = collect(range(x_lo, x_hi; length = 21))
-bin_centers = [(bin_edges[i] + bin_edges[i+1]) / 2 for i in 1:20]
+n_bins      = 50
+bin_edges   = collect(range(x_lo, x_hi; length = n_bins + 1))
+bin_centers = [(bin_edges[i] + bin_edges[i+1]) / 2 for i in 1:n_bins]
 
 k_top = size(first(values(all_spectra)), 1)
 p = plot(title  = "Figure 3A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=g*)",
@@ -47,7 +47,7 @@ p = plot(title  = "Figure 3A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=g*)
 for α in alphas
     mat      = all_spectra[α]
     n_trials = size(mat, 2)
-    densities = zeros(Float64, 20, n_trials)
+    densities = zeros(Float64, n_bins, n_trials)
     for t in 1:n_trials
         densities[:, t] = hist_density(vec(mat[:, t]), bin_edges)
     end

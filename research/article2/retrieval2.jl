@@ -66,7 +66,7 @@ const QUENCHED_COLOR = :blue
 
 # ─── Reproducibility ──────────────────────────────────────────────────────────
 const MASTER_SEED = 42
-const SEED_FILE   = joinpath(OUTPUT_DIR, "seeds.txt")
+const SEED_FILE   = savepath("seeds.txt")
 
 """
     figure_seed(label) -> UInt32
@@ -269,6 +269,62 @@ function _compute_spectrum_pdf(N::Int, alphas::Vector{Float64},
     return all_spectra
 end
 
+"""
+Estimate empirical quenched g* per α as the mean per-trial gain where MLE first crosses 0.
+
+Matches the paper's Fig 3A methodology: g* is estimated from MLE zero-crossings in
+quenched simulations (not the annealed analytical formula). Per-trial crossings are
+linearly interpolated between adjacent gain grid points, then averaged.
+
+Falls back to predict_critical_gain for α where MLE never crosses 0 (e.g. α=0.5).
+"""
+function _empirical_g_crits(N::Int, alphas::Vector{Float64},
+                              gains::AbstractVector{Float64},
+                              T::Int, K::Int, n_trials::Int, label::String;
+                              noise_sigma::Union{Float64, Nothing} = nothing)
+    warmup    = T - K
+    g_crits   = Dict{Float64, Float64}()
+
+    for α in alphas
+        sampler   = make_symmetric_stable_sampler(α)
+        dynamics  = make_discrete_post_activation(tanh)
+        crossings = Float64[]
+
+        for trial in 1:n_trials
+            Random.seed!(figure_seed("$(label)_α$(α)_trial$(trial)"))
+            mle_vec = zeros(Float64, length(gains))
+            for (gi, g) in enumerate(gains)
+                rnn = RNN(N, g, sampler, dynamics)
+                reset_state!(rnn, randn(N))
+                inputs = noise_sigma === nothing ? nothing : randn(N, T) .* noise_sigma
+                mle_vec[gi] = compute_mle(rnn, T, warmup, Quenched(); inputs = inputs)
+            end
+            idx = findfirst(>=(0.0), mle_vec)
+            if idx !== nothing
+                if idx == 1
+                    push!(crossings, gains[1])
+                else
+                    g0, g1 = gains[idx - 1], gains[idx]
+                    m0, m1 = mle_vec[idx - 1], mle_vec[idx]
+                    push!(crossings, g0 + (0.0 - m0) * (g1 - g0) / (m1 - m0))
+                end
+            end
+        end
+
+        if isempty(crossings)
+            # α=0.5: MLE never crosses 0 in quenched simulations; use analytical fallback
+            Random.seed!(figure_seed("$(label)_gcrit_fallback_α$(α)"))
+            g_crits[α] = predict_critical_gain(N, α; n_samples = 500)
+            println("  α=$α → no MLE crossing found, analytical fallback g*=$(round(g_crits[α]; digits=4))")
+        else
+            g_crits[α] = mean(crossings)
+            println("  α=$α → ⟨g*⟩=$(round(g_crits[α]; digits=4)) ($(length(crossings))/$(n_trials) crossings)")
+        end
+    end
+
+    return g_crits
+end
+
 
 # ════════════════════════════════════════════════════════════════════════════════
 # Shared plot helpers
@@ -326,15 +382,16 @@ end
 """
 Plot Lyapunov spectrum PDF with mean ± std across trials.
 all_spectra: Dict{α => k_top × n_trials matrix}.
+x-axis spans [min(data) - 0.15, max(data) + 0.15].
 """
 function _plot_spectrum_pdf(all_spectra::Dict{Float64, Matrix{Float64}},
-                             alphas::Vector{Float64}, x_lo::Float64, title_str::String)
-    all_vals  = vcat([vec(all_spectra[α]) for α in alphas]...)
-    x_hi_raw  = maximum(all_vals)
-    # add 15 % right-padding so the rightmost histogram peak is never clipped
-    x_hi      = x_hi_raw + 0.15 * (x_hi_raw - x_lo)
-    bin_edges  = collect(range(x_lo, x_hi; length = 21))   # 20 bins
-    bin_centers = [(bin_edges[i] + bin_edges[i + 1]) / 2 for i in 1:20]
+                             alphas::Vector{Float64}, title_str::String)
+    all_vals    = vcat([vec(all_spectra[α]) for α in alphas]...)
+    x_lo        = minimum(all_vals) - 0.15
+    x_hi        = maximum(all_vals) + 0.15
+    n_bins      = 50
+    bin_edges   = collect(range(x_lo, x_hi; length = n_bins + 1))
+    bin_centers = [(bin_edges[i] + bin_edges[i + 1]) / 2 for i in 1:n_bins]
 
     p = plot(title = title_str, xlabel = "Lyapunov exponent", ylabel = "Density",
              legend = :topright)
@@ -342,7 +399,7 @@ function _plot_spectrum_pdf(all_spectra::Dict{Float64, Matrix{Float64}},
     for α in alphas
         mat      = all_spectra[α]   # k_top × n_trials
         n_trials = size(mat, 2)
-        densities = zeros(Float64, 20, n_trials)
+        densities = zeros(Float64, n_bins, n_trials)
         for t in 1:n_trials
             densities[:, t] = _hist_density(vec(mat[:, t]), bin_edges)
         end
@@ -477,13 +534,16 @@ function run_fig_3A()
     k_top    = 100
     n_trials = 10
 
-    g_per_alpha = _compute_g_crits(N, alphas; n_samples = 1000)
+    # Empirical quenched g*: average per-trial MLE zero-crossing (paper Fig 2A methodology)
+    gains_gcrit = exp10.(range(-2, 1; length = 30))
+    println("  Estimating empirical quenched g* from MLE zero-crossings …")
+    g_per_alpha = _empirical_g_crits(N, alphas, gains_gcrit, T, K, n_trials, "fig3A_gcrit")
     println("  g* values: ", g_per_alpha)
 
     all_spectra = _compute_spectrum_pdf(N, alphas, g_per_alpha, T, K, n_trials, "fig3A";
                                          k_top = k_top)
 
-    p = _plot_spectrum_pdf(all_spectra, alphas, -0.40,
+    p = _plot_spectrum_pdf(all_spectra, alphas,
                            "Figure 3A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=g*)")
 
     save_data("fig3A_data", Dict("all_spectra" => all_spectra, "g_per_alpha" => g_per_alpha,
@@ -644,11 +704,13 @@ function run_fig_6A()
     n_trials   = 10
     noise_sigma = 0.1
 
-    g_per_alpha = _compute_g_crits(N, alphas; n_samples = 1000)
+    # Re-use same empirical g* as Fig 3A (same label → same deterministic seeds)
+    gains_gcrit = exp10.(range(-2, 1; length = 30))
+    g_per_alpha = _empirical_g_crits(N, alphas, gains_gcrit, T, K, n_trials, "fig3A_gcrit")
     all_spectra = _compute_spectrum_pdf(N, alphas, g_per_alpha, T, K, n_trials, "fig6A";
                                          noise_sigma = noise_sigma, k_top = k_top)
 
-    p = _plot_spectrum_pdf(all_spectra, alphas, -0.40,
+    p = _plot_spectrum_pdf(all_spectra, alphas,
                            "Figure 6A — Top-$(k_top) Lyapunov exponents  (N=$(N), g=g*, noise σ=$(noise_sigma))")
 
     save_data("fig6A_data", Dict("all_spectra" => all_spectra, "g_per_alpha" => g_per_alpha))
@@ -750,7 +812,7 @@ function _robustness_pdf_fig(panels, alphas, n_trials, label, file_stem;
                                              "$(label)$(tag)"; noise_sigma = noise_sigma,
                                              k_top = 100)
         noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
-        p = _plot_spectrum_pdf(all_spectra, alphas, -0.40,
+        p = _plot_spectrum_pdf(all_spectra, alphas,
                                "$label Panel $tag — PDF ($(noise_str), N=$N, T=$T, K=$K)")
         push!(sub_ps, p)
     end
