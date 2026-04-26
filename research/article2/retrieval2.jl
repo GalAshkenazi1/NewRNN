@@ -334,7 +334,9 @@ function make_fig1bc_plot(gains, ann_frac, qch_fracs, qch_mean, title_str::Strin
     n_real = size(qch_fracs, 2)
     p = plot(title = title_str,
              xlabel = "g", ylabel = "Fraction of small components (|x_i| ≤ ε)",
-             xscale = :log10, legend = :topright)
+             xscale = :log10, legend = :topright,
+             xlims  = (minimum(gains), maximum(gains)),
+             ylims  = (0.0, 1.05))
     for r in 1:n_real
         plot!(p, gains, qch_fracs[:, r];
               label  = (r == 1 ? "Quenched (single)" : ""),
@@ -354,8 +356,22 @@ results: Dict{α => (mean_y, std_y)}
 function _plot_vs_g(gains, results::Dict{Float64, Tuple{Vector{Float64}, Vector{Float64}}},
                     alphas::Vector{Float64}, g_crits::Dict{Float64, Float64},
                     title_str::String, ylabel_str::String)
+    # Pre-compute y bounds across all α to prevent axis truncation
+    all_lo = Float64[]
+    all_hi = Float64[]
+    for α in alphas
+        mn, sd = results[α]
+        append!(all_lo, mn .- sd)
+        append!(all_hi, mn .+ sd)
+    end
+    y_lo = minimum(all_lo)
+    y_hi = maximum(all_hi)
+    y_pad = 0.05 * (y_hi - y_lo)
+
     p = plot(title = title_str, xlabel = "g", ylabel = ylabel_str,
-             xscale = :log10, legend = :topleft)
+             xscale = :log10, legend = :topleft,
+             xlims  = (minimum(gains), maximum(gains)),
+             ylims  = (y_lo - y_pad, y_hi + y_pad))
     for α in alphas
         mn, sd = results[α]
         plot!(p, gains, mn; ribbon = sd, fillalpha = 0.2,
@@ -568,13 +584,14 @@ function run_fig_3B()
 
     g_crits = _compute_g_crits(N, alphas)
     results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials, "fig3B";
-                                       k_spec = 200)
+                                       k_spec = N)   # must be N to avoid capping D_KY
 
     p = _plot_vs_g(gains, results, alphas, g_crits,
                    "Figure 3B — Lyapunov dimension vs g  (N=$N)", "Lyapunov dimension (D_KY)")
 
     save_data("fig3B_data", Dict("gains" => gains, "results" => results,
-                                  "g_crits" => g_crits, "N" => N, "T" => T, "K" => K))
+                                  "g_crits" => g_crits, "N" => N, "T" => T, "K" => K,
+                                  "k_spec" => N))
     savefig(p, savepath("fig3B_lyapunov_dimension.png"))
     println("  → fig3B_lyapunov_dimension.png")
 end
@@ -735,7 +752,7 @@ function run_fig_6B()
 
     g_crits = _compute_g_crits(N, alphas)
     results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials, "fig6B";
-                                       noise_sigma = noise_sigma, k_spec = 200)
+                                       noise_sigma = noise_sigma, k_spec = N)
 
     p = _plot_vs_g(gains, results, alphas, g_crits,
                    "Figure 6B — Lyapunov dimension vs g  (N=$N, noise σ=$(noise_sigma))",
@@ -832,7 +849,7 @@ function _robustness_dim_fig(panels, alphas, n_trials, label, file_stem;
         g_crits = _compute_g_crits(N, alphas)
         results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials,
                                            "$(label)$(tag)"; noise_sigma = noise_sigma,
-                                           k_spec = min(N, 200))
+                                           k_spec = N)
         noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
         p = _plot_vs_g(gains, results, alphas, g_crits,
                        "$label Panel $tag — D_KY ($(noise_str), N=$N, T=$T, K=$K)",
