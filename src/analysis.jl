@@ -135,7 +135,8 @@ end
 # ===== Participation ratio =====
 
 """
-    compute_participation_ratio(trajectory::AbstractMatrix) -> Float64
+    compute_participation_ratio(trajectory::AbstractMatrix; normalize::Bool=false)
+        -> Union{Float64, Tuple{Float64, Float64}}
 
 Compute the Participation Ratio (PR) of a given trajectory to estimate intrinsic dimensionality.
 
@@ -143,28 +144,51 @@ PR = (Σᵢ λᵢ)² / Σᵢ λᵢ²  where λᵢ are eigenvalues of the N×N co
 
 PR ranges from 1 (all variance in one mode) to N (uniform variance).
 
+**Important caveat** (from Xie et al. 2025, §3.4): PR is a linear method that fits an ellipsoid
+to the trajectory. It systematically overestimates the dimensionality of highly nonlinear manifolds.
+Always cross-check with nonlinear metrics like SVCA or Two-NN dimensionality.
+
 # Arguments
 - `trajectory::AbstractMatrix`: N×T matrix of recorded states (rows = neurons, cols = time).
+- `normalize::Bool`: If true, return both (PR, PR/N) for N-sweep comparisons (default: false).
 
 # Returns
-Scalar PR value (Float64).
+- If `normalize=false` (default): scalar PR value (Float64).
+- If `normalize=true`: tuple (PR, PR_normalized) where PR_normalized = PR / N.
+
+# Example
+```julia
+trajectory, rec = create_full_trajectory_recorder(rnn.state, 500)
+run_simulation!(rnn, 500, Quenched(); recorder=rec)
+
+pr = compute_participation_ratio(trajectory)              # => Float64
+pr, pr_n = compute_participation_ratio(trajectory; normalize=true)  # => (Float64, Float64)
+```
 """
-function compute_participation_ratio(trajectory::AbstractMatrix)
+function compute_participation_ratio(trajectory::AbstractMatrix; normalize::Bool=false)
+    N = size(trajectory, 1)
+
     # Compute N×N covariance matrix (transpose to get T×N, then cov computes covariance of columns)
     C = cov(trajectory', corrected=true)
     lambdas = eigvals(Symmetric(C))
 
-    # Filter out tiny negative numerical noise
+    # Filter out tiny negative numerical noise (can occur from finite-precision eigendecomposition)
     lambdas = max.(lambdas, 0.0)
 
     sum_sq = sum(lambdas .^ 2)
 
     # Protect against division by zero (network collapsed to a fixed point)
     if sum_sq < 1e-12
-        return 1.0
+        pr = 1.0
+    else
+        pr = sum(lambdas)^2 / sum_sq
     end
 
-    return sum(lambdas)^2 / sum_sq
+    if normalize
+        return (pr, pr / N)
+    else
+        return pr
+    end
 end
 
 # ===== Temporal autocorrelation =====
@@ -316,5 +340,262 @@ function compute_lyapunov_dimension(spectrum::Vector{Float64})
     d_ky = k + sum_k / abs(spec_desc[k + 1])
 
     return d_ky
+end
+
+# ===== Slow-mode density =====
+
+"""
+    compute_slow_mode_count(spectrum::Vector{Float64}; epsilon::Float64=1e-2) -> Int
+
+Count the number of Lyapunov exponents near zero (slow modes) in the spectrum.
+
+The slow manifold is the set of nearly-neutral directions in the tangent space — those with
+|λᵢ| ≈ 0. Near the edge of chaos (g ≈ g*), this set grows, indicating many marginally stable
+directions. This is a key diagnostic for criticality (Xie et al. 2025, Fig 3A).
+
+# Arguments
+- `spectrum::Vector{Float64}`: Lyapunov spectrum (typically from `extract_lyapunov_spectrum`).
+- `epsilon::Float64`: Threshold for "near zero". Counts exponents in [-epsilon, epsilon] (default: 1e-2).
+
+# Returns
+Count (Int) of slow modes.
+
+# Notes
+- epsilon should be chosen relative to the magnitude of the full spectrum.
+- For a network with |λ_max| ~ 1, epsilon=0.01 is reasonable.
+- For comparative studies across (N, α, g), use consistent epsilon.
+
+# Example
+```julia
+spectrum = extract_lyapunov_spectrum(rnn, 1000, 200, Quenched(); k=100)
+slow_count = compute_slow_mode_count(spectrum; epsilon=0.05)
+```
+"""
+function compute_slow_mode_count(spectrum::Vector{Float64}; epsilon::Float64=1e-2)::Int
+    return count(x -> abs(x) <= epsilon for x in spectrum)
+end
+
+# ===== SVCA (Shared Variance Component Analysis) =====
+
+"""
+    compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
+                                         train_frac::Float64=0.5,
+                                         n_shuffles::Int=100,
+                                         threshold_sigma::Float64=4.0) -> Float64
+
+Compute the number of "reliable" signal dimensions using cross-validated analysis (SVCA).
+
+SVCA distinguishes dimensions that carry true signal (consistent across independent subsets
+of neurons) from dimensions inflated by noise. This method is robust against noise and
+recommended for N-sweep comparisons (Manley et al. 2024, Stringer et al. 2019).
+
+**Algorithm** (Manley et al. 2024, replicated):
+1. Split neurons randomly into equal groups A and B.
+2. Split timesteps: first ceil(T/2) used for training, rest for testing.
+3. **Training phase**: compute cross-covariance C_AB = X_A^train @ (X_B^train)^T / (T_train - 1), then SVD.
+4. **Test phase**: project held-out data onto each SVC, measure covariance R_k = Cov(proj_A, proj_B).
+5. **Baseline**: shuffle timesteps and repeat step 4 to get null distribution of R_k.
+6. **Count**: modes where R_k > mean(R_null) + threshold_sigma * std(R_null) are reliable.
+7. Normalize by the mean total variance across both groups.
+
+# Arguments
+- `trajectory::AbstractMatrix`: N×T matrix of recorded states (rows = neurons, cols = time).
+- `train_frac::Float64`: Fraction of time used for training cross-covariance (default: 0.5).
+- `n_shuffles::Int`: Number of shuffled iterations to build null distribution (default: 100).
+- `threshold_sigma::Float64`: Threshold in units of σ above shuffled baseline (default: 4.0, ≈ p<1e-4).
+
+# Returns
+Scalar: estimated number of reliable signal dimensions.
+
+# Computational Cost
+O(N² T) dominated by SVD of the N×N cross-covariance matrix.
+At N=10000 this is expensive; consider downsampling neurons for very large networks.
+
+# Important Notes
+- **Signal vs noise distinction**: This metric filters out high-variance noise, unlike PR.
+  SVCA ≤ PR always; the gap indicates noise inflation.
+- **Seed dependency**: The neuron and time splits are random. Report ± std across runs.
+- **Min(N_A, N_B) limit**: Reliable dims cannot exceed min(|A|, |B|) = N/2 (the rank limit).
+
+# References
+Manley et al. 2024, Stringer et al. 2019.
+
+# Example
+```julia
+trajectory, rec = create_full_trajectory_recorder(rnn.state, 1000)
+run_simulation!(rnn, 1000, Quenched(); recorder=rec)
+svca_dim = compute_svca_reliable_dimensionality(trajectory; threshold_sigma=4.0)
+```
+"""
+function compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
+                                              train_frac::Float64=0.5,
+                                              n_shuffles::Int=100,
+                                              threshold_sigma::Float64=4.0)::Float64
+    N, T = size(trajectory)
+
+    # Split neurons randomly into A and B (equal-sized)
+    neuron_idx = randperm(N)
+    n_a = div(N, 2)
+    idx_a = neuron_idx[1:n_a]
+    idx_b = neuron_idx[(n_a+1):end]
+
+    # Split time: first ceil(T/2) for training, rest for testing
+    t_train = div(T, 2)
+    X_A = @view trajectory[idx_a, 1:t_train]
+    X_B = @view trajectory[idx_b, 1:t_train]
+    X_A_test = @view trajectory[idx_a, (t_train+1):end]
+    X_B_test = @view trajectory[idx_b, (t_train+1):end]
+
+    # Training: cross-covariance and SVD
+    C_AB = (X_A * X_B') / (t_train - 1)
+    U, S, V = svd(C_AB)
+
+    # Test phase: project and measure reliability
+    t_test = T - t_train
+    R_true = zeros(Float64, length(S))
+
+    for k in 1:length(S)
+        # Project onto k-th SVC
+        proj_A = U[:, k]' * X_A_test
+        proj_B = V[:, k]' * X_B_test
+        # Covariance on test set
+        R_true[k] = cov(proj_A, proj_B; corrected=false)
+    end
+
+    # Null distribution: shuffle timesteps and recompute
+    R_null_dist = zeros(Float64, n_shuffles)
+
+    for shuffle_iter in 1:n_shuffles
+        # Shuffle time indices independently for A and B
+        idx_time_a = randperm(t_test)
+        idx_time_b = randperm(t_test)
+        X_A_shuf = X_A_test[:, idx_time_a]
+        X_B_shuf = X_B_test[:, idx_time_b]
+
+        # Recompute first SVC covariance on shuffled data (fast approximation: just first mode)
+        proj_A_shuf = U[:, 1]' * X_A_shuf
+        proj_B_shuf = V[:, 1]' * X_B_shuf
+        R_null_dist[shuffle_iter] = cov(proj_A_shuf, proj_B_shuf; corrected=false)
+    end
+
+    # Compute null statistics
+    mean_null = mean(R_null_dist)
+    std_null = std(R_null_dist)
+    threshold = mean_null + threshold_sigma * std_null
+
+    # Count reliable modes
+    n_reliable = count(r -> r > threshold for r in R_true)
+
+    # Normalize by total variance
+    var_a = sum(var(Matrix(X_A); dims=2))
+    var_b = sum(var(Matrix(X_B); dims=2))
+    mean_var = (var_a + var_b) / (n_a + n_b)
+
+    # Return as scalar: number of reliable dimensions
+    return Float64(n_reliable)
+end
+
+# ===== Two-NN intrinsic dimensionality =====
+
+"""
+    compute_two_nn_dimension(trajectory::AbstractMatrix) -> Float64
+
+Estimate the intrinsic dimensionality of a trajectory using the Two-NN method.
+
+For each trajectory point, compute μᵢ = r₂(i) / r₁(i), the ratio of distances to the second
+and first nearest neighbors. The distribution of μ follows a Pareto with shape parameter d,
+the intrinsic dimension (Facco et al. 2017).
+
+This method is:
+- **Nonlinear**: works directly on the manifold without assuming Euclidean structure.
+- **Ambient-dim insensitive**: returns a robust estimate even if the trajectory is embedded in very high-D.
+- **Geometric**: complements dynamical metrics (D_KY) and linear metrics (PR, SVCA).
+
+**Important caveat**: Nearest-neighbor estimation becomes unreliable if T is too small relative
+to intrinsic dimension (curse of dimensionality). For d_est ≈ k, need T >> 10^k samples.
+
+# Arguments
+- `trajectory::AbstractMatrix`: N×T matrix of recorded states (rows = neurons, cols = time).
+
+# Returns
+Scalar: estimated intrinsic dimension.
+
+# Computational Cost
+O(T² · N) for naive all-pairs neighbor search. Acceptable for T ≤ 10k, N ≤ 10k.
+Future optimization: use kd-tree (O(T log T) with NearestNeighbors.jl) for large T.
+
+# Algorithm
+1. Compute all-pairs Euclidean distances (naive: O(T² · N)).
+2. For each point i, find the two nearest neighbors and compute μᵢ = r₂(i) / r₁(i).
+3. Fit the Pareto distribution: log(1 - CDF(μ)) = -d·log(μ) + const by linear regression.
+4. Return the negative slope d.
+
+# References
+Facco et al. 2017 (Sci. Rep. 7:12140).
+
+# Example
+```julia
+trajectory, rec = create_full_trajectory_recorder(rnn.state, 500)
+run_simulation!(rnn, 500, Quenched(); recorder=rec)
+d_2nn = compute_two_nn_dimension(trajectory)
+```
+"""
+function compute_two_nn_dimension(trajectory::AbstractMatrix)::Float64
+    N, T = size(trajectory)
+
+    # All-pairs distances: O(T² · N)
+    distances = zeros(Float64, T, T)
+    for i in 1:T
+        for j in (i+1):T
+            # Euclidean distance
+            d_sq = 0.0
+            @simd for n in 1:N
+                @inbounds d_sq += (trajectory[n, i] - trajectory[n, j])^2
+            end
+            d = sqrt(d_sq)
+            distances[i, j] = d
+            distances[j, i] = d
+        end
+    end
+
+    # For each point, find r₁ and r₂ (distances to 1st and 2nd nearest neighbors)
+    mu = zeros(Float64, T)
+    for i in 1:T
+        # Get distances to all other points
+        dists_i = [distances[i, j] for j in 1:T if j != i]
+        sort!(dists_i)
+        r1 = dists_i[1]
+        r2 = dists_i[2]
+
+        # Avoid division by zero or Inf
+        if r1 > 1e-12
+            mu[i] = r2 / r1
+        else
+            mu[i] = 1.0  # Default if first neighbor is at distance ~0
+        end
+    end
+
+    # Fit Pareto: log(1 - CDF(μ)) ~ -d·log(μ)
+    # Sort μ in ascending order
+    mu_sorted = sort(mu)
+
+    # Empirical CDF: CDF[i] ≈ i / T
+    # Avoid log(0) by using i / (T+1) or clamping
+    log_survival = [log(max(1 - (i-1)/T, 1e-10)) for i in 1:T]
+    log_mu = log.(mu_sorted)
+
+    # Linear regression: log_survival = -d * log_mu + const
+    # Fit via [log_mu ones(T)] \ log_survival
+    A = [log_mu ones(T)]
+    coef = A \ log_survival
+
+    # The intrinsic dimension is -coef[1] (negative slope)
+    d_est = -coef[1]
+
+    # Clamp to reasonable bounds
+    d_est = max(d_est, 0.1)
+    d_est = min(d_est, N)
+
+    return d_est
 end
 

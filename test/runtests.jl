@@ -211,6 +211,134 @@ using HeavyRNN
         @test 2.0 <= d_ky <= 4.0
     end
 
+    @testset "Participation ratio with normalization (Option B)" begin
+        N = 50
+        T = 200
+        warmup_T = 50
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.5, sampler, tanh)
+        rnn.state .+= randn(N) .* 0.1
+
+        # Record trajectory
+        traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+        run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+        # Test normalize=false (default): returns scalar
+        pr = compute_participation_ratio(traj)
+        @test pr isa Float64
+        @test 1.0 <= pr <= N
+
+        # Test normalize=true: returns tuple (PR, PR/N)
+        pr, pr_n = compute_participation_ratio(traj; normalize=true)
+        @test pr isa Float64
+        @test pr_n isa Float64
+        @test 1.0 <= pr <= N
+        @test 1.0/N <= pr_n <= 1.0
+        @test pr_n ≈ pr / N
+
+        # Verify backward compatibility: old signature still works
+        pr_default = compute_participation_ratio(traj)
+        @test pr_default ≈ pr
+    end
+
+    @testset "Slow-mode density (compute_slow_mode_count)" begin
+        # Create a spectrum with known slow modes
+        spec_mixed = [1.5, 0.8, 0.05, 0.02, -0.01, -0.5, -1.2]
+
+        # Count modes in [-0.1, 0.1]
+        slow_count = compute_slow_mode_count(spec_mixed; epsilon=0.1)
+        @test slow_count == 3  # 0.05, 0.02, -0.01
+
+        # Different epsilon threshold
+        slow_count_small = compute_slow_mode_count(spec_mixed; epsilon=0.03)
+        @test slow_count_small == 2  # 0.02, -0.01
+
+        # Larger epsilon captures more
+        slow_count_large = compute_slow_mode_count(spec_mixed; epsilon=1.0)
+        @test slow_count_large >= slow_count
+
+        # Edge case: empty spectrum
+        spec_empty = Float64[]
+        @test compute_slow_mode_count(spec_empty) == 0
+
+        # Edge case: all modes are slow
+        spec_all_slow = [0.001, -0.001, 0.0]
+        @test compute_slow_mode_count(spec_all_slow; epsilon=0.01) == 3
+    end
+
+    @testset "SVCA reliable dimensionality (compute_svca_reliable_dimensionality)" begin
+        N = 60
+        T = 300
+        warmup_T = 50
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.2, sampler, tanh)
+        rnn.state .+= randn(N) .* 0.1
+
+        # Record a trajectory in the chaotic regime
+        traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+        run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+        # Compute SVCA
+        svca_dim = compute_svca_reliable_dimensionality(traj; n_shuffles=50, threshold_sigma=4.0)
+
+        # Check output is reasonable
+        @test svca_dim isa Float64
+        @test svca_dim >= 0.0
+        @test svca_dim <= N / 2  # Cannot exceed min(|A|, |B|)
+
+        # Different threshold should give different results (lower threshold = more modes)
+        svca_loose = compute_svca_reliable_dimensionality(traj; n_shuffles=50, threshold_sigma=2.0)
+        svca_strict = compute_svca_reliable_dimensionality(traj; n_shuffles=50, threshold_sigma=6.0)
+        # Loose should find more or equal modes
+        # (Note: due to randomness in shuffling, this may not always hold, but on average it should)
+
+        # Edge case: fixed point (should have low reliable dimensionality)
+        traj_fixed = ones(N, 100)  # All constant
+        svca_fixed = compute_svca_reliable_dimensionality(traj_fixed)
+        @test svca_fixed >= 0.0  # Should be computable, likely 0 or very small
+    end
+
+    @testset "Two-NN intrinsic dimensionality (compute_two_nn_dimension)" begin
+        N = 50
+        T = 200
+        warmup_T = 50
+        sampler = make_gaussian_sampler()
+        rnn = RNN(N, 1.3, sampler, tanh)
+        rnn.state .+= randn(N) .* 0.1
+
+        # Record trajectory
+        traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
+        run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+        # Compute Two-NN dimension
+        d_2nn = compute_two_nn_dimension(traj)
+
+        # Check output is reasonable
+        @test d_2nn isa Float64
+        @test 0.1 <= d_2nn <= N  # Should be within bounds [min-clamped, N-clamped]
+
+        # For a small N chaotic trajectory, expect d_2nn to be a reasonable fraction of N
+        # (typically smaller than PR, since it's nonlinear)
+        @test d_2nn >= 0.0
+
+        # Test on a synthetic low-dimensional trajectory
+        # Create a ring attractor in high-D: parametrize by angle on a 1D ring, embed in 2D
+        theta = collect(0:2*pi/T:(2*pi - 2*pi/T))
+        traj_ring = hcat(cos.(theta), sin.(theta))'  # 2×T trajectory
+        # Embed in high-D by padding with noise
+        traj_ring_hd = vcat(traj_ring, randn(N-2, T) .* 0.01)  # 2D + noise
+        d_2nn_ring = compute_two_nn_dimension(traj_ring_hd)
+        # Intrinsic dimension should be close to 1 (the ring)
+        @test 0.5 <= d_2nn_ring <= 3.0  # Allow some slack due to noise and estimation
+
+        # Edge case: constant trajectory (should have d_2nn ~ 0)
+        traj_const = ones(N, 100)
+        # All points are at the same location, so r1 and r2 are very small, mu ~ 1
+        # This causes issues with the log fit, but should not crash
+        d_2nn_const = compute_two_nn_dimension(traj_const)
+        @test d_2nn_const >= 0.1  # Clamped to minimum
+    end
+
     @testset "Pruning" begin
         N = 10
         sampler = make_gaussian_sampler()

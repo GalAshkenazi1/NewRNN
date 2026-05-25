@@ -99,6 +99,7 @@ export apply_sparsity!, make_bernoulli_gaussian_sampler
 # Analysis
 export extract_lyapunov_spectrum, compute_mle
 export compute_participation_ratio, compute_lyapunov_dimension
+export compute_slow_mode_count, compute_svca_reliable_dimensionality, compute_two_nn_dimension
 export compute_autocorrelation, compute_trajectory_divergence
 
 # Recorders
