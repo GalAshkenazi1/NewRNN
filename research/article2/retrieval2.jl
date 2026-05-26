@@ -840,16 +840,20 @@ function _robustness_pdf_fig(panels, alphas, n_trials, label, file_stem;
 end
 
 function _robustness_dim_fig(panels, alphas, n_trials, label, file_stem;
-                              noise_sigma = nothing)
+                              noise_sigma = nothing,
+                              k_spec_cap::Int = 200)
     gains  = exp10.(range(-1, 1; length = 30))
     sub_ps = Plots.Plot[]
 
     for (tag, K, T, N) in panels
-        println("  Panel $tag — N=$N, T=$T, K=$K")
+        k_spec = min(N, k_spec_cap)
+        println("  Panel $tag — N=$N, T=$T, K=$K, k_spec=$k_spec")
         g_crits = _compute_g_crits(N, alphas)
+        # k_spec=N is correct for small N (avoids capping D_KY), but O(N³) per step
+        # makes it infeasible for N≥3000; cap to k_spec_cap for robustness panels.
         results = _compute_lyap_dim_sweep(N, alphas, gains, T, K, n_trials,
                                            "$(label)$(tag)"; noise_sigma = noise_sigma,
-                                           k_spec = N)
+                                           k_spec = k_spec)
         noise_str = noise_sigma === nothing ? "no input" : "noise σ=$(noise_sigma)"
         p = _plot_vs_g(gains, results, alphas, g_crits,
                        "$label Panel $tag — D_KY ($(noise_str), N=$N, T=$T, K=$K)",
