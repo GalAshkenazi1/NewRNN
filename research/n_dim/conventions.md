@@ -58,12 +58,12 @@ research/n_dim/
 run_<N>_<alpha>_<g_ratio>_<datetime>
 ```
 
-**Example**: `run_100_1p5_1p0_20260524T143000`
+**Example**: `run_100_1-5_1-0_20260524T143000`
 
 - `<N>`: Integer without padding
-- `<alpha>`: Float with one decimal, replace `.` with `p` (e.g., `1p5` not `1.5`, `2p0` not `2.0`)
+- `<alpha>`: Float with one decimal, replace `.` with `-` (e.g., `1-5` not `1.5`, `2-0` not `2.0`)
   - Why: Avoid filesystem issues on Windows and some CLI contexts
-- `<g_ratio>`: Float with one decimal, replace `.` with `p` (e.g., `0p9` not `0.90`, `1p0` not `1.0`)
+- `<g_ratio>`: Float with one decimal, replace `.` with `-` (e.g., `0-9` not `0.90`, `1-0` not `1.0`)
 - `<datetime>`: ISO 8601 compact format: `YYYYMMDDTHHmmss` (e.g., `20260524T143000` for 2026-05-24 14:30:00 UTC)
 
 ### Variable Naming in Code & Files

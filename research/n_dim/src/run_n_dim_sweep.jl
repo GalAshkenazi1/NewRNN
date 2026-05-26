@@ -17,6 +17,8 @@ using CSV
 using Statistics
 using Dates
 using Tables
+using Printf
+using ArgParse
 
 include("utils.jl")
 using .Utils
@@ -152,12 +154,12 @@ function run_n_dim_sweep(
         dynamics = make_discrete_post_activation(tanh)
         rnn = RNN(N, g_actual, sampler, dynamics)
 
-        # --- 4.2 Run simulation with recording ---
+        # --- 4.2 Run simulation with recording + compute spectrum ---
         trajectory, rec = create_full_trajectory_recorder(rnn.state, T_record)
         run_simulation!(rnn, T_simulation, Quenched(); warmup_T=warmup_T, recorder=rec)
+        spectrum = extract_lyapunov_spectrum(rnn, T_simulation, warmup_T, Quenched())
 
         # --- 4.3 Compute all 6 metrics ---
-        spectrum = extract_lyapunov_spectrum(rnn, T_simulation, warmup_T, Quenched())
         d_ky = compute_lyapunov_dimension(spectrum)
         slow_count = compute_slow_mode_count(spectrum; epsilon=0.01)
         pr, pr_n = compute_participation_ratio(trajectory; normalize=true)
@@ -315,7 +317,7 @@ function run_n_dim_sweep(
         println("  Per-seed CSV: results_by_seed.csv")
         println("  Aggregated stats: results_aggregated.json")
         println("  Config: run_config.json")
-        println("="*60)
+        println("="^60)
     end
 
     return nothing
@@ -325,8 +327,6 @@ end
 
 # Check if this script is being run as the main script (not imported)
 if abspath(PROGRAM_FILE) == @__FILE__
-
-    using ArgParse
 
     function parse_cli_args()
         s = ArgParseSettings(

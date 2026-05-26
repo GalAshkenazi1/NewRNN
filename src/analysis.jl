@@ -372,7 +372,7 @@ slow_count = compute_slow_mode_count(spectrum; epsilon=0.05)
 ```
 """
 function compute_slow_mode_count(spectrum::Vector{Float64}; epsilon::Float64=1e-2)::Int
-    return count(x -> abs(x) <= epsilon for x in spectrum)
+    return count(x -> (abs(x) <= epsilon), spectrum)
 end
 
 # ===== SVCA (Shared Variance Component Analysis) =====
@@ -439,8 +439,8 @@ function compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
     idx_a = neuron_idx[1:n_a]
     idx_b = neuron_idx[(n_a+1):end]
 
-    # Split time: first ceil(T/2) for training, rest for testing
-    t_train = div(T, 2)
+    # Split time: first ceil(T * train_frac) for training, rest for testing
+    t_train = ceil(Int, T * train_frac)
     X_A = @view trajectory[idx_a, 1:t_train]
     X_B = @view trajectory[idx_b, 1:t_train]
     X_A_test = @view trajectory[idx_a, (t_train+1):end]
@@ -455,9 +455,9 @@ function compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
     R_true = zeros(Float64, length(S))
 
     for k in 1:length(S)
-        # Project onto k-th SVC
-        proj_A = U[:, k]' * X_A_test
-        proj_B = V[:, k]' * X_B_test
+        # Project onto k-th SVC (vec to get 1D vectors for scalar cov)
+        proj_A = vec(U[:, k]' * X_A_test)
+        proj_B = vec(V[:, k]' * X_B_test)
         # Covariance on test set
         R_true[k] = cov(proj_A, proj_B; corrected=false)
     end
@@ -473,8 +473,8 @@ function compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
         X_B_shuf = X_B_test[:, idx_time_b]
 
         # Recompute first SVC covariance on shuffled data (fast approximation: just first mode)
-        proj_A_shuf = U[:, 1]' * X_A_shuf
-        proj_B_shuf = V[:, 1]' * X_B_shuf
+        proj_A_shuf = vec(U[:, 1]' * X_A_shuf)
+        proj_B_shuf = vec(V[:, 1]' * X_B_shuf)
         R_null_dist[shuffle_iter] = cov(proj_A_shuf, proj_B_shuf; corrected=false)
     end
 
@@ -484,12 +484,7 @@ function compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
     threshold = mean_null + threshold_sigma * std_null
 
     # Count reliable modes
-    n_reliable = count(r -> r > threshold for r in R_true)
-
-    # Normalize by total variance
-    var_a = sum(var(Matrix(X_A); dims=2))
-    var_b = sum(var(Matrix(X_B); dims=2))
-    mean_var = (var_a + var_b) / (n_a + n_b)
+    n_reliable = count(r -> (r > threshold), R_true)
 
     # Return as scalar: number of reliable dimensions
     return Float64(n_reliable)

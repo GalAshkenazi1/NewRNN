@@ -9,6 +9,7 @@ using JSON
 using CSV
 using Statistics
 using Dates
+using Tables
 
 export ensure_dir, current_datetime_compact, save_json, load_json, save_csv,
        compute_aggregated_stats, create_run_folder
@@ -211,9 +212,9 @@ function create_run_folder(N::Int, alpha::Float64, g_ratio::Float64, output_dir:
     # Ensure parent output directory exists
     ensure_dir(output_dir)
 
-    # Format numeric parameters: replace dots with 'p'
-    alpha_str = replace(string(alpha), "." => "p")
-    g_ratio_str = replace(string(g_ratio), "." => "p")
+    # Format numeric parameters: replace dots with '-'
+    alpha_str = replace(string(alpha), "." => "-")
+    g_ratio_str = replace(string(g_ratio), "." => "-")
     timestamp = current_datetime_compact()
 
     # Create run folder name
