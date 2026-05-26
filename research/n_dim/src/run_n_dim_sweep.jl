@@ -89,7 +89,7 @@ function run_n_dim_sweep(
     alpha::Float64,
     g_ratio::Float64;
     n_seeds::Int=20,
-    output_dir::String="results",
+    output_dir::String=joinpath(@__DIR__, "..", "results"),
     save_trajectory::Bool=false,
     verbose::Bool=true
 )::Nothing
@@ -352,9 +352,9 @@ if abspath(PROGRAM_FILE) == @__FILE__
                 arg_type = Int
                 default = 20
             "--output-dir"
-                help = "Parent directory for results (default: results)"
+                help = "Parent directory for results (default: ../results relative to this script)"
                 arg_type = String
-                default = "results"
+                default = joinpath(@__DIR__, "..", "results")
             "--save-trajectory"
                 help = "Save full N×T trajectories to disk (slows run, increases disk usage)"
                 action = :store_true
