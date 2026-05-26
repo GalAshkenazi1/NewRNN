@@ -126,20 +126,10 @@ function run_n_dim_sweep(
 
     # ===== 2. Initialize Result Storage =====
     results_by_seed = Dict[]
+    g_criticals = Float64[]
     start_time = Dates.now()
 
-    # ===== 3. Pre-compute g_critical (once, shared across all seeds) =====
-    if verbose
-        println("Computing g_critical for N=$N, alpha=$alpha...")
-    end
-    g_critical = predict_critical_gain(N, alpha; n_samples=100)
-    g_actual = g_critical * g_ratio
-
-    if verbose
-        println("g_critical ≈ $g_critical, g_actual = $(g_critical * g_ratio)")
-    end
-
-    # ===== 4. Main Seed Loop =====
+    # ===== 3. Main Seed Loop =====
     if verbose
         println("Starting seed loop (n_seeds=$n_seeds)...")
     end
@@ -148,7 +138,11 @@ function run_n_dim_sweep(
         seed = seeds[seed_idx]
         Random.seed!(seed)
 
-        # --- 4.1 Construct RNN ---
+        # --- 4.1 Compute g_critical and construct RNN ---
+        g_critical = predict_critical_gain(N, alpha; n_samples=100)
+        g_actual   = g_critical * g_ratio
+        push!(g_criticals, g_critical)
+
         sampler = make_symmetric_stable_sampler(alpha)
         dynamics = make_discrete_post_activation(tanh)
         rnn = RNN(N, g_actual, sampler, dynamics)
@@ -301,7 +295,7 @@ function run_n_dim_sweep(
             "weight_distribution" => "symmetric_alpha_stable"
         ),
         "seed_values" => [Int(s) for s in seeds],
-        "g_critical_per_seed" => [g_critical for _ in 1:n_seeds],  # Same g* for all (quenched weights)
+        "g_critical_per_seed" => g_criticals,
         "per_seed_status" => per_seed_status,
         "overall_success" => true,
         "runtime_seconds" => elapsed_sec,
