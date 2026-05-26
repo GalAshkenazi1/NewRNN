@@ -212,9 +212,9 @@ function create_run_folder(N::Int, alpha::Float64, g_ratio::Float64, output_dir:
     # Ensure parent output directory exists
     ensure_dir(output_dir)
 
-    # Format numeric parameters: replace dots with '-'
-    alpha_str = replace(string(alpha), "." => "-")
-    g_ratio_str = replace(string(g_ratio), "." => "-")
+    # Format numeric parameters: at most 2 decimal places, replace dots with '-'
+    alpha_str   = replace(string(round(alpha;   digits=2)), "." => "-")
+    g_ratio_str = replace(string(round(g_ratio; digits=2)), "." => "-")
     timestamp = current_datetime_compact()
 
     # Create run folder name
@@ -224,16 +224,9 @@ function create_run_folder(N::Int, alpha::Float64, g_ratio::Float64, output_dir:
     # Create main run folder
     ensure_dir(run_folder)
 
-    # Create intermediate directory
+    # Create intermediate directory; seed subdirs are created on-demand in the main loop
     intermediate_dir = joinpath(run_folder, "intermediate")
     ensure_dir(intermediate_dir)
-
-    # Create seed subdirectories (0-indexed for Python compatibility)
-    # Default to 20 seeds (can be generalized later if needed)
-    for seed_idx in 0:19
-        seed_dir = joinpath(intermediate_dir, "seed_$seed_idx")
-        ensure_dir(seed_dir)
-    end
 
     return run_folder
 end

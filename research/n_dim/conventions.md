@@ -26,13 +26,17 @@ research/n_dim/
 │       ├── results_aggregated.json              (aggregated stats: means, stds, min, max across seeds)
 │       ├── results_by_seed.csv                  (all per-seed metrics in one CSV table — easy for pandas)
 │       └── intermediate/                        (spectrum, trajectory stats — grouped by seed)
-│           ├── seed_0/
-│           │   ├── spectrum.csv
-│           │   ├── trajectory.csv                (only if save_trajectory=true)
-│           │   └── trajectory_stats.json
 │           ├── seed_1/
-│           │   ├── spectrum.csv
-│           │   ├── trajectory.csv
+│           │   ├── spectrum.npz
+│           │   ├── trajectory.npz                (only if save_trajectory=true)
+│           │   ├── weights.npz
+│           │   ├── seed_results.json
+│           │   └── trajectory_stats.json
+│           ├── seed_2/
+│           │   ├── spectrum.npz
+│           │   ├── trajectory.npz
+│           │   ├── weights.npz
+│           │   ├── seed_results.json
 │           │   └── trajectory_stats.json
 │           └── ...
 │
@@ -61,9 +65,9 @@ run_<N>_<alpha>_<g_ratio>_<datetime>
 **Example**: `run_100_1-5_1-0_20260524T143000`
 
 - `<N>`: Integer without padding
-- `<alpha>`: Float with one decimal, replace `.` with `-` (e.g., `1-5` not `1.5`, `2-0` not `2.0`)
+- `<alpha>`: Float rounded to ≤2 decimal places, replace `.` with `-` (e.g., `1-5` not `1.5`, `1-15` not `1.15`)
   - Why: Avoid filesystem issues on Windows and some CLI contexts
-- `<g_ratio>`: Float with one decimal, replace `.` with `-` (e.g., `0-9` not `0.90`, `1-0` not `1.0`)
+- `<g_ratio>`: Float rounded to ≤2 decimal places, replace `.` with `-` (e.g., `0-9` not `0.90`, `1-0` not `1.0`)
 - `<datetime>`: ISO 8601 compact format: `YYYYMMDDTHHmmss` (e.g., `20260524T143000` for 2026-05-24 14:30:00 UTC)
 
 ### Variable Naming in Code & Files
@@ -186,17 +190,35 @@ Summary statistics across all 20 seeds (optional, for quick reference).
 - Integer metrics (slow_count) stored as integers
 - Optional file (for quick summaries without reading the full CSV)
 
-### 3.3 `trajectory_stats_seed_<k>.json`
+### 3.4 `seed_results.json`
 
-Trajectory summary statistics (computed once, saved for Python plotting).
+Per-seed scalar results: all 6 metrics plus metadata. Saved alongside `trajectory_stats.json`.
 
 ```json
 {
-  "seed_index": 0,
+  "seed_index": 1,
+  "seed_value": 12345,
+  "g_critical": 0.7071,
+  "d_ky": 12.345,
+  "slow_count": 15,
+  "pr": 45.230,
+  "pr_n": 0.4523,
+  "svca": 8.120,
+  "d_2nn": 10.456
+}
+```
+
+### 3.5 `trajectory_stats.json`
+
+Trajectory summary statistics (N-length and T-length arrays), saved for Python plotting.
+
+```json
+{
+  "seed_index": 1,
   "seed_value": 12345,
   "N": 100,
-  "T": 1000,
-  "warmup_T": 200,
+  "T": 9000,
+  "warmup_T": 1000,
   "trajectory_mean": [0.123, 0.456, ..., -0.234],
   "trajectory_var": [0.567, 0.890, ..., 0.345],
   "trajectory_norm_over_time": [0.123, 0.234, ..., 0.456]
@@ -204,54 +226,47 @@ Trajectory summary statistics (computed once, saved for Python plotting).
 ```
 
 **Notes**:
-- Arrays saved as JSON lists (T or N elements each)
+- Arrays saved as JSON lists (N or T elements each)
 - `trajectory_mean`, `trajectory_var`: N-dimensional vectors (mean/var across time for each neuron)
-- `trajectory_norm_over_time`: 1D vector of ||x(t)||₂ for each timestep (for monitoring divergence, saturation)
+- `trajectory_norm_over_time`: T-length vector of ||x(t)||₂ for each timestep
 
 ---
 
 ## 4. CSV Format
 
-### 4.1 Spectrum Files: `intermediate/seed_<k>/spectrum.csv`
+### 4.1 Spectrum Files: `intermediate/seed_<k>/spectrum.npz`
 
-Lyapunov spectrum (one row per exponent, sorted descending).
+Lyapunov spectrum as a NumPy NPZ archive.
 
-```csv
-lyapunov_exponent_index,value
-0,1.234
-1,0.987
-2,0.456
-...
-99,-0.123
-```
+**Keys**: `lyapunov_exponent_index` (int64, shape N), `value` (float64, shape N), sorted descending.
 
 **Notes**:
-- Header row: `lyapunov_exponent_index,value`
-- One row per exponent (N rows total)
-- Sorted descending (as returned by `extract_lyapunov_spectrum`)
-- Compact format for easy loading in Python
+- Written from Julia via `npzwrite(path, Dict("lyapunov_exponent_index" => ..., "value" => spectrum))`
+- Read in Python: `data = np.load("spectrum.npz"); spectrum = data["value"]`
 - **Always saved** (not conditional on `save_trajectory`)
 
-### 4.2 Trajectory Files: `intermediate/seed_<k>/trajectory.csv`
+### 4.2 Trajectory Files: `intermediate/seed_<k>/trajectory.npz`
 
-Full or subsampled trajectory matrix.
+Full or subsampled trajectory as a NumPy NPZ archive.
 
-```csv
-neuron_0,neuron_1,neuron_2,...,neuron_99
-0.123,0.456,0.789,...,-0.234
-0.124,0.457,0.790,...,-0.235
-...
-0.125,0.458,0.791,...,-0.236
-```
+**Key**: `trajectory` — float64 array of shape `(N, T_record)` where `T_record = T_simulation - warmup_T`.
 
 **Notes**:
-- Header row: `neuron_0,neuron_1,...,neuron_{N-1}` (or subsampled indices)
-- Rows: time steps (T - warmup_T rows)
-- **Subsampling rule** (if N > 1000): 
-  - Randomly subsample 1000 neurons (reproducible with seed)
-  - Save subsampled neuron indices in `run_config.json` for reference
-- Float precision: 6 decimal places
+- Written from Julia via `npzwrite(path, Dict("trajectory" => trajectory))`
+- Read in Python: `traj = np.load("trajectory.npz")["trajectory"]`
+- **Subsampling rule** (if N > 1000): randomly subsample 1000 neurons (reproducible with seed); save indices in `run_config.json`
 - **Only saved if `save_trajectory=true`** (skipped by default to save disk space)
+
+### 4.3 Weight Files: `intermediate/seed_<k>/weights.npz`
+
+Quenched weight matrix as a NumPy NPZ archive.
+
+**Key**: `W` — float64 array of shape `(N, N)`.
+
+**Notes**:
+- Written from Julia via `npzwrite(path, Dict("W" => rnn.W))`
+- Read in Python: `W = np.load("weights.npz")["W"]`
+- **Always saved** (negligible disk cost relative to trajectory)
 
 **Subsampling metadata** (add to `run_config.json` if N > 1000 and `save_trajectory=true`):
 ```json
@@ -269,15 +284,17 @@ neuron_0,neuron_1,neuron_2,...,neuron_99
 
 **Location**: `run_<N>_<alpha>_<g_ratio>_<datetime>/intermediate/seed_<k>/`
 
-**Contents** (one folder per seed, 20 folders total):
+**Contents** (one folder per seed, 20 folders total, 1-indexed):
 
 | File | Type | Size | Always Saved? | Content |
 |------|------|------|---|---------|
-| `spectrum.csv` | CSV | ~1–10 KB | ✅ **Yes** | Full spectrum (N exponents) |
-| `trajectory.csv` | CSV | ~500 KB–10 MB | ⚠️ `save_trajectory` | Full (or subsampled) trajectory |
-| `trajectory_stats.json` | JSON | ~10 KB | ✅ **Yes** | Mean, var, ||x(t)||₂ vectors |
+| `spectrum.npz` | NPZ | ~N×16 B | ✅ **Yes** | Lyapunov spectrum (index + value arrays) |
+| `weights.npz` | NPZ | ~N²×8 B | ✅ **Yes** | Quenched weight matrix (N×N float64) |
+| `seed_results.json` | JSON | ~1 KB | ✅ **Yes** | Scalar metrics + seed metadata |
+| `trajectory_stats.json` | JSON | ~10 KB | ✅ **Yes** | Mean, var, \|\|x(t)\|\|₂ arrays |
+| `trajectory.npz` | NPZ | ~500 KB–10 MB | ⚠️ `save_trajectory` | Full (or subsampled) trajectory (N×T float64) |
 
-**Example path**: `intermediate/seed_0/spectrum.csv`, `intermediate/seed_5/trajectory_stats.json`
+**Example path**: `intermediate/seed_1/spectrum.npz`, `intermediate/seed_5/seed_results.json`
 
 **Total intermediate size estimate**:
 - Without trajectory: N=10000, 20 seeds: ~400 KB (minimal)
@@ -309,7 +326,7 @@ end
 - `alpha::Float64`: Tail heaviness index (e.g., 1.0, 1.5, 2.0)
 - `g_ratio::Float64`: Relative gain g/g* (e.g., 0.9, 1.0, 1.1)
 - `n_seeds::Int`: Number of seeds (default: 20)
-- `output_dir::String`: Path to results folder (default: "results")
+- `output_dir::String`: Path to results folder (default: `../results` relative to the script file)
 - `save_trajectory::Bool`: Save full/subsampled trajectory CSV (default: false, spectrum+stats always saved)
 - `verbose::Bool`: Print progress to stdout (default: true)
 
@@ -444,15 +461,18 @@ julia research/n_dim/src/run_n_dim_sweep.jl 1000 2.0 0.9 --seeds 20 --save-traje
    ├── results_by_seed.csv           (all per-seed metrics in one table — easy for pandas)
    ├── results_aggregated.json       (summary: means, stds, min, max)
    └── intermediate/
-       ├── seed_0/
-       │   ├── spectrum.csv
-       │   ├── trajectory.csv        (only if save_trajectory=true)
-       │   └── trajectory_stats.json
        ├── seed_1/
-       │   ├── spectrum.csv
-       │   ├── trajectory.csv
+       │   ├── spectrum.npz
+       │   ├── weights.npz
+       │   ├── seed_results.json
+       │   ├── trajectory_stats.json
+       │   └── trajectory.npz        (only if save_trajectory=true)
+       ├── seed_2/
+       │   ├── spectrum.npz
+       │   ├── weights.npz
+       │   ├── seed_results.json
        │   └── trajectory_stats.json
-       └── ... (seeds 2–19)
+       └── ... (seeds 3–20)
    
 3. Python analysis (future):
    import json, pandas as pd

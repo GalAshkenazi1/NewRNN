@@ -13,12 +13,11 @@ Both interfaces call the same core function and produce identical results.
 using HeavyRNN
 using Random
 using JSON
-using CSV
 using Statistics
 using Dates
-using Tables
 using Printf
 using ArgParse
+using NPZ
 
 include("utils.jl")
 using .Utils
@@ -154,47 +153,58 @@ function run_n_dim_sweep(
         dynamics = make_discrete_post_activation(tanh)
         rnn = RNN(N, g_actual, sampler, dynamics)
 
-        # --- 4.2 Run simulation with recording + compute spectrum ---
+        # --- 4.2 Run simulation with recording ---
+        rnn.state .= randn(N)
         trajectory, rec = create_full_trajectory_recorder(rnn.state, T_record)
         run_simulation!(rnn, T_simulation, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+        # --- 4.3 Compute Lyapunov spectrum (fresh random initial state) ---
+        rnn.state .= randn(N)
         spectrum = extract_lyapunov_spectrum(rnn, T_simulation, warmup_T, Quenched())
 
-        # --- 4.3 Compute all 6 metrics ---
+        # --- 4.4 Compute all 6 metrics ---
         d_ky = compute_lyapunov_dimension(spectrum)
         slow_count = compute_slow_mode_count(spectrum; epsilon=0.01)
         pr, pr_n = compute_participation_ratio(trajectory; normalize=true)
         svca_dim = compute_svca_reliable_dimensionality(trajectory)
         d_2nn = compute_two_nn_dimension(trajectory)
 
-        # --- 4.4 Save intermediate results ---
-        seed_folder_idx = seed_idx - 1  # 0-indexed for Python compatibility
+        # --- 4.5 Save intermediate results ---
+        seed_folder_idx = seed_idx  # 1-indexed
         intermediate_dir = joinpath(run_folder, "intermediate", "seed_$seed_folder_idx")
         ensure_dir(intermediate_dir)
 
-        # Save spectrum with 2-column format (index, value) per conventions.md §4.1
-        spec_indices = collect(0:(length(spectrum)-1))
-        spec_data = hcat(spec_indices, spectrum)
-        save_csv(
-            joinpath(intermediate_dir, "spectrum.csv"),
-            spec_data,
-            ["lyapunov_exponent_index", "value"]
+        # Save spectrum as NPZ (lyapunov_exponent_index, value)
+        npzwrite(
+            joinpath(intermediate_dir, "spectrum.npz"),
+            Dict("lyapunov_exponent_index" => collect(0:length(spectrum)-1), "value" => spectrum)
         )
 
-        # Optionally save full trajectory per conventions.md §4.2
+        # Optionally save full trajectory as NPZ (N×T float64)
         if save_trajectory
-            save_csv(
-                joinpath(intermediate_dir, "trajectory.csv"),
-                trajectory,
-                ["neuron_" * string(i) for i in 1:N]
-            )
+            npzwrite(joinpath(intermediate_dir, "trajectory.npz"), Dict("trajectory" => trajectory))
         end
 
-        # Save trajectory statistics per conventions.md §3.3
-        # Compute trajectory_mean: mean across time for each neuron
+        # Save weights as NPZ (N×N float64) — always
+        npzwrite(joinpath(intermediate_dir, "weights.npz"), Dict("W" => rnn.W))
+
+        # Save per-seed scalar results
+        seed_results = Dict(
+            "seed_index" => seed_folder_idx,
+            "seed_value" => Int(seed),
+            "g_critical"  => g_critical,
+            "d_ky"        => d_ky,
+            "slow_count"  => slow_count,
+            "pr"          => pr,
+            "pr_n"        => pr_n,
+            "svca"        => svca_dim,
+            "d_2nn"       => d_2nn
+        )
+        save_json(joinpath(intermediate_dir, "seed_results.json"), seed_results)
+
+        # Save trajectory statistics (mean, var, norm arrays)
         trajectory_mean = vec(mean(trajectory; dims=2))
-        # Compute trajectory_var: variance across time for each neuron
-        trajectory_var = vec(var(trajectory; dims=2))
-        # Compute trajectory_norm_over_time: ||x(t)||₂ for each timestep
+        trajectory_var  = vec(var(trajectory; dims=2))
         trajectory_norm_over_time = vec(sqrt.(sum(trajectory .^ 2; dims=1)))
 
         trajectory_stats = Dict(
@@ -204,15 +214,12 @@ function run_n_dim_sweep(
             "T" => size(trajectory, 2),
             "warmup_T" => warmup_T,
             "trajectory_mean" => trajectory_mean,
-            "trajectory_var" => trajectory_var,
+            "trajectory_var"  => trajectory_var,
             "trajectory_norm_over_time" => trajectory_norm_over_time
         )
-        save_json(
-            joinpath(intermediate_dir, "trajectory_stats.json"),
-            trajectory_stats
-        )
+        save_json(joinpath(intermediate_dir, "trajectory_stats.json"), trajectory_stats)
 
-        # --- 4.5 Accumulate per-seed results ---
+        # --- 4.6 Accumulate per-seed results ---
         seed_result = Dict(
             "seed_index" => seed_folder_idx,
             "seed_value" => Int(seed),
