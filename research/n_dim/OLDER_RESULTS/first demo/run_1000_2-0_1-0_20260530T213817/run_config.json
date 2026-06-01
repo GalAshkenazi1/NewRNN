@@ -1,0 +1,56 @@
+{
+  "g_critical_per_seed": [
+    0.7067822200291216,
+    0.7068788327421083,
+    0.7052499352329271,
+    0.7089621878743115,
+    0.7078409095284959
+  ],
+  "overall_success": true,
+  "params": {
+    "N": 1000,
+    "alpha": 2.0,
+    "g_ratio": 1.0
+  },
+  "per_seed_status": [
+    {
+      "error": null,
+      "success": true
+    },
+    {
+      "error": null,
+      "success": true
+    },
+    {
+      "error": null,
+      "success": true
+    },
+    {
+      "error": null,
+      "success": true
+    },
+    {
+      "error": null,
+      "success": true
+    }
+  ],
+  "run_timestamp": "2026-05-30T21:38:17Z",
+  "runtime_seconds": 40810,
+  "save_trajectory": false,
+  "seed_values": [
+    1820173001,
+    2227681386,
+    3965996174,
+    836286232,
+    2899496955
+  ],
+  "simulation_params": {
+    "T": 10000,
+    "activation_function": "tanh",
+    "dynamics_model": "discrete_post_activation",
+    "warmup_T": 1000,
+    "weight_distribution": "symmetric_alpha_stable"
+  },
+  "successful_seeds": 5,
+  "total_seeds": 5
+}
