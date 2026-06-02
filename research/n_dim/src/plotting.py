@@ -61,6 +61,7 @@ def load_run(folder_path: str) -> dict | None:
     """
     Load one run folder and return a flat dict of parameters + metrics.
     Returns None if the folder name doesn't match or JSON is missing/malformed.
+    Error bands are standard error (std / sqrt(n_seeds)).
     """
     name = os.path.basename(folder_path.rstrip("/"))
     m = _FOLDER_RE.match(name)
@@ -82,14 +83,25 @@ def load_run(folder_path: str) -> dict | None:
     except (json.JSONDecodeError, OSError):
         return None
 
+    # get n_seeds for SE calculation
+    n_seeds = 1
+    config_path = os.path.join(folder_path, "run_config.json")
+    try:
+        with open(config_path) as f:
+            cfg = json.load(f)
+        n_seeds = max(1, cfg.get("successful_seeds", 1))
+    except (json.JSONDecodeError, OSError, KeyError):
+        pass
+
     row = {"N": N, "alpha": alpha, "g_ratio": g_ratio, "_datetime": datetime}
     for metric in METRICS:
         if metric in agg:
-            row[metric]            = agg[metric].get("mean", np.nan)
-            row[f"{metric}_std"]   = agg[metric].get("std",  np.nan)
+            std = agg[metric].get("std", np.nan)
+            row[metric]           = agg[metric].get("mean", np.nan)
+            row[f"{metric}_se"]   = std / np.sqrt(n_seeds)
         else:
-            row[metric]            = np.nan
-            row[f"{metric}_std"]   = np.nan
+            row[metric]           = np.nan
+            row[f"{metric}_se"]   = np.nan
 
     return row
 
@@ -150,7 +162,7 @@ def plot_g_ratio(df_gratio: pd.DataFrame, g_ratio: float, plots_dir: str) -> Non
 
             Ns     = sub["N"].values
             vals   = sub[metric].values
-            stds   = sub[f"{metric}_std"].values
+            stds   = sub[f"{metric}_se"].values
             color  = _alpha_color(alpha)
             label  = _alpha_label(alpha)
 
