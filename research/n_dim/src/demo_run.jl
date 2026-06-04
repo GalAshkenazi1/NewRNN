@@ -12,11 +12,12 @@ Already completed in first demo (excluded here, hard-coded):
   g_ratio = {0.8, 1.0, 1.2}
 
 Remaining: 125 - 27 = 98 conditions. Each runs n_seeds=5.
+Conditions run in parallel via @sync / Threads.@spawn (dynamic scheduling).
 Results land in research/n_dim/results/ under per-run timestamped folders.
-Progress is written to research/n_dim/sweep_progress.md after every condition.
+Progress is written to research/n_dim/sweep_progress.md after every completion.
 
 Usage (from repo root):
-    julia research/n_dim/src/demo_run.jl
+    julia --threads 20 research/n_dim/src/demo_run.jl
 """
 
 include(joinpath(@__DIR__, "run_n_dim_sweep.jl"))
@@ -48,9 +49,14 @@ end
 
 const PROGRESS_FILE = joinpath(@__DIR__, "..", "sweep_progress.md")
 
-# ===== Progress writer =====
+# ===== Progress writer (call only inside progress_lock) =====
 
-function write_progress(conditions, completed, failed_list, current, sweep_start)
+function write_progress(
+    conditions,
+    completed::Vector{Tuple{Int, Float64, Float64, String, Float64}},
+    failed_list::Vector{Tuple{Int, Float64, Float64, String}},
+    sweep_start::DateTime
+)
     n_total     = length(conditions)
     n_done      = length(completed)
     elapsed_sec = Dates.value(Dates.now() - sweep_start) / 1000
@@ -81,18 +87,12 @@ function write_progress(conditions, completed, failed_list, current, sweep_start
         "| Elapsed | $(elapsed_min) min |",
         "| ETA remaining | $eta_str |",
         "",
+        "## Completed ($(n_done))",
+        "",
+        "| # | N | α | g/g* | result | time (s) |",
+        "|---|---|---|---|---|---|",
     ]
 
-    if !isnothing(current)
-        N, alpha, g_ratio = current
-        push!(lines, "**Currently running**: N=$N · α=$alpha · g/g\\*=$g_ratio")
-        push!(lines, "")
-    end
-
-    push!(lines, "## Completed ($(n_done))")
-    push!(lines, "")
-    push!(lines, "| # | N | α | g/g* | result | time (s) |")
-    push!(lines, "|---|---|---|---|---|---|")
     for (i, (N, alpha, g_ratio, status, t)) in enumerate(completed)
         push!(lines, "| $i | $N | $alpha | $g_ratio | $status | $(round(Int, t)) |")
     end
@@ -113,35 +113,43 @@ end
 
 # ===== Main sweep =====
 
-n_total     = length(conditions)
-completed   = []
-failed_list = []
-sweep_start = Dates.now()
+n_total       = length(conditions)
+progress_lock = ReentrantLock()
+completed     = Tuple{Int, Float64, Float64, String, Float64}[]
+failed_list   = Tuple{Int, Float64, Float64, String}[]
+sweep_start   = Dates.now()
 
 println("Expanded sweep: $n_total conditions × $N_SEEDS seeds each")
+println("Threads available: $(Threads.nthreads())")
 println("Progress file: $PROGRESS_FILE")
 println("="^60)
 
-write_progress(conditions, completed, failed_list, nothing, sweep_start)
+# Write initial empty progress file
+lock(progress_lock) do
+    write_progress(conditions, completed, failed_list, sweep_start)
+end
 
-for (i, (N, alpha, g_ratio)) in enumerate(conditions)
-    println("\n[$i/$n_total]  N=$N  alpha=$alpha  g_ratio=$g_ratio")
-    write_progress(conditions, completed, failed_list, (N, alpha, g_ratio), sweep_start)
-
-    t0 = Dates.now()
-    try
-        run_n_dim_sweep(N, alpha, g_ratio; n_seeds=N_SEEDS, verbose=true)
-        elapsed = Dates.value(Dates.now() - t0) / 1000
-        push!(completed, (N, alpha, g_ratio, "✓", elapsed))
-    catch e
-        elapsed = Dates.value(Dates.now() - t0) / 1000
-        err_str = string(e)[1:min(80, length(string(e)))]
-        @warn "Condition ($N, $alpha, $g_ratio) failed" exception=e
-        push!(failed_list, (N, alpha, g_ratio, err_str))
-        push!(completed, (N, alpha, g_ratio, "✗", elapsed))
+@sync for (N, alpha, g_ratio) in conditions
+    Threads.@spawn begin
+        t0 = Dates.now()
+        try
+            run_n_dim_sweep(N, alpha, g_ratio; n_seeds=N_SEEDS, verbose=false)
+            elapsed = Dates.value(Dates.now() - t0) / 1000
+            lock(progress_lock) do
+                push!(completed, (N, alpha, g_ratio, "✓", elapsed))
+                write_progress(conditions, completed, failed_list, sweep_start)
+            end
+        catch e
+            elapsed = Dates.value(Dates.now() - t0) / 1000
+            err_str = string(e)[1:min(80, length(string(e)))]
+            @warn "Condition ($N, $alpha, $g_ratio) failed" exception=e
+            lock(progress_lock) do
+                push!(failed_list, (N, alpha, g_ratio, err_str))
+                push!(completed, (N, alpha, g_ratio, "✗", elapsed))
+                write_progress(conditions, completed, failed_list, sweep_start)
+            end
+        end
     end
-
-    write_progress(conditions, completed, failed_list, nothing, sweep_start)
 end
 
 # ===== Final summary =====
@@ -158,5 +166,7 @@ else
     end
 end
 
-write_progress(conditions, completed, failed_list, nothing, sweep_start)
+lock(progress_lock) do
+    write_progress(conditions, completed, failed_list, sweep_start)
+end
 println("Progress saved to: $PROGRESS_FILE")
