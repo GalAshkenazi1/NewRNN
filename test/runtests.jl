@@ -322,11 +322,11 @@ using HeavyRNN
         @test d_2nn >= 0.0
 
         # Test on a synthetic low-dimensional trajectory
-        # Create a ring attractor in high-D: parametrize by angle on a 1D ring, embed in 2D
-        theta = collect(0:2*pi/T:(2*pi - 2*pi/T))
+        # Use RANDOM (not uniform) spacing: uniform gives r₁=r₂ by symmetry → μ=1 → estimator diverges
+        theta = sort(2π .* rand(T))
         traj_ring = hcat(cos.(theta), sin.(theta))'  # 2×T trajectory
-        # Embed in high-D by padding with noise
-        traj_ring_hd = vcat(traj_ring, randn(N-2, T) .* 0.01)  # 2D + noise
+        # Embed in high-D; noise must be << ring spacing (avg 2π/T ≈ 0.031 for T=200)
+        traj_ring_hd = vcat(traj_ring, randn(N-2, T) .* 0.001)  # noise norm ≈ 0.007 << 0.031
         d_2nn_ring = compute_two_nn_dimension(traj_ring_hd)
         # Intrinsic dimension should be close to 1 (the ring)
         @test 0.5 <= d_2nn_ring <= 3.0  # Allow some slack due to noise and estimation
