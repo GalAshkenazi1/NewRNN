@@ -25,7 +25,8 @@ NewRNN/
 │   ├── simulate.jl              # run_simulation!, _run_loop!, reset_state!
 │   ├── analysis.jl              # Lyapunov spectrum, MLE, PR, D_KY, diagnostics
 │   ├── sweeps.jl                # Parallel parameter sweep utilities
-│   └── visualization.jl        # Plotting utilities (Plots.jl)
+│   ├── visualization.jl        # Plotting utilities (Plots.jl)
+│   └── gpu.jl               # GPU transfer (to_gpu)
 │
 └── test/
     ├── test_simple.jl           # 15 standalone tests (all passing)
@@ -88,6 +89,9 @@ NewRNN/
 - **Gain sweeps** — threaded MLE computation across parameter values
 - **Thread safety** — each thread gets independent RNN copy
 - **Batch efficiency** — distribute computation across all available cores
+
+### 10. GPU Acceleration
+Transfer RNN to GPU via `to_gpu(rnn)`. All `step!`, Jacobian, and Lyapunov QR operations dispatch to cuBLAS/cuSOLVER. Required: CUDA.jl + nvidia-driver-595-open.
 
 ---
 
@@ -191,7 +195,7 @@ struct RNN{S<:Function, D<:DynamicsBundle, V<:AbstractVector, M<:AbstractMatrix}
     ...
 end
 ```
-Result: Full compiler inlining, no runtime type checking, GPU-compatible array types.
+Result: Full compiler inlining, no runtime type checking, GPU-compatible array types. Use `to_gpu(rnn)` as the supported transfer path to move all arrays to the GPU.
 
 ### Factory Pattern
 Weight samplers and dynamics are created via factories:
@@ -275,7 +279,7 @@ Result: 0 allocations
 - [x] Threaded gain sweeps with thread-safe deepcopy
 - [x] Custom input matrix and constant vector input support
 - [x] Jacobian verification (analytical vs finite-difference)
-- [x] GPU-compatible allocations (similar() throughout)
+- [x] GPU support via to_gpu(rnn) — CUDA.jl + cuBLAS/cuSOLVER (requires nvidia-driver-595-open + reboot)
 - [x] All 47 tests passing
 - [x] Documentation (README, TUTORIAL, PACKAGE_SUMMARY, examples)
 - [x] Performance verified (sub-microsecond steps)
@@ -296,7 +300,7 @@ Result: 0 allocations
 - **Minimal dependencies**: ForwardDiff (Jacobian auto-diff), Plots (visualization), Julia stdlib
 - **Lévy sampling**: Implemented via Chambers-Mallows-Stuck algorithm (no custom C extensions)
 - **Type stability**: All operations fully type-inferred for compiler optimization
-- **GPU-compatible**: `similar()` used for all allocations — drop-in CuArray support
+- **GPU-accelerated**: `to_gpu(rnn)` transfers arrays to GPU; all hot loops dispatch to cuBLAS/cuSOLVER via CUDA.jl
 - **Production-ready**: Comprehensive tests, documentation, and error handling
 
 ---

@@ -46,13 +46,13 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
     N = rnn.N
     k = min(k, N)
 
-    # Pre-allocate buffers
-    Q = Matrix{Float64}(I, N, k)    # orthogonal matrix
-    J = zeros(Float64, N, N)        # Jacobian
-    JQ = zeros(Float64, N, k)       # J * Q
-    lambda_acc = zeros(Float64, k)  # accumulated log R diagonals
-    _temp_j = zeros(Float64, N)     # temporary for Jacobian computation
-    _zero_input = zeros(Float64, N)
+    # Pre-allocate buffers on the same device as rnn (works for CPU and CuArray)
+    Q  = similar(rnn.W, N, k);  copyto!(Q, Matrix{Float64}(I, N, k))
+    J  = similar(rnn.W, N, N);  fill!(J,  0.0)
+    JQ = similar(rnn.W, N, k);  fill!(JQ, 0.0)
+    lambda_acc  = zeros(Float64, k)    # always CPU — accumulated with log()
+    _temp_j     = similar(rnn.state, N); fill!(_temp_j,     0.0)
+    _zero_input = similar(rnn.state, N); fill!(_zero_input, 0.0)
 
     # Determine active weight matrix (depends on weight mode)
     # This will be passed to the jacobian function
@@ -89,11 +89,12 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
             F = qr!(JQ)
 
             # Extract Q from QR factorization (one unavoidable allocation)
-            Q .= Matrix(F.Q)
+            Q .= F.Q
 
-            # Accumulate log|diag(R)|
+            # Accumulate log|diag(R)| — transfer diagonal to CPU for scalar log()
+            r_diag = Array(diag(F.R))
             @inbounds for i in 1:k
-                lambda_acc[i] += log(abs(F.R[i, i]))
+                lambda_acc[i] += log(abs(r_diag[i]))
             end
 
             n_acc += 1

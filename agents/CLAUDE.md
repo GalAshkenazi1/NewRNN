@@ -7,7 +7,7 @@ You must strictly follow the **"Architecture First"** principle: Structure and F
 ## Tech Stack & Conventions
 - **Language:** Julia (v1.10+)
 - **Domain:** Computational Neuroscience, Chaos Theory, Dynamical Systems.
-- **Key Packages:** `LinearAlgebra`, `Random`, `Statistics`, `Plots` (or external Python/Pandas via CSV for heavy plotting).
+- **Key Packages:** `LinearAlgebra`, `Random`, `Statistics`, `Plots` (or external Python/Pandas via CSV for heavy plotting), `CUDA.jl` (GPU acceleration, CuArray support).
 - **Code Style:**
   - Emphasize **Zero-Allocation** in hot loops (use in-place mutation like `randn!`, pre-allocated buffers, `@simd`, `@inbounds`).
   - Use Functional programming patterns where appropriate, but rely on performant structs for state management.
@@ -46,6 +46,7 @@ The source code for the package
 - `src/recorders.jl`: Trajectory recording logic.
 - `src/analysis.jl`: Metrics calculation (e.g., Lyapunov Spectrum, Kaplan-Yorke dimension, Participation Ratio, Active Fraction).
 - `src/sweeps.jl`: High-level experiment managers (e.g., `run_scaling_experiment`). Must be crash-proof.
+- `src/gpu.jl`: GPU transfer utility (`to_gpu`).
 
 ### test
 Tests folder

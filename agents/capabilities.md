@@ -56,7 +56,10 @@ Fields:
 | `weight_sampler!` | `S<:Function` | In-place sampler: `f!(W, N, g)` |
 | `dynamics!` | `D<:DynamicsBundle` | Step + Jacobian + activation bundle |
 
-At construction, `weight_sampler!(W, N, g)` is called once to initialize the quenched weight matrix. All buffers are pre-allocated as `zeros(Float64, ...)`.
+At construction, `weight_sampler!(W, N, g)` is called once to initialize the quenched weight matrix. All buffers are pre-allocated as `zeros(Float64, ...)`. Use `to_gpu(rnn)` to transfer all arrays to the GPU.
+
+### `to_gpu(rnn::RNN) -> RNN`
+Transfers all array fields (`state`, `W`, `W_buffer`, `_mv_buf`, `_act_buf`) to the GPU as `CuArray`. The weight sampler and dynamics closures remain on CPU. After `to_gpu`, all `step!`, Jacobian, and Lyapunov QR operations dispatch to cuBLAS/cuSOLVER automatically.
 
 ---
 
@@ -463,7 +466,7 @@ No heap allocations occur after JIT warmup.
 `run_simulation!` dispatches to `_run_loop!` overloads based on the static type of `inputs` (`Nothing`, `AbstractVector`, `AbstractMatrix`, `Function`). This eliminates runtime branching inside the hot loop.
 
 ### GPU Compatibility
-All buffer allocations use `similar(state_prototype, ...)`, inheriting the device and element type of the prototype. Dropping in a `CuArray` state propagates through the entire pipeline.
+The supported path for GPU execution is `to_gpu(rnn)`, which transfers all array fields to `CuArray`. After transfer, `step!`, all Jacobian computations, and `extract_lyapunov_spectrum` dispatch automatically to cuBLAS/cuSOLVER. `extract_lyapunov_spectrum` and all trajectory recorders are device-agnostic: they use `similar()` for buffer allocation and `Array(diag(F.R))` / `Q .= F.Q` to avoid scalar GPU indexing.
 
 ### Jacobian Coupling
 By coupling the step function and Jacobian inside `DynamicsBundle`, it is impossible to accidentally pair a step function with a mismatched Jacobian. The `check_jacobian` utility provides a finite-difference verification at any time.
@@ -474,7 +477,7 @@ By coupling the step function and Jacobian inside `DynamicsBundle`, it is imposs
 
 | Category | Exports |
 |---|---|
-| **Types** | `RNN`, `DynamicsBundle`, `Quenched`, `Annealed` |
+| **Types** | `RNN`, `DynamicsBundle`, `Quenched`, `Annealed`, `to_gpu` |
 | **Simulation** | `step!`, `run_simulation!`, `reset_state!`, `set_gain!`, `make_white_noise_input`, `make_ou_input` |
 | **Dynamics factories** | `make_discrete_post_activation`, `make_leaky_pre_activation`, `make_leaky_post_activation`, `make_discrete_linear`, `check_jacobian` |
 | **Weight utilities** | `make_gaussian_sampler`, `make_symmetric_stable_sampler`, `make_bernoulli_gaussian_sampler`, `predict_critical_gain`, `prune!`, `with_pruned_weights`, `apply_sparsity!` |

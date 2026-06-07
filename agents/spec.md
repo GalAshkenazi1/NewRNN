@@ -427,13 +427,14 @@ A Quenched simulation rerun with the same RNN must produce **identical trajector
 | `Plots` | Visualization | Any plotting library; figures are not scientific outputs |
 | `Random` (stdlib) | `randn!`, `rand`, `randexp` | Any RNG that supports in-place generation |
 | `Statistics` (stdlib) | `mean`, `var`, `cov` | Standard statistics — implementation is trivial |
+| `CUDA` | GPU acceleration via cuBLAS/cuSOLVER for `mul!`, `qr!` | Not required for CPU-only use — omit from Project.toml if no GPU |
 
 ### 5.3 Type System Design
 
 The current implementation uses a **4-parameter generic struct** `RNN{S,D,V,M}` where `S` is the sampler type, `D` is the dynamics bundle type, `V` is the vector array type, and `M` is the matrix array type. This enables:
 
 - Full compiler inlining (no runtime dispatch in hot loops)
-- GPU compatibility via `V = CuArray, M = CuArray` (untested but architecturally supported)
+- GPU compatibility via `V = CuArray, M = CuArray` (now supported via `to_gpu(rnn)`)
 
 This design is a Julia-specific optimization. A correct Python reimplementation using `np.ndarray` would be equally valid as long as Section 4 invariants hold.
 
@@ -454,7 +455,7 @@ The current implementation pre-generates all `θ` and `E` values upfront as dens
 
 ### 5.5 QR-Based Lyapunov Algorithm
 
-The current implementation uses Julia's built-in `qr!` (LAPACK `dgeqrf`) for the QR factorization step. The `Matrix(F.Q)` extraction allocates once per step — this is an unavoidable allocation given the current LAPACK API.
+The current implementation uses Julia's built-in `qr!` (LAPACK `dgeqrf`) for the QR factorization step. The Q extraction now uses `Q .= F.Q` (avoids an explicit CPU `Matrix` conversion, making it device-agnostic). The R diagonal is extracted via `Array(diag(F.R))` to avoid scalar indexing on GPU arrays, which would otherwise cause device-to-host round-trips. These two changes make the Lyapunov loop GPU-compatible.
 
 An alternative implementation could use Gram-Schmidt orthogonalization (more cache-friendly for small k) or the Householder algorithm directly.
 
@@ -477,6 +478,7 @@ src/
   analysis.jl     — Lyapunov, PR, KY, autocorrelation
   sweeps.jl       — Parameter sweeps, CSV export
   visualization.jl — Plotting
+  gpu.jl          — GPU transfer utilities (to_gpu)
 ```
 
 ---

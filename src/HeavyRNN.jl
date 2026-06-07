@@ -53,6 +53,7 @@ using Statistics
 using Random
 using ForwardDiff
 using Plots
+using CUDA
 
 # Type definitions: Quenched, Annealed, DynamicsBundle, RNN struct + primary constructor
 include("types.jl")
@@ -78,10 +79,13 @@ include("sweeps.jl")
 # Plotting utilities
 include("visualization.jl")
 
+# GPU transfer utilities (requires CUDA.jl)
+include("gpu.jl")
+
 # ===== Exports =====
 
 # Types
-export Quenched, Annealed, RNN, DynamicsBundle
+export Quenched, Annealed, RNN, DynamicsBundle, to_gpu
 
 # Simulation
 export step!, run_simulation!, reset_state!, set_gain!, make_white_noise_input, make_ou_input

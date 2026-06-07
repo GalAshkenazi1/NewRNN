@@ -26,14 +26,10 @@ function make_discrete_post_activation(activation::Function)
 
     function discrete_post_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
                             _dt::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
-        # For post-activation, dt is ignored (included for interface uniformity)
-        # _pre_act_buf contains W*x_prev + input (computed during the step), which is φ^{-1}(state)
         # J[i,j] = φ'(pre_act_i) * W[i,j]
-        @inbounds for j in axes(W, 2)
-            for i in axes(W, 1)
-                J[i, j] = activation_prime(_pre_act_buf[i]) * W[i, j]
-            end
-        end
+        # Broadcasting form: works identically on CPU and CuArray
+        _temp .= activation_prime.(_pre_act_buf)
+        J .= reshape(_temp, :, 1) .* W
     end
 
     return DynamicsBundle(discrete_post_activation_step!, discrete_post_jacobian!, activation)
@@ -67,25 +63,14 @@ function make_leaky_pre_activation(activation::Function, dt::Float64 = 0.1)
 
     function leaky_pre_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
                            _dt_arg::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
-        # For pre-activation dynamics, state IS the pre-activation value
-        # dt is captured from the factory closure; _dt_arg and _pre_act_buf are ignored (for interface uniformity)
-        N = size(W, 1)
-
-        # Initialize J = I - dt*I = (1 - dt)*I
-        J .= 0.0
-        for i in 1:N
-            J[i, i] = 1.0 - dt
-        end
-
-        # Compute φ'(h) in _temp
+        # J = (1-dt)*I + dt * W * diag(φ'(h))
+        # W * diag(v) = W .* reshape(v, 1, :)  — GPU-compatible broadcasting
         _temp .= activation_prime.(state)
-
-        # J += dt * W * diag(φ'(h))
-        @inbounds for j in 1:N
-            for i in 1:N
-                J[i, j] += dt * W[i, j] * _temp[j]
-            end
-        end
+        J .= dt .* (W .* reshape(_temp, 1, :))
+        # Add (1-dt) to diagonal using a device-aware vector
+        _diag = similar(_temp)
+        fill!(_diag, 1.0 - dt)
+        J .+= LinearAlgebra.Diagonal(_diag)
     end
 
     return DynamicsBundle(leaky_pre_activation_step!, leaky_pre_jacobian!, activation)
@@ -118,27 +103,13 @@ function make_leaky_post_activation(activation::Function, dt::Float64 = 0.1)
 
     function leaky_post_jacobian!(J::AbstractMatrix, state::AbstractVector, W::AbstractMatrix,
                             _dt_arg::Float64, _temp::AbstractVector, _pre_act_buf::AbstractVector)
-        # For leaky post-activation dynamics, state represents post-activation rates r
-        # _pre_act_buf contains h = W*r + input (computed during the step)
-        # Jacobian of r_{t+1} = r_t + dt*(φ(h) - r_t) w.r.t. r_t is:
-        # J = (1 - dt)*I + dt * diag(φ'(h)) * W
-        N = size(W, 1)
-
-        # Initialize J = (1 - dt)*I
-        J .= 0.0
-        for i in 1:N
-            J[i, i] = 1.0 - dt
-        end
-
-        # Compute φ'(h_i) in _temp, where h = _pre_act_buf
+        # J = (1-dt)*I + dt * diag(φ'(h)) * W
+        # diag(v) * W = W .* reshape(v, :, 1)  — GPU-compatible broadcasting
         _temp .= activation_prime.(_pre_act_buf)
-
-        # J[i,j] += dt * φ'(h_i) * W[i,j]
-        @inbounds for j in 1:N
-            for i in 1:N
-                J[i, j] += dt * _temp[i] * W[i, j]
-            end
-        end
+        J .= dt .* (W .* reshape(_temp, :, 1))
+        _diag = similar(_temp)
+        fill!(_diag, 1.0 - dt)
+        J .+= LinearAlgebra.Diagonal(_diag)
     end
 
     return DynamicsBundle(leaky_post_activation_step!, leaky_post_jacobian!, activation)
