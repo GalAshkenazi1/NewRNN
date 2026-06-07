@@ -82,6 +82,12 @@ include("visualization.jl")
 # GPU transfer utilities (requires CUDA.jl)
 include("gpu.jl")
 
+function __init__()
+    # Enforce 1:1 Julia-thread-to-BLAS-thread mapping.
+    # With --threads N, N concurrent BLAS calls would otherwise share one pool → contention.
+    BLAS.set_num_threads(1)
+end
+
 # ===== Exports =====
 
 # Types
