@@ -88,34 +88,35 @@ while Gaussian networks have g* → 1/√2 ≈ 0.707 independently of N.
 # Returns
 - Estimated critical gain g*.
 """
-function predict_critical_gain(N::Int, alpha::Float64; n_samples::Int = 1000)
+function predict_critical_gain(N::Int, alpha::Float64; n_samples::Int = 100_000)
     if !(0 < alpha <= 2)
         error("alpha must be in (0, 2], got $alpha")
     end
 
-    # Create a sampler for generating stable variates
     sampler = make_symmetric_stable_sampler(alpha)
 
-    Xi_samples = zeros(Float64, n_samples)
-    zj_buffer = zeros(Float64, N, 1)  # Use a matrix (N×1) instead of vector
+    # Pre-allocate once; inner loop is fully allocation-free.
+    zj_buffer = zeros(Float64, N, 1)
+    scale = Float64(N)^(1 / alpha)
+    inv_alpha = 1.0 / alpha
+    inv_N = 1.0 / N
 
-    for i in 1:n_samples
-        # Draw N samples from L_α(1).
+    Xi_sum = 0.0
+    for _ in 1:n_samples
+        sampler(zj_buffer, N, scale)
 
-        sampler(zj_buffer, N, Float64(N)^(1/alpha)) # Scale by N^(1/α) to get unit scale
-        zj_vec = vec(zj_buffer)  # Convert to vector for easier computation
-        zj_abs_alpha = abs.(zj_vec) .^ alpha
+        # Allocation-free Σ|z_j|^α via @simd scalar loop
+        s = 0.0
+        @simd for j in 1:N
+            s += abs(zj_buffer[j, 1])^alpha
+        end
 
-        # Compute Ξ_{N,α} = (1/α) ln((1/N) Σ|z_j|^α)
-        mean_zj_alpha = sum(zj_abs_alpha) / N
-        Xi_samples[i] = (1 / alpha) * log(mean_zj_alpha)
+        # Ξ_{N,α} = (1/α) ln((1/N) Σ|z_j|^α)
+        Xi_sum += inv_alpha * log(s * inv_N)
     end
 
     # g* = exp(-⟨Ξ_{N,α}⟩)
-    mean_Xi = sum(Xi_samples) / n_samples
-    g_crit = exp(-mean_Xi)
-
-    return g_crit
+    return exp(-Xi_sum / n_samples)
 end
 
 # ===== Gain manipulation =====
