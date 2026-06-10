@@ -92,7 +92,8 @@ function run_n_dim_sweep(
     n_seeds::Int=20,
     output_dir::String=joinpath(@__DIR__, "..", "results"),
     save_trajectory::Bool=false,
-    verbose::Bool=true
+    verbose::Bool=true,
+    use_gpu::Bool=false
 )::Nothing
 
     # Validate inputs
@@ -139,29 +140,34 @@ function run_n_dim_sweep(
         Random.seed!(seed)
 
         # --- 4.1 Compute g_critical and construct RNN ---
-        g_critical = predict_critical_gain(N, alpha; n_samples=100)
+        g_critical = predict_critical_gain(N, alpha)
         g_actual   = g_critical * g_ratio
         push!(g_criticals, g_critical)
 
         sampler = make_symmetric_stable_sampler(alpha)
         dynamics = make_discrete_post_activation(tanh)
         rnn = RNN(N, g_actual, sampler, dynamics)
+        if use_gpu
+            rnn = to_gpu(rnn)
+        end
 
         # --- 4.2 Run simulation with recording ---
-        rnn.state .= randn(N)
+        randn!(rnn.state)   # device-agnostic: works for both CPU and CuArray
         trajectory, rec = create_full_trajectory_recorder(rnn.state, T_record)
         run_simulation!(rnn, T_simulation, Quenched(); warmup_T=warmup_T, recorder=rec)
 
         # --- 4.3 Compute Lyapunov spectrum (fresh random initial state) ---
-        rnn.state .= randn(N)
+        randn!(rnn.state)
         spectrum = extract_lyapunov_spectrum(rnn, T_simulation, warmup_T, Quenched())
 
         # --- 4.4 Compute all 6 metrics ---
+        # Metric functions require CPU arrays; transfer trajectory if it's on GPU
+        trajectory_cpu = use_gpu ? Array(trajectory) : trajectory
         d_ky = compute_lyapunov_dimension(spectrum)
         slow_count = compute_slow_mode_count(spectrum; epsilon=0.01)
-        pr, pr_n = compute_participation_ratio(trajectory; normalize=true)
-        svca_dim = compute_svca_reliable_dimensionality(trajectory)
-        d_2nn = compute_two_nn_dimension(trajectory)
+        pr, pr_n = compute_participation_ratio(trajectory_cpu; normalize=true)
+        svca_dim = compute_svca_reliable_dimensionality(trajectory_cpu)
+        d_2nn = compute_two_nn_dimension(trajectory_cpu)
 
         # --- 4.5 Save intermediate results ---
         seed_folder_idx = seed_idx  # 1-indexed
@@ -176,11 +182,11 @@ function run_n_dim_sweep(
 
         # Optionally save full trajectory as NPZ (N×T float64)
         if save_trajectory
-            npzwrite(joinpath(intermediate_dir, "trajectory.npz"), Dict("trajectory" => trajectory))
+            npzwrite(joinpath(intermediate_dir, "trajectory.npz"), Dict("trajectory" => trajectory_cpu))
         end
 
         # Save weights as NPZ (N×N float64) — always
-        npzwrite(joinpath(intermediate_dir, "weights.npz"), Dict("W" => rnn.W))
+        npzwrite(joinpath(intermediate_dir, "weights.npz"), Dict("W" => Array(rnn.W)))
 
         # Save per-seed scalar results
         seed_results = Dict(
@@ -197,9 +203,9 @@ function run_n_dim_sweep(
         save_json(joinpath(intermediate_dir, "seed_results.json"), seed_results)
 
         # Save trajectory statistics (mean, var, norm arrays)
-        trajectory_mean = vec(mean(trajectory; dims=2))
-        trajectory_var  = vec(var(trajectory; dims=2))
-        trajectory_norm_over_time = vec(sqrt.(sum(trajectory .^ 2; dims=1)))
+        trajectory_mean = vec(mean(trajectory_cpu; dims=2))
+        trajectory_var  = vec(var(trajectory_cpu; dims=2))
+        trajectory_norm_over_time = vec(sqrt.(sum(trajectory_cpu .^ 2; dims=1)))
 
         trajectory_stats = Dict(
             "seed_index" => seed_folder_idx,
