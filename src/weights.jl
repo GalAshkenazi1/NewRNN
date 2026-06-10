@@ -65,7 +65,7 @@ function make_symmetric_stable_sampler(alpha::Float64)
 end
 
 """
-    predict_critical_gain(N::Int, alpha::Float64; n_samples::Int=1000) -> Float64
+    predict_critical_gain(N::Int, alpha::Float64; n_samples::Int=100_000) -> Float64
 
 Estimate the critical gain g* at which the quiescent-to-chaotic transition occurs for finite networks.
 
@@ -83,7 +83,7 @@ while Gaussian networks have g* → 1/√2 ≈ 0.707 independently of N.
 # Arguments
 - `N::Int`: Network size.
 - `alpha::Float64`: Stability index (0 < α ≤ 2).
-- `n_samples::Int`: Number of samples of Ξ_{N,α} to draw (default 1000).
+- `n_samples::Int`: Number of samples of Ξ_{N,α} to draw (default 100_000).
 
 # Returns
 - Estimated critical gain g*.
