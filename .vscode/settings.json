@@ -1,3 +1,4 @@
 {
-    "julia.environmentPath": "/Users/mymac/vscode/RNN Workspace/NewRNN"
+    "julia.environmentPath": "/Users/mymac/vscode/RNN Workspace/NewRNN",
+    "python-envs.defaultEnvManager": "ms-python.python:system"
 }
