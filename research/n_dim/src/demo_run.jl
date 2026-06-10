@@ -1,12 +1,19 @@
 """
-Fresh sweep near g*: 225 conditions (5 Ns × 5 alphas × 9 g_ratios).
+Fresh sweep near g*: 385 conditions (7 Ns × 5 alphas × 11 g_ratios).
+Ns = 250, 315, 397, 500, 630, 794, 1000 (log-uniform in [250, 1000]).
 
-g_ratio ranges over [G_RATIO_START, G_RATIO_END] in steps of G_RATIO_STEP
-(0.9 to 1.1 in steps of 0.025, including 1.0) — a tighter scan around the
-critical gain than the original 5×5×5 sweep.
+g_ratio ranges over 0.9 to 1.1 in steps of 0.025 (9 values), plus two
+extra points (0.9875, 1.0125) inserted closer to criticality for finer
+resolution right around g* — a tighter scan than the original 5×5×5 sweep.
 
 Uses corrected predict_critical_gain (100_000 samples, zero-allocation).
-GPU-accelerated for N >= 750; CPU otherwise.
+GPU-accelerated for N >= 500 (N ∈ {500, 630, 794, 1000}, 220 conditions);
+CPU otherwise (N ∈ {250, 315, 397}, 165 conditions). Up to GPU_CONCURRENCY
+GPU conditions run concurrently via a semaphore (the GPU is far from
+saturated by a single 1000×1000 qr! at a time). The condition grid is
+ordered with N innermost so GPU and CPU work is interleaved throughout
+the run instead of clustered at the end. A sequential CUDA warmup runs
+before the spawn loop to avoid concurrent first-use JIT/context races.
 
 Usage (from repo root, inside tmux or with nohup):
     julia --project=. --threads 20 research/n_dim/src/demo_run.jl
@@ -15,25 +22,36 @@ Usage (from repo root, inside tmux or with nohup):
 include(joinpath(@__DIR__, "run_n_dim_sweep.jl"))
 
 using Dates
+using CUDA
+using LinearAlgebra
 
 const N_SEEDS       = 5
 const RESULTS_DIR   = joinpath(@__DIR__, "..", "results")
 const PROGRESS_FILE = joinpath(@__DIR__, "..", "sweep_progress.md")
 
-# ===== g_ratio range: 0.9 to 1.1 in steps of 0.025 (9 values) =====
+# ===== g_ratio range: 0.9 to 1.1 step 0.025, plus 0.9875/1.0125 (11 values) =====
 
 const G_RATIO_START = 0.9
 const G_RATIO_END   = 1.1
 const G_RATIO_STEP  = 0.025
-const G_RATIOS      = collect(G_RATIO_START:G_RATIO_STEP:G_RATIO_END)
+const G_RATIOS      = sort(vcat(collect(G_RATIO_START:G_RATIO_STEP:G_RATIO_END), [0.9875, 1.0125]))
 
-# ===== Fresh 5×5×9 = 225 condition grid =====
+# ===== Fresh 7×5×11 = 385 condition grid =====
+# Ns: 7 values log-uniform in [250, 1000] (ratio 2^(1/3))
 
+const NS = [250, 315, 397, 500, 630, 794, 1000]
+
+# GPU-eligible Ns; bounded concurrency since a single qr! leaves the GPU mostly idle
+const GPU_THRESHOLD  = 500
+const GPU_CONCURRENCY = 6
+const gpu_semaphore  = Base.Semaphore(GPU_CONCURRENCY)
+
+# N innermost so GPU and CPU conditions are interleaved throughout the run
 const ALL_CONDITIONS = Tuple{Int,Float64,Float64}[
     (N, a, g)
-    for N in [10, 32, 100, 316, 1000]
-    for a in [1.0, 1.25, 1.5, 1.75, 2.0]
     for g in G_RATIOS
+    for a in [1.0, 1.25, 1.5, 1.75, 2.0]
+    for N in NS
 ]
 
 # ===== Progress writer =====
@@ -107,21 +125,38 @@ if abspath(PROGRAM_FILE) == @__FILE__
     failed_list   = Tuple{Int, Float64, Float64, String}[]
     sweep_start   = Dates.now()
 
-    println("Fresh 5×5×9 sweep: $(length(ALL_CONDITIONS)) conditions × $N_SEEDS seeds each")
+    println("Fresh 7×5×11 sweep: $(length(ALL_CONDITIONS)) conditions × $N_SEEDS seeds each")
     println("Threads available: $(Threads.nthreads())")
     println("Progress file: $PROGRESS_FILE")
     println("="^60)
 
     write_progress(completed, failed_list, sweep_start)
 
+    # Sequential CUDA warmup: force context init + qr! JIT compilation before
+    # any concurrent GPU access begins, to avoid first-use compilation races.
+    println("Warming up CUDA context...")
+    LinearAlgebra.qr!(CUDA.CuArray(rand(Float64, 10, 10)))
+    CUDA.synchronize()
+    println("CUDA warmup complete.")
+
     @sync for (N, alpha, g_ratio) in ALL_CONDITIONS
         Threads.@spawn begin
             t0 = Dates.now()
+            is_gpu = N >= GPU_THRESHOLD
             try
-                run_n_dim_sweep(N, alpha, g_ratio;
-                    n_seeds=N_SEEDS,
-                    verbose=false,
-                    use_gpu=(N >= 750))
+                if is_gpu
+                    Base.acquire(gpu_semaphore)
+                end
+                try
+                    run_n_dim_sweep(N, alpha, g_ratio;
+                        n_seeds=N_SEEDS,
+                        verbose=false,
+                        use_gpu=is_gpu)
+                finally
+                    if is_gpu
+                        Base.release(gpu_semaphore)
+                    end
+                end
                 elapsed = Dates.value(Dates.now() - t0) / 1000
                 lock(progress_lock) do
                     push!(completed, (N, alpha, g_ratio, "✓", elapsed))
