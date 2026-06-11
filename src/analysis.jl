@@ -45,6 +45,7 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
                                     dt::Float64 = 0.1)
     N = rnn.N
     k = min(k, N)
+    is_gpu = rnn.W isa CUDA.CuArray
 
     # Pre-allocate buffers on the same device as rnn (works for CPU and CuArray)
     Q  = similar(rnn.W, N, k);  copyto!(Q, Matrix{Float64}(I, N, k))
@@ -101,6 +102,13 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
             end
 
             n_acc += 1
+        end
+
+        # qr! allocates new GPU buffers each call; CUDA's caching allocator
+        # doesn't return them to the device until GC runs. Periodically force
+        # reclaim so long loops (T~10000) don't exhaust VRAM under concurrency.
+        if is_gpu && t % 1000 == 0
+            CUDA.reclaim()
         end
     end
 
