@@ -94,7 +94,7 @@ function run_n_dim_sweep(
     save_trajectory::Bool=false,
     verbose::Bool=true,
     use_gpu::Bool=false
-)::Nothing
+)::String
 
     # Validate inputs
     if N < 2
@@ -327,7 +327,7 @@ function run_n_dim_sweep(
         println("="^60)
     end
 
-    return nothing
+    return run_folder
 end
 
 # ===== CLI Interface (Bottom of File) =====

@@ -9,11 +9,14 @@ resolution right around g* — a tighter scan than the original 5×5×5 sweep.
 Uses corrected predict_critical_gain (100_000 samples, zero-allocation).
 GPU-accelerated for N >= 500 (N ∈ {500, 630, 794, 1000}, 220 conditions);
 CPU otherwise (N ∈ {250, 315, 397}, 165 conditions). Up to GPU_CONCURRENCY
-GPU conditions run concurrently via a semaphore (the GPU is far from
-saturated by a single 1000×1000 qr! at a time). The condition grid is
-ordered with N innermost so GPU and CPU work is interleaved throughout
-the run instead of clustered at the end. A sequential CUDA warmup runs
-before the spawn loop to avoid concurrent first-use JIT/context races.
+(2) GPU conditions run concurrently via a semaphore — kept low because each
+task's transient VRAM usage (qr! allocates new buffers every step) can spike
+before extract_lyapunov_spectrum's periodic CUDA.reclaim() catches up. The
+condition grid is ordered with N innermost so GPU and CPU work is interleaved
+throughout the run instead of clustered at the end. A sequential CUDA warmup
+runs before the spawn loop to avoid concurrent first-use JIT/context races.
+Failed conditions have their (partial) results folder moved automatically to
+results/failed/.
 
 Usage (from repo root, inside tmux or with nohup):
     julia --project=. --threads 20 research/n_dim/src/demo_run.jl
@@ -27,6 +30,7 @@ using LinearAlgebra
 
 const N_SEEDS       = 5
 const RESULTS_DIR   = joinpath(@__DIR__, "..", "results")
+const FAILED_DIR    = joinpath(RESULTS_DIR, "failed")
 const PROGRESS_FILE = joinpath(@__DIR__, "..", "sweep_progress.md")
 
 # ===== g_ratio range: 0.9 to 1.1 step 0.025, plus 0.9875/1.0125 (11 values) =====
@@ -41,9 +45,11 @@ const G_RATIOS      = sort(vcat(collect(G_RATIO_START:G_RATIO_STEP:G_RATIO_END),
 
 const NS = [250, 315, 397, 500, 630, 794, 1000]
 
-# GPU-eligible Ns; bounded concurrency since a single qr! leaves the GPU mostly idle
+# GPU-eligible Ns; bounded concurrency since a single qr! leaves the GPU mostly idle.
+# Kept low (2) because each task's transient VRAM footprint (qr! allocates new
+# buffers every step) can spike before periodic CUDA.reclaim() catches up.
 const GPU_THRESHOLD  = 500
-const GPU_CONCURRENCY = 6
+const GPU_CONCURRENCY = 2
 const gpu_semaphore  = Base.Semaphore(GPU_CONCURRENCY)
 
 # N innermost so GPU and CPU conditions are interleaved throughout the run
@@ -116,6 +122,42 @@ function write_progress(
     end
 end
 
+# ===== Failed-run handling =====
+
+"""
+    find_run_folder(N, alpha, g_ratio) -> Union{String,Nothing}
+
+Locate the most recently created results folder for (N, alpha, g_ratio),
+matching the naming convention from `create_run_folder` (utils.jl).
+"""
+function find_run_folder(N::Int, alpha::Float64, g_ratio::Float64)
+    alpha_str   = replace(string(round(alpha;   digits=2)), "." => "-")
+    g_ratio_str = replace(string(round(g_ratio; digits=2)), "." => "-")
+    prefix = "run_$(N)_$(alpha_str)_$(g_ratio_str)_"
+
+    isdir(RESULTS_DIR) || return nothing
+    matches = filter(d -> startswith(d, prefix), readdir(RESULTS_DIR))
+    isempty(matches) && return nothing
+
+    full_paths = joinpath.(RESULTS_DIR, matches)
+    return full_paths[argmax(mtime.(full_paths))]
+end
+
+"""
+    move_to_failed(N, alpha, g_ratio)::Nothing
+
+Move the (partial) results folder for a failed condition into `results/failed/`.
+"""
+function move_to_failed(N::Int, alpha::Float64, g_ratio::Float64)::Nothing
+    run_folder = find_run_folder(N, alpha, g_ratio)
+    run_folder === nothing && return nothing
+
+    ensure_dir(FAILED_DIR)
+    dest = joinpath(FAILED_DIR, basename(run_folder))
+    mv(run_folder, dest; force=true)
+    return nothing
+end
+
 # ===== Guard: only execute sweep when run as a script =====
 
 if abspath(PROGRAM_FILE) == @__FILE__
@@ -166,6 +208,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
                 elapsed = Dates.value(Dates.now() - t0) / 1000
                 err_str = string(e)[1:min(80, length(string(e)))]
                 @warn "Condition ($N, $alpha, $g_ratio) failed" exception=e
+                move_to_failed(N, alpha, g_ratio)
                 lock(progress_lock) do
                     push!(failed_list, (N, alpha, g_ratio, err_str))
                     push!(completed, (N, alpha, g_ratio, "✗", elapsed))
