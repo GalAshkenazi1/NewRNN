@@ -194,6 +194,14 @@ if abspath(PROGRAM_FILE) == @__FILE__
                         n_seeds=N_SEEDS,
                         verbose=false,
                         use_gpu=is_gpu)
+                    if is_gpu
+                        # Full GC clears any garbage accumulated across this
+                        # condition's seeds (and cuSOLVER/cuBLAS handle caches)
+                        # before the next condition runs in this task.
+                        GC.gc(true)
+                        CUDA.reclaim()
+                        println("  [N=$N α=$alpha g=$g_ratio] VRAM free: $(round(CUDA.free_memory()/1e6; digits=1)) MB")
+                    end
                 finally
                     if is_gpu
                         Base.release(gpu_semaphore)

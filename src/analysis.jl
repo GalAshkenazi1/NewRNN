@@ -105,9 +105,14 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
         end
 
         # qr! allocates new GPU buffers each call; CUDA's caching allocator
-        # doesn't return them to the device until GC runs. Periodically force
-        # reclaim so long loops (T~10000) don't exhaust VRAM under concurrency.
+        # doesn't return them to the device until GC runs. CUDA.reclaim() alone
+        # only returns already-freed pool blocks — it does not run finalizers,
+        # so dead CuArrays from this (and prior) seeds stay "used" until GC
+        # runs. GC.gc(false) is cheap relative to a 10000-step loop and lets
+        # reclaim actually return that memory, preventing slow VRAM creep over
+        # long multi-condition runs.
         if is_gpu && t % 1000 == 0
+            GC.gc(false)
             CUDA.reclaim()
         end
     end
