@@ -19,7 +19,8 @@ using LinearAlgebra
 const N_SEEDS       = 5
 const RESULTS_DIR   = joinpath(@__DIR__, "..", "results")
 const FAILED_DIR    = joinpath(RESULTS_DIR, "failed")
-const PROGRESS_FILE = joinpath(@__DIR__, "..", "rerun_progress.md")
+const TEMP_DIR      = joinpath(@__DIR__, "..", "temp")
+const PROGRESS_FILE = joinpath(TEMP_DIR, "rerun_progress.md")
 
 const GPU_CONCURRENCY = 2
 const gpu_semaphore   = Base.Semaphore(GPU_CONCURRENCY)
@@ -128,6 +129,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println("Progress file: $PROGRESS_FILE")
     println("="^60)
 
+    ensure_dir(TEMP_DIR)
     write_progress(completed, failed_list, sweep_start)
 
     # Sequential CUDA warmup before any concurrent GPU access begins.

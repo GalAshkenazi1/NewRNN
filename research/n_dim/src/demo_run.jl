@@ -31,7 +31,8 @@ using LinearAlgebra
 const N_SEEDS       = 5
 const RESULTS_DIR   = joinpath(@__DIR__, "..", "results")
 const FAILED_DIR    = joinpath(RESULTS_DIR, "failed")
-const PROGRESS_FILE = joinpath(@__DIR__, "..", "sweep_progress.md")
+const TEMP_DIR      = joinpath(@__DIR__, "..", "temp")
+const PROGRESS_FILE = joinpath(TEMP_DIR, "sweep_progress.md")
 
 # ===== g_ratio range: 0.9 to 1.1 step 0.025, plus 0.9875/1.0125 (11 values) =====
 
@@ -172,6 +173,7 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println("Progress file: $PROGRESS_FILE")
     println("="^60)
 
+    ensure_dir(TEMP_DIR)
     write_progress(completed, failed_list, sweep_start)
 
     # Sequential CUDA warmup: force context init + qr! JIT compilation before
