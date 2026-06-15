@@ -1,5 +1,85 @@
 # Journal
 
+## 2026-06-15 — 7x5x11 Sweep Complete (385/385), GPU Fixes, Big-N Sweep Planned
+
+### Current State
+
+#### New 7x5x11 N-grid sweep (`demo_run.jl`) — COMPLETE
+- Grid redefined: `NS = [250, 315, 397, 500, 630, 794, 1000]` (7 log-uniform
+  values in [250,1000]) x 5 alphas x 11 g_ratios (0.9-1.1 step 0.025, plus
+  0.9875/1.0125 near g*) = 385 conditions, `n_seeds=5`.
+- **All 385/385 conditions now have a successful result** in
+  `research/n_dim/results/`. Breakdown: 251 succeeded in the original sweep
+  (`sweep_progress.md`), 104 succeeded in a first re-run of the 134 failures
+  (`rerun_progress.md`), and the final 30 succeeded in a targeted re-run
+  (`rerun_30_progress.md`) after the GC fixes below. `results/failed/` (164
+  folders) holds partial results from the two failed attempts — not part of
+  the final dataset.
+
+#### GPU utilization fixes (`demo_run.jl`)
+- GPU threshold lowered to N>=500, conditions ordered with N innermost so
+  GPU/CPU work interleaves throughout the run, a bounded `GPU_CONCURRENCY`
+  semaphore caps concurrent GPU tasks, and a sequential CUDA context warmup
+  (`LinearAlgebra.qr!` + `CUDA.synchronize()`) runs before the concurrent
+  `@sync` loop to avoid first-use JIT races. GPU utilization went from ~7-8%
+  to ~100% (confirmed via btop).
+
+#### GPU OOM fixes (134 then 30 failures)
+- Root cause: `qr!` in `extract_lyapunov_spectrum` allocates new GPU buffers
+  every call; `CUDA.reclaim()` alone only returns *already-freed* pool
+  blocks — it doesn't run finalizers, so dead `CuArray`s (from `to_gpu`,
+  trajectory recorders, `Q`/`J`/`JQ`) stay "used" until GC runs, causing slow
+  VRAM creep over long multi-condition runs.
+- Fixes applied:
+  - `src/analysis.jl`: `GC.gc(false)` + `CUDA.reclaim()` every 1000 steps
+    inside the spectrum loop.
+  - `run_single_seed` (`run_n_dim_sweep.jl`, see refactor below): end-of-seed
+    `GC.gc(false)` + `CUDA.reclaim()`.
+  - Sweep drivers (`demo_run.jl`, `rerun_failed.jl`, `run_big_n_sweep.jl`):
+    `GC.gc(true)` + `CUDA.reclaim()` + VRAM logging after each condition.
+  - Failed conditions' partial result folders are now moved automatically to
+    `results/failed/` (`move_to_failed`/`find_run_folder` helpers).
+- Outcome: first re-run (`rerun_failed.jl`, `GPU_CONCURRENCY` 6->2 +
+  `CUDA.reclaim()`) brought 134 failures down to 30; targeted re-run
+  (`rerun_30_failed.jl`) with the `GC.gc()` fixes above got **30/30**. Note:
+  VRAM "free" still trended down across the 30-condition run (16.6GB ->
+  10.1GB) — a residual slow leak that didn't exhaust 16GB over 30 conditions,
+  but worth watching on longer/bigger runs.
+
+#### Refactor: `run_single_seed` (`run_n_dim_sweep.jl`)
+- Extracted the per-seed body (RNG seeding incl. `CUDA.seed!` for GPU tasks —
+  CURAND has independent state from `Base`'s RNG — RNN construction,
+  simulation, Lyapunov spectrum, all 6 metrics, intermediate file writes)
+  into a standalone `run_single_seed(...)::Dict` function. The sequential
+  sweep loop now just calls it; verified equivalent output via a CPU smoke
+  test (N=50, n_seeds=2).
+
+#### Big-N sweep planned + implemented (not yet run)
+- New plan: `research/n_dim/src/big_n_sweep_plan.md` — for N >> 1000 (target
+  ~5000), per-step cost grows ~O(N^3) so few conditions are affordable, but
+  each condition's `N_SEEDS=5` realizations fit together in VRAM
+  (~970MB/seed at N=5000 with the `1.4x` cuSOLVER workspace factor). Strategy:
+  run the 5 seeds of one condition CONCURRENTLY on the GPU
+  ("parallelism inside a run") via a VRAM-aware semaphore, rather than many
+  conditions in parallel.
+- `research/n_dim/src/run_big_n_sweep.jl` implements this, reusing
+  `run_single_seed`. Currently has a **placeholder condition grid**
+  (N=2000/3500/5000 @ alpha=1.5, g_ratio=1.0) and has **not been run yet**.
+
+### Pending Tasks
+
+1. Choose the real big-N condition grid in `run_big_n_sweep.jl` and launch a
+   first run (in tmux), watching VRAM trend given the residual slow leak.
+2. Run plotting/fitting CLI against the now-complete 385-condition dataset.
+3. Review/commit uncommitted changes: `src/analysis.jl`, `run_n_dim_sweep.jl`,
+   `demo_run.jl`, plus new files (`rerun_failed.jl`, `rerun_30_failed.jl`,
+   `move_failed.jl`, `failed_conditions.jl`, `failed_30_conditions.jl`,
+   `run_big_n_sweep.jl`, `big_n_sweep_plan.md`, progress `.md` files).
+4. Older deferred items from `cont.md`: 0.01-step g_ratio refinement, neuron
+   subsampling, driven/input runs, biological alpha literature review.
+
+---
+
 ## 2026-06-10 — Plotting/Fitting Rework + New 5x5x9 g*-Range Sweep Defined
 
 ### Current State

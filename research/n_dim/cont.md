@@ -27,14 +27,48 @@
   metric mean).
 - **Title/legend layout fix**: suptitle + shared legend no longer overlap in
   `plot_by_gratio`/`plot_by_metric`/`plot_by_alpha`.
+- **New N grid (250-1000), 7x5x11 sweep**: `demo_run.jl` now sweeps
+  `NS = [250, 315, 397, 500, 630, 794, 1000]` (7 log-uniform values) x 5
+  alphas x 11 g_ratios (0.9-1.1 step 0.025, plus 0.9875/1.0125 near g*).
+  **All 385/385 conditions complete** (`sweep_progress.md`,
+  `rerun_progress.md`, `rerun_30_progress.md`).
+- **GPU utilization fixes for the sweep driver** (`demo_run.jl`):
+  GPU threshold lowered to N>=500, bounded `GPU_CONCURRENCY` semaphore for
+  concurrent GPU conditions, N-innermost interleaved condition grid so
+  GPU/CPU work is spread throughout the run, and a sequential CUDA context
+  warmup (`LinearAlgebra.qr!` + `synchronize()`) before the concurrent
+  `@sync` loop to avoid first-use JIT races. Brought GPU utilization from
+  ~7-8% to ~100%.
+- **GPU OOM fixes**: `extract_lyapunov_spectrum` (`src/analysis.jl`) now
+  calls `GC.gc(false)` + `CUDA.reclaim()` every 1000 steps (qr! allocates new
+  GPU buffers each call and the caching allocator won't return them without a
+  GC pass); `run_single_seed` (`run_n_dim_sweep.jl`) does the same at the end
+  of each seed; sweep drivers (`demo_run.jl`, `rerun_failed.jl`,
+  `run_big_n_sweep.jl`) do `GC.gc(true)` + `CUDA.reclaim()` + VRAM logging
+  after each condition. Failed conditions' partial result folders are now
+  moved automatically to `results/failed/`.
+  - First sweep: 134/385 failed with `OutOfGPUMemoryError`/`cuSOLVERError`.
+    Re-run (`rerun_failed.jl`) with `GPU_CONCURRENCY` 6->2 +
+    `CUDA.reclaim()`: 104/134 succeeded, 30 still failed.
+    Targeted re-run (`rerun_30_failed.jl`) with the `GC.gc()` fixes above:
+    **30/30 succeeded** (`rerun_30_progress.md`). All 385 conditions now have
+    a successful result.
+- **Refactored per-seed logic into `run_single_seed`** (`run_n_dim_sweep.jl`):
+  extracted from the sequential seed loop into a standalone function (RNG
+  seeding incl. `CUDA.seed!` for GPU tasks, RNN build, simulation, Lyapunov
+  spectrum, all 6 metrics, intermediate file writes) so it can be reused by
+  both the sequential sweep and `run_big_n_sweep.jl`.
 
 ## Not done
 
 - **0.01-step g_ratio refinement**: ~21 g_ratio values over the same or a
   tighter range, future follow-up to the 0.025-step sweep above.
-- **New N grid (250-1000)**: 7 N-values log-uniform over [250, 1000], with
-  250 and 1000 as fixed endpoints and 5 other log-spaced values in between
-  (not necessarily 316 or other existing grid values).
+- **Big-N sweep (N up to ~5000)**: `run_big_n_sweep.jl` implemented per
+  `src/big_n_sweep_plan.md` — runs the N_SEEDS realizations of one condition
+  CONCURRENTLY on the GPU (seed-level parallelism, VRAM-aware semaphore using
+  `per_seed_mb`/`QR_WORKSPACE_FACTOR`), reusing `run_single_seed`. Currently
+  has a placeholder condition grid (N=2000/3500/5000 @ alpha=1.5, g_ratio=1.0)
+  and has not been run yet — grid needs to be chosen and a first run launched.
 - **Neuron subsampling**: study how dimensionality metrics depend on K when
   subsampling K of N neurons (clarified: "sampling" = choosing K neurons out
   of N, not timesteps, and not the network size N itself).
