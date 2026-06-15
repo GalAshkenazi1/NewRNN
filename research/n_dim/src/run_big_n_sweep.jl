@@ -48,12 +48,15 @@ const QR_WORKSPACE_FACTOR = 1.4     # CUSOLVER.geqrf! workspace buffer overhead,
 per_seed_mb(N::Int, T_record::Int=T_RECORD) = (3 * N^2 + N * T_record) * 8 / 1e6 * QR_WORKSPACE_FACTOR
 
 # ===== Condition grid (small — N >> 1000 is computationally expensive) =====
-# Edit this list once big-N timing is known.
+# See big_n_sweep_test_report.md: N=5000 fails with CUDA_ERROR_LAUNCH_TIMEOUT
+# (a per-kernel-launch watchdog on this GPU, not VRAM) — capped at N=3500
+# until a follow-up probe finds the actual cutoff between 3500 and 5000.
+# Expected wall time (N_SEEDS=5): ~14min, ~52min, ~3.5h respectively (~4.3h total).
 
 const ALL_CONDITIONS = Tuple{Int,Float64,Float64}[
+    (1000, 1.5, 1.0),
     (2000, 1.5, 1.0),
     (3500, 1.5, 1.0),
-    (5000, 1.5, 1.0),
 ]
 
 # ===== Progress writer =====
