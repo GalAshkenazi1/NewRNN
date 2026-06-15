@@ -5,7 +5,7 @@ Plot families, all built on shared loading/styling helpers:
   - by-gratio : one figure per g_ratio, 2x3 grid of metrics, lines per alpha vs N
   - by-metric : one figure per metric, grid of g_ratio panels, lines per alpha vs N
   - by-alpha  : one figure per alpha, 2x3 grid of metrics, lines per g_ratio vs N
-  - surface   : one figure per metric, one 3D (alpha, g_ratio) surface panel per N
+  - surface   : one figure per metric, one 2D (alpha, g_ratio) heatmap panel per N
 
 Power-law fit plots (PR(N) ~ N^beta etc.) live in fitting.py, which calls
 back into plot_powerlaw_by_gratio / plot_powerlaw_by_alpha defined here.
@@ -613,7 +613,7 @@ def plot_by_alpha(
 
 
 # ---------------------------------------------------------------------------
-# Plot family: surface (3D, alpha-g_ratio sheet)
+# Plot family: surface (2D heatmap, alpha-g_ratio grid)
 # ---------------------------------------------------------------------------
 
 
@@ -624,8 +624,8 @@ def plot_surface_by_metric(
     only_Ns: list | None = None,
 ) -> None:
     """
-    One figure per metric: a grid of 3D surface panels (one per N), each
-    with alpha and g_ratio as the xy-sheet and the metric value as z.
+    One figure per metric: a grid of 2D heatmap panels (one per N), with
+    alpha and g_ratio as the x/y axes and the metric value as color.
     Requires at least 2 distinct alpha values and 2 distinct g_ratio values
     in df. Saved as `surface_<metric>.png`.
     """
@@ -648,29 +648,35 @@ def plot_surface_by_metric(
 
     ncols = min(len(all_Ns), 3)
     nrows = int(np.ceil(len(all_Ns) / ncols))
-    A, G = np.meshgrid(all_alphas, all_g_ratios)
 
     for metric in METRICS:
-        fig = plt.figure(figsize=(5.5 * ncols, 5 * nrows))
+        fig, axes = plt.subplots(nrows, ncols, figsize=(4.5 * ncols, 4 * nrows), squeeze=False)
         fig.suptitle(f"{METRIC_LABELS[metric]} over (α, g/g*)", fontsize=14, y=0.99)
 
         for idx, N in enumerate(all_Ns):
-            ax = fig.add_subplot(nrows, ncols, idx + 1, projection="3d")
+            ax = axes[idx // ncols][idx % ncols]
             df_n = df[df["N"] == N]
 
-            Z = np.full(A.shape, np.nan)
+            Z = np.full((len(all_g_ratios), len(all_alphas)), np.nan)
             for i, g_ratio in enumerate(all_g_ratios):
                 for j, alpha in enumerate(all_alphas):
                     cell = df_n[(df_n["alpha"] == alpha) & (df_n["g_ratio"] == g_ratio)]
                     if not cell.empty:
                         Z[i, j] = cell[metric].iloc[0]
 
-            ax.plot_surface(A, G, Z, cmap="viridis", edgecolor="k", linewidth=0.2)
+            im = ax.imshow(Z, origin="lower", aspect="auto", cmap="viridis")
+            ax.set_xticks(range(len(all_alphas)))
+            ax.set_xticklabels([f"{a:g}" for a in all_alphas], fontsize=8)
+            ax.set_yticks(range(len(all_g_ratios)))
+            ax.set_yticklabels([f"{g:g}" for g in all_g_ratios], fontsize=8)
             ax.set_xlabel("α", fontsize=9)
             ax.set_ylabel("g/g*", fontsize=9)
-            ax.set_zlabel(METRIC_LABELS[metric], fontsize=8)
             ax.set_title(f"N = {N}", fontsize=11)
-            ax.tick_params(labelsize=7)
+            fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+
+        # Hide unused panels
+        for idx in range(len(all_Ns), nrows * ncols):
+            axes[idx // ncols][idx % ncols].axis("off")
 
         fig.tight_layout(rect=(0, 0, 1, 0.95))
 
@@ -956,7 +962,7 @@ if __name__ == "__main__":
     _add_common_args(p_alpha)
 
     p_surface = sub.add_parser(
-        "surface", help="One figure per metric, 3D (alpha, g_ratio) surface per N"
+        "surface", help="One figure per metric, 2D (alpha, g_ratio) heatmap per N"
     )
     _def_results, _def_plots = _default_dirs()
     p_surface.add_argument(

@@ -140,9 +140,9 @@ so they don't overlap.
 ---
 
 ## `plot_surface_by_metric(df, output_dir, *, only_Ns=None)`
-One figure per metric: a grid of 3D surface panels (one per `N`, up to 3
-columns), with `alpha` and `g_ratio` as the xy-sheet and the metric's
-aggregated mean as z. Requires >= 2 distinct `alpha` values and >= 2
+One figure per metric: a grid of 2D heatmap panels (one per `N`, up to 3
+columns), with `alpha` and `g_ratio` as the x/y axes and the metric's
+aggregated mean as color. Requires >= 2 distinct `alpha` values and >= 2
 distinct `g_ratio` values in `df`. Saved as `surface_<metric>.png`.
 
 `fixate_y`, `per_realization`, and `df_by_seed` are not applicable here —
@@ -206,6 +206,33 @@ the aggregated means.
 
 ---
 
+## Per-seed plots (`plotting_by_seed.py`)
+
+A separate module, `plotting_by_seed.py`, plots the full seed-to-seed
+distribution directly from `results_by_seed.csv` (via `load_results_by_seed`)
+instead of the aggregated mean +/- SE. Each metric panel shows a scatter of
+every individual seed value vs `N` (log-x), grouped/colored by `alpha` (for
+`by-gratio`) or `g_ratio` (for `by-alpha`). Groups are offset slightly along
+the x-axis (plus a small random jitter within each group) so overlapping
+groups remain distinguishable. Useful for spotting conditions with high
+realization variance or bimodal seed outcomes that get washed out by
+averaging.
+
+### `plot_by_gratio_seeds(df_by_seed, output_dir, *, max_N=None, only_alphas=None)`
+One figure per `g_ratio`: 2x3 grid of metric panels, seed-value scatter
+grouped/colored by `alpha` at each `N`. Saved as `seeds_by_gratio_<g>.png`.
+
+### `plot_by_alpha_seeds(df_by_seed, output_dir, *, max_N=None, only_g_ratios=None)`
+One figure per `alpha`: 2x3 grid of metric panels, seed-value scatter
+grouped/colored by `g_ratio` at each `N`. Saved as `seeds_by_alpha_<a>.png`.
+
+```bash
+python research/n_dim/src/plotting_by_seed.py by-gratio -i research/n_dim/results -o research/n_dim/plots
+python research/n_dim/src/plotting_by_seed.py by-alpha -i research/n_dim/results -o research/n_dim/plots --only-g-ratios 1.0 1.05
+```
+
+---
+
 ## Filenames produced
 
 | Function | Pattern |
@@ -216,6 +243,8 @@ the aggregated means.
 | `plot_surface_by_metric` | `surface_<metric>.png` |
 | `plot_powerlaw_by_gratio` | `<metric>_loglog_gratio_<g>.png` |
 | `plot_powerlaw_by_alpha` | `<metric>_loglog_alpha_<a>.png` |
+| `plot_by_gratio_seeds` | `seeds_by_gratio_<g>.png` |
+| `plot_by_alpha_seeds` | `seeds_by_alpha_<a>.png` |
 
 `<g>`/`<a>` use the folder-name float convention (`.` -> `-`, e.g. `1.0` ->
 `1-0`, `1.025` -> `1-025`).
