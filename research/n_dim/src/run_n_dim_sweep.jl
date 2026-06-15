@@ -18,9 +18,143 @@ using Dates
 using Printf
 using ArgParse
 using NPZ
+using CUDA
 
 include("utils.jl")
 using .Utils
+
+# ===== Per-Seed Worker =====
+
+"""
+    run_single_seed(N, alpha, g_ratio, seed, seed_idx, run_folder, use_gpu, save_trajectory)::Dict
+
+Run a single seed realization: build the RNN, simulate, compute the Lyapunov
+spectrum and all 6 metrics, write `intermediate/seed_<seed_idx>/*` files, and
+return the per-seed result dict (same keys as a `results_by_seed` row).
+
+Seeds both `Random` (CPU RNG) and, when `use_gpu=true`, CUDA's CURAND RNG via
+`CUDA.seed!` — CURAND has its own state independent of `Base`'s RNG, so each
+concurrently-spawned seed task must seed it independently to avoid correlated
+or interfering random streams.
+"""
+function run_single_seed(
+    N::Int,
+    alpha::Float64,
+    g_ratio::Float64,
+    seed::UInt32,
+    seed_idx::Int,
+    run_folder::String,
+    use_gpu::Bool,
+    save_trajectory::Bool
+)::Dict
+    Random.seed!(seed)
+    if use_gpu
+        CUDA.seed!(seed)
+    end
+
+    T_simulation = 10000
+    warmup_T = 1000
+    T_record = T_simulation - warmup_T
+
+    # --- Compute g_critical and construct RNN ---
+    g_critical = predict_critical_gain(N, alpha)
+    g_actual   = g_critical * g_ratio
+
+    sampler = make_symmetric_stable_sampler(alpha)
+    dynamics = make_discrete_post_activation(tanh)
+    rnn = RNN(N, g_actual, sampler, dynamics)
+    if use_gpu
+        rnn = to_gpu(rnn)
+    end
+
+    # --- Run simulation with recording ---
+    randn!(rnn.state)   # device-agnostic: works for both CPU and CuArray
+    trajectory, rec = create_full_trajectory_recorder(rnn.state, T_record)
+    run_simulation!(rnn, T_simulation, Quenched(); warmup_T=warmup_T, recorder=rec)
+
+    # --- Compute Lyapunov spectrum (fresh random initial state) ---
+    randn!(rnn.state)
+    spectrum = extract_lyapunov_spectrum(rnn, T_simulation, warmup_T, Quenched())
+
+    # --- Compute all 6 metrics ---
+    # Metric functions require CPU arrays; transfer trajectory if it's on GPU
+    trajectory_cpu = use_gpu ? Array(trajectory) : trajectory
+    d_ky = compute_lyapunov_dimension(spectrum)
+    slow_count = compute_slow_mode_count(spectrum; epsilon=0.01)
+    pr, pr_n = compute_participation_ratio(trajectory_cpu; normalize=true)
+    svca_dim = compute_svca_reliable_dimensionality(trajectory_cpu)
+    d_2nn = compute_two_nn_dimension(trajectory_cpu)
+
+    # --- Save intermediate results ---
+    intermediate_dir = joinpath(run_folder, "intermediate", "seed_$seed_idx")
+    ensure_dir(intermediate_dir)
+
+    # Save spectrum as NPZ (lyapunov_exponent_index, value)
+    npzwrite(
+        joinpath(intermediate_dir, "spectrum.npz"),
+        Dict("lyapunov_exponent_index" => collect(0:length(spectrum)-1), "value" => spectrum)
+    )
+
+    # Optionally save full trajectory as NPZ (N×T float64)
+    if save_trajectory
+        npzwrite(joinpath(intermediate_dir, "trajectory.npz"), Dict("trajectory" => trajectory_cpu))
+    end
+
+    # Save weights as NPZ (N×N float64) — always
+    npzwrite(joinpath(intermediate_dir, "weights.npz"), Dict("W" => Array(rnn.W)))
+
+    # Save per-seed scalar results
+    seed_results = Dict(
+        "seed_index" => seed_idx,
+        "seed_value" => Int(seed),
+        "g_critical"  => g_critical,
+        "d_ky"        => d_ky,
+        "slow_count"  => slow_count,
+        "pr"          => pr,
+        "pr_n"        => pr_n,
+        "svca"        => svca_dim,
+        "d_2nn"       => d_2nn
+    )
+    save_json(joinpath(intermediate_dir, "seed_results.json"), seed_results)
+
+    # Save trajectory statistics (mean, var, norm arrays)
+    trajectory_mean = vec(mean(trajectory_cpu; dims=2))
+    trajectory_var  = vec(var(trajectory_cpu; dims=2))
+    trajectory_norm_over_time = vec(sqrt.(sum(trajectory_cpu .^ 2; dims=1)))
+
+    trajectory_stats = Dict(
+        "seed_index" => seed_idx,
+        "seed_value" => Int(seed),
+        "N" => N,
+        "T" => size(trajectory, 2),
+        "warmup_T" => warmup_T,
+        "trajectory_mean" => trajectory_mean,
+        "trajectory_var"  => trajectory_var,
+        "trajectory_norm_over_time" => trajectory_norm_over_time
+    )
+    save_json(joinpath(intermediate_dir, "trajectory_stats.json"), trajectory_stats)
+
+    # Release this seed's GPU buffers (rnn, trajectory, Q, J, JQ, ...) back to
+    # the pool before the next seed allocates its own — otherwise peak VRAM
+    # grows by one seed's working set every iteration over a long run.
+    if use_gpu
+        GC.gc(false)
+        CUDA.reclaim()
+    end
+
+    # --- Return per-seed result ---
+    return Dict(
+        "seed_index" => seed_idx,
+        "seed_value" => Int(seed),
+        "g_critical" => g_critical,
+        "d_ky" => d_ky,
+        "slow_count" => slow_count,
+        "pr" => pr,
+        "pr_n" => pr_n,
+        "svca" => svca_dim,
+        "d_2nn" => d_2nn
+    )
+end
 
 # ===== Core Orchestration Function =====
 
@@ -123,7 +257,6 @@ function run_n_dim_sweep(
     # RNN simulation parameters (fixed across all runs)
     T_simulation = 10000
     warmup_T = 1000
-    T_record = T_simulation - warmup_T
 
     # ===== 2. Initialize Result Storage =====
     results_by_seed = Dict[]
@@ -137,103 +270,12 @@ function run_n_dim_sweep(
 
     for seed_idx in 1:n_seeds
         seed = seeds[seed_idx]
-        Random.seed!(seed)
-
-        # --- 4.1 Compute g_critical and construct RNN ---
-        g_critical = predict_critical_gain(N, alpha)
-        g_actual   = g_critical * g_ratio
-        push!(g_criticals, g_critical)
-
-        sampler = make_symmetric_stable_sampler(alpha)
-        dynamics = make_discrete_post_activation(tanh)
-        rnn = RNN(N, g_actual, sampler, dynamics)
-        if use_gpu
-            rnn = to_gpu(rnn)
-        end
-
-        # --- 4.2 Run simulation with recording ---
-        randn!(rnn.state)   # device-agnostic: works for both CPU and CuArray
-        trajectory, rec = create_full_trajectory_recorder(rnn.state, T_record)
-        run_simulation!(rnn, T_simulation, Quenched(); warmup_T=warmup_T, recorder=rec)
-
-        # --- 4.3 Compute Lyapunov spectrum (fresh random initial state) ---
-        randn!(rnn.state)
-        spectrum = extract_lyapunov_spectrum(rnn, T_simulation, warmup_T, Quenched())
-
-        # --- 4.4 Compute all 6 metrics ---
-        # Metric functions require CPU arrays; transfer trajectory if it's on GPU
-        trajectory_cpu = use_gpu ? Array(trajectory) : trajectory
-        d_ky = compute_lyapunov_dimension(spectrum)
-        slow_count = compute_slow_mode_count(spectrum; epsilon=0.01)
-        pr, pr_n = compute_participation_ratio(trajectory_cpu; normalize=true)
-        svca_dim = compute_svca_reliable_dimensionality(trajectory_cpu)
-        d_2nn = compute_two_nn_dimension(trajectory_cpu)
-
-        # --- 4.5 Save intermediate results ---
-        seed_folder_idx = seed_idx  # 1-indexed
-        intermediate_dir = joinpath(run_folder, "intermediate", "seed_$seed_folder_idx")
-        ensure_dir(intermediate_dir)
-
-        # Save spectrum as NPZ (lyapunov_exponent_index, value)
-        npzwrite(
-            joinpath(intermediate_dir, "spectrum.npz"),
-            Dict("lyapunov_exponent_index" => collect(0:length(spectrum)-1), "value" => spectrum)
-        )
-
-        # Optionally save full trajectory as NPZ (N×T float64)
-        if save_trajectory
-            npzwrite(joinpath(intermediate_dir, "trajectory.npz"), Dict("trajectory" => trajectory_cpu))
-        end
-
-        # Save weights as NPZ (N×N float64) — always
-        npzwrite(joinpath(intermediate_dir, "weights.npz"), Dict("W" => Array(rnn.W)))
-
-        # Save per-seed scalar results
-        seed_results = Dict(
-            "seed_index" => seed_folder_idx,
-            "seed_value" => Int(seed),
-            "g_critical"  => g_critical,
-            "d_ky"        => d_ky,
-            "slow_count"  => slow_count,
-            "pr"          => pr,
-            "pr_n"        => pr_n,
-            "svca"        => svca_dim,
-            "d_2nn"       => d_2nn
-        )
-        save_json(joinpath(intermediate_dir, "seed_results.json"), seed_results)
-
-        # Save trajectory statistics (mean, var, norm arrays)
-        trajectory_mean = vec(mean(trajectory_cpu; dims=2))
-        trajectory_var  = vec(var(trajectory_cpu; dims=2))
-        trajectory_norm_over_time = vec(sqrt.(sum(trajectory_cpu .^ 2; dims=1)))
-
-        trajectory_stats = Dict(
-            "seed_index" => seed_folder_idx,
-            "seed_value" => Int(seed),
-            "N" => N,
-            "T" => size(trajectory, 2),
-            "warmup_T" => warmup_T,
-            "trajectory_mean" => trajectory_mean,
-            "trajectory_var"  => trajectory_var,
-            "trajectory_norm_over_time" => trajectory_norm_over_time
-        )
-        save_json(joinpath(intermediate_dir, "trajectory_stats.json"), trajectory_stats)
-
-        # --- 4.6 Accumulate per-seed results ---
-        seed_result = Dict(
-            "seed_index" => seed_folder_idx,
-            "seed_value" => Int(seed),
-            "g_critical" => g_critical,
-            "d_ky" => d_ky,
-            "slow_count" => slow_count,
-            "pr" => pr,
-            "pr_n" => pr_n,
-            "svca" => svca_dim,
-            "d_2nn" => d_2nn
-        )
+        seed_result = run_single_seed(N, alpha, g_ratio, seed, seed_idx, run_folder, use_gpu, save_trajectory)
+        push!(g_criticals, seed_result["g_critical"])
         push!(results_by_seed, seed_result)
 
         if verbose
+            d_ky, slow_count, pr, svca_dim, d_2nn = seed_result["d_ky"], seed_result["slow_count"], seed_result["pr"], seed_result["svca"], seed_result["d_2nn"]
             println("Seed $seed_idx/$n_seeds: d_ky=$(@sprintf "%.3f" d_ky), slow=$slow_count, pr=$(@sprintf "%.1f" pr), svca=$(@sprintf "%.1f" svca_dim), d_2nn=$(@sprintf "%.1f" d_2nn)")
         end
     end
