@@ -44,8 +44,8 @@ from plotting import (
 
 _N_DIM_DIR = Path(__file__).parent.parent
 
-DEMO_RESULTS_DIR  = _N_DIM_DIR / "OLDER_RESULTS" / "demo_11_6_26" / "results"
-FINE_RESULTS_DIR  = _N_DIM_DIR / "OLDER_RESULTS" / "fine_alpha"
+DEMO_RESULTS_DIR  = _N_DIM_DIR / "archive" / "demo_11_6_26" / "results"
+FINE_RESULTS_DIR  = _N_DIM_DIR / "archive" / "fine_alpha"
 DEFAULT_PLOTS_DIR = _N_DIM_DIR / "plots"
 
 ALPHA_MIN, ALPHA_MAX = 1.74, 2.01   # loose bounds to capture parsed 1.75 and 2.0

@@ -30,18 +30,19 @@ import matplotlib.pyplot as plt
 # Paths
 # ---------------------------------------------------------------------------
 
-_THIS_DIR  = Path(__file__).parent
-_N_DIM_DIR = _THIS_DIR.parent
-_SRC_DIR   = _N_DIM_DIR / "src"
+_THIS_DIR    = Path(__file__).parent          # near_zero_mass/
+_METRICS_DIR = _THIS_DIR.parent               # metrics/
+_N_DIM_DIR   = _METRICS_DIR.parent            # n_dim/
+_PLOT_DIR    = _N_DIM_DIR / "plotting"
 
-sys.path.insert(0, str(_SRC_DIR))
+sys.path.insert(0, str(_PLOT_DIR))
 from plotting import _alpha_color, _g_ratio_color, _apply_axis_style
 
 from metric import compute_from_folder, TH_DEFAULT, BW_DEFAULT
 
 RESULT_DIRS = [
-    _N_DIM_DIR / "OLDER_RESULTS" / "demo_11_6_26" / "results",
-    _N_DIM_DIR / "OLDER_RESULTS" / "fine_alpha",
+    _N_DIM_DIR / "archive" / "demo_11_6_26" / "results",
+    _N_DIM_DIR / "archive" / "fine_alpha",
     _N_DIM_DIR / "results",
 ]
 

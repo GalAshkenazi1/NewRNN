@@ -37,3 +37,19 @@ now we can factor out N dependency...
 
 ## N seeds
 - we should rememer that 5 seeds are not enough for robustness. later on we'll use more...
+
+## Big-N sweep (from cont.md)
+- N=1258 done, N=1587 in progress (tmux `big_n_1587`)
+- Log-uniform grid: 250 × 4^(k/6); next values after 1587: N=2000, 2520, 3175, ~4000, ~5000
+- 0.01-step g_ratio refinement: ~21 g_ratio values over [0.9, 1.1], tighter than current 0.025 step — follow-up after big-N sweep
+
+## Neuron subsampling (from cont.md)
+- Study how dimensionality metrics depend on K when subsampling K of N neurons (not timesteps, not the network size N itself)
+
+## Driven dynamics (from cont.md)
+- Run with external input (driven/forced dynamics) — as opposed to autonomous dynamics studied so far
+
+## Biological alpha — literature review (from cont.md)
+- What alpha values are relevant for biological neural networks?
+- Search weight/synaptic strength distributions, maybe per brain area (range ~1.3–2.0)
+- Not started
