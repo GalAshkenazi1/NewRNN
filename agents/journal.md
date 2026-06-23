@@ -1,5 +1,132 @@
 # Journal
 
+## 2026-06-22 — N=1258 Sweep Complete, near_zero_mass Metrics
+
+### Current State
+
+#### N=1258 big-N sweep — COMPLETE
+- Ran `run_big_n_1258_sweep.jl` via `run_big_n_1258.sh` (tmux `big_n_1258`).
+- **88/88 conditions done, 0 failures, 2 rounds** (Round 1: 70 conditions ~21h;
+  Round 2: 18 conditions ~6h). Finished 2026-06-21 19:30.
+- Critical GC fix applied to `run_n_dim_sweep.jl`: `GC.gc(true)` +
+  `CUDA.reclaim()` moved to the *caller's* seed loop (after `run_single_seed`
+  returns), not inside it where locals were still live. This resolved all OOM
+  failures from earlier reruns.
+- Results in `research/n_dim/results/` (N=1258 folders alongside prior N data).
+- `GPU_CONCURRENCY=4`, JSON state file with atomic writes (`ReentrantLock` +
+  `.tmp` → `mv`), bash `${VAR:-default}` guards for hard-crash safety.
+
+#### Alpha-range plots updated with N=1258
+- `plotting_alpha_range.py` extended with `--extra-results DIR` flag to accept
+  additional result directories beyond the two OLDER_RESULTS sources.
+- New plots saved to `research/n_dim/plots/with_n1258/` (24 PNGs). N range
+  now 250–1258 (5× span), enabling more reliable power-law fits.
+
+#### near_zero_mass — new metric family (`research/n_dim/near_zero_mass/`)
+- Motivation: `slow_count` with `epsilon=0.01` was essentially blind (0 counts
+  even at criticality for N=1258). Replaced with KDE-based near-zero mass.
+- **Design**: `compute_kde` builds a Gaussian KDE over the *full* signed spectrum
+  (not just the integration window). `integrate_kde(xs, dens, a, b)` then
+  integrates over any sub-window without recomputing — separating density
+  estimation from metric definition. Enables cheap th-sweep (point 3.1).
+- **Four metrics** (th=0.1, bw=0.02):
+  - `slow_conv_mass`  = ∫_{-th}^{0}  ρ(λ) dλ — stable near-zero modes
+  - `slow_div_mass`   = ∫_{0}^{th}   ρ(λ) dλ — unstable near-zero modes
+  - `slow_mode_mass`  = ∫_{-th}^{th} ρ(λ) dλ — total near-zero mass
+  - `slow_mode_ratio` = slow_div_mass / slow_conv_mass — approaches 1 at
+    criticality, >1 supercritical; NaN if left_mass < 1e-12
+- **Files**:
+  - `metric.py` — `compute_kde`, `integrate_kde`, `compute_metrics`,
+    `compute_from_folder` (all 4 metrics + mean/std/se per seed)
+  - `run.py` — scans OLDER_RESULTS + current results (704 conditions),
+    saves `results.csv` (16 columns), generates 16 PNGs (4 metrics × 4 plot
+    types: type1_by_gratio, type2_by_alpha, type3_heatmap_by_N,
+    type4_heatmap_by_alpha)
+- Status: completed, all 704 conditions processed.
+
+### Pending Tasks
+1. Evaluate slow_mode_ratio plots — does the ratio cleanly separate subcritical
+   from critical/supercritical regimes? Check if th-dependence of ratio adds
+   signal (point 3.1 from user notes).
+2. Commit: `run_n_dim_sweep.jl` (GC fix), `run_big_n_1258_sweep.jl`,
+   `run_big_n_1258.sh`, `plotting_alpha_range.py` (--extra-results),
+   `near_zero_mass/` (new folder).
+3. Consider incorporating slow_mode_mass/ratio into the main plotting pipeline
+   alongside d_ky, pr, svca, d_2nn.
+
+---
+
+## 2026-06-16 — α Fine Sweep Running, GPU Performance Fix, Plotting Updates
+
+### Current State
+
+#### α fine sweep near Gaussian (`run_alpha_fine_sweep.jl`) — IN PROGRESS
+- New sweep added: `ALPHAS = [1.8, 1.85, 1.9, 1.925, 1.95, 1.975]` × same 11
+  g_ratios × same 7 Ns = **462 conditions**, `N_SEEDS=5`. Motivation: dense
+  sampling of the α→2 (Gaussian) transition region not covered by the original
+  5-alpha grid.
+- Results land in `research/n_dim/results/` alongside the original 7×5×11 data
+  so all plotting scripts see everything together.
+- Progress file: `research/n_dim/temp/alpha_fine_sweep_progress.md`.
+- **Status as of 2026-06-16 10:40**: 283/462 ✓, 0 failures, ETA ~10h remaining.
+
+#### GPU performance bug fix (`src/analysis.jl`)
+- **Root cause identified and fixed**: `extract_lyapunov_spectrum` allocated
+  `Q_eye_cpu = Matrix{Float64}(I, N, k)` as a hardcoded *CPU* matrix, then
+  called `copyto!(Q, Q_eye_cpu)` at every accumulated step (9000×/seed) to
+  reset the Gram–Schmidt basis. On an RTX 5080 where `qr!` on a 500×500 FP64
+  matrix takes ~50µs, the 2 MB host→device PCIe transfer (~200µs) at each
+  step made GPU utilization ~1%.
+- **Fix**: changed line to
+  `Q_eye = similar(rnn.W, N, k); copyto!(Q_eye, Matrix{Float64}(I, N, k))` —
+  `Q_eye` now lives on the same device as `Q`. The per-step reset is a fast
+  on-device copy (~2µs) with no PCIe round-trip. GPU utilization in the α fine
+  sweep confirmed working: N=1000 conditions completing in ~10–17 min total
+  (5 seeds), consistent with the ~221.8 s/seed benchmark.
+- **Note**: a secondary sync point remains — `Array(diag(F.R))` at each step
+  transfers the R diagonal GPU→CPU; this is 4 KB so the transfer itself is
+  negligible, but the stream sync adds ~5µs/step. Not fixed here; impact is
+  small relative to the Q_eye fix.
+
+#### Big-N sweep benchmarked + documented
+- `bench_big_n.jl` measured single-seed wall times: N=1000: 221.8 s,
+  N=2000: 832.2 s, N=3500: 3370.6 s, N=5000: **FAILED** with
+  `CUDA_ERROR_LAUNCH_TIMEOUT` after 2825.6 s.
+- `bench_concurrency.jl` measured seed-level concurrency speedup: 1.33× for
+  3-way concurrent seeds at N=1000 (compute-bound, not VRAM-bound).
+- Full findings written to `research/n_dim/src/big_n_sweep_test_report.md`.
+- `run_big_n_sweep.jl` updated: `ALL_CONDITIONS` capped at N≤3500 (N=5000
+  dropped due to per-kernel-launch watchdog limit on this consumer GPU).
+
+#### Plotting updates
+- **Heatmaps**: `plot_surface_by_metric` in `plotting.py` replaced 3D
+  `ax.plot_surface` with 2D `imshow` heatmaps (alpha × g_ratio, one panel per
+  N). Old `surface_*.png` files regenerated.
+- **Per-seed scatter** (`plotting_by_seed.py`, new file): plots individual seed
+  values vs N (log-x) with color per group, grouped by alpha (`by-gratio`) or
+  g_ratio (`by-alpha`). Groups are offset in log-x space + random jitter so
+  overlapping groups remain readable. Revised from an initial boxplot
+  implementation after user feedback. 16 output files regenerated in
+  `OLDER_RESULTS/demo_11_6_26/plots/`.
+
+### Pending Tasks
+
+1. **When α fine sweep completes (~20:40 tonight)**: run plotting scripts
+   (`plotting.py by-gratio/by-alpha`, `plotting_by_seed.py`, `fitting.py`)
+   against the merged results dir to visualise the near-Gaussian transition.
+2. **Commit** uncommitted changes: `src/analysis.jl` (Q_eye fix),
+   `research/n_dim/src/plotting.py` (heatmaps), new files
+   (`plotting_by_seed.py`, `run_alpha_fine_sweep.jl`, `bench_big_n.jl`,
+   `bench_concurrency.jl`, `big_n_sweep_test_report.md`, `plotting.md`).
+3. **VRAM pool growth**: VRAM usage reaches ~14.5 GB during the α fine sweep
+   (CUDA.jl allocator cache, not live data; live footprint is ~480 MB). The
+   `GC.gc(true)` + `CUDA.reclaim()` per-condition calls keep it stable in
+   practice, but worth monitoring on future longer/bigger runs.
+4. Older deferred items: 0.01-step g_ratio refinement, neuron subsampling,
+   driven/input runs, biological α literature review.
+
+---
+
 ## 2026-06-15 — 7x5x11 Sweep Complete (385/385), GPU Fixes, Big-N Sweep Planned
 
 ### Current State

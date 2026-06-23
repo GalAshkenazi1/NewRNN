@@ -134,14 +134,6 @@ function run_single_seed(
     )
     save_json(joinpath(intermediate_dir, "trajectory_stats.json"), trajectory_stats)
 
-    # Release this seed's GPU buffers (rnn, trajectory, Q, J, JQ, ...) back to
-    # the pool before the next seed allocates its own — otherwise peak VRAM
-    # grows by one seed's working set every iteration over a long run.
-    if use_gpu
-        GC.gc(false)
-        CUDA.reclaim()
-    end
-
     # --- Return per-seed result ---
     return Dict(
         "seed_index" => seed_idx,
@@ -271,6 +263,14 @@ function run_n_dim_sweep(
     for seed_idx in 1:n_seeds
         seed = seeds[seed_idx]
         seed_result = run_single_seed(N, alpha, g_ratio, seed, seed_idx, run_folder, use_gpu, save_trajectory)
+        # run_single_seed has returned: rnn, trajectory, spectrum are now garbage.
+        # GC.gc(true) runs finalizers on those dead CuArrays so CUDA.reclaim() can
+        # actually return the VRAM to the driver pool before the next seed allocates.
+        # Calling GC inside run_single_seed was wrong — locals are still live there.
+        if use_gpu
+            GC.gc(true)
+            CUDA.reclaim()
+        end
         push!(g_criticals, seed_result["g_critical"])
         push!(results_by_seed, seed_result)
 

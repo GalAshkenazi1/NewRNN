@@ -49,7 +49,7 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
 
     # Pre-allocate buffers on the same device as rnn (works for CPU and CuArray)
     Q  = similar(rnn.W, N, k);  copyto!(Q, Matrix{Float64}(I, N, k))
-    Q_eye_cpu = Matrix{Float64}(I, N, k)  # CPU identity slice — used to re-initialize Q each QR step (copyto! handles CPU→GPU)
+    Q_eye = similar(rnn.W, N, k);  copyto!(Q_eye, Matrix{Float64}(I, N, k))  # same device as Q — avoids PCIe transfer every step
     J  = similar(rnn.W, N, N);  fill!(J,  0.0)
     JQ = similar(rnn.W, N, k);  fill!(JQ, 0.0)
     lambda_acc  = zeros(Float64, k)    # always CPU — accumulated with log()
@@ -92,7 +92,7 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
 
             # Extract thin Q: reset to identity columns, then apply Householder reflectors.
             # lmul!(F.Q, Q) calls LAPACK ormqr (CPU) or cuSOLVER ormqr (GPU) — no scalar indexing.
-            copyto!(Q, Q_eye_cpu)
+            copyto!(Q, Q_eye)
             lmul!(F.Q, Q)
 
             # Accumulate log|diag(R)| — transfer diagonal to CPU for scalar log()
