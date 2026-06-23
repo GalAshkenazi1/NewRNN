@@ -1,14 +1,12 @@
 # n_dim research results (large, regenerable)
 research/n_dim/results/
-research/n_dim/OLDER_RESULTS/
+research/n_dim/plots/
+research/n_dim/archive/
 
 # n_dim sweep progress logs (regenerated every run)
 research/n_dim/temp/*
 !research/n_dim/temp/.gitkeep
 
-# n_dim demo/scratch scripts (not part of the maintained library)
-research/n_dim/src/demo_plots.py
-research/n_dim/src/demo_run.jl
 
 # Python bytecode caches
 __pycache__/
