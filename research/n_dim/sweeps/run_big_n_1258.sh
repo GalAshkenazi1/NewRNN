@@ -24,7 +24,7 @@ while [ "$ROUND" -le "$MAX_ROUNDS" ]; do
     echo ""
 
     julia --project=. --threads 20 \
-        research/n_dim/src/run_big_n_1258_sweep.jl \
+        research/n_dim/sweeps/run_big_n_1258_sweep.jl \
         2>&1 | tee "${LOG_PREFIX}_${ROUND}.log"
 
     # Parse the SWEEP_STATUS line written by the Julia script.

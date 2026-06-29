@@ -19,7 +19,7 @@ ROUND=1
 while [ $ROUND -le $MAX_ROUNDS ]; do
     echo ""
     echo "--- Round $ROUND of $MAX_ROUNDS  ($(date '+%Y-%m-%d %H:%M:%S')) ---"
-    julia --project=. --threads 20 research/n_dim/src/run_big_n_1587_sweep.jl \
+    julia --project=. --threads 20 research/n_dim/sweeps/run_big_n_1587_sweep.jl \
         2>&1 | tee "${LOG_PREFIX}_${ROUND}.log"
 
     STATUS=$(grep "^SWEEP_STATUS" "${LOG_PREFIX}_${ROUND}.log" 2>/dev/null | tail -1 || true)
