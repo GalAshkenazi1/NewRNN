@@ -51,12 +51,13 @@ RESULTS_CSV = _THIS_DIR / "results.csv"
 
 ALPHA_MIN, ALPHA_MAX = 1.74, 2.01
 
-METRICS = ["slow_conv_mass", "slow_div_mass", "slow_mode_mass", "slow_mode_ratio"]
+METRICS = ["slow_conv_mass", "slow_div_mass", "slow_mode_mass", "slow_mode_ratio", "th_mass_50"]
 METRIC_LABELS = {
     "slow_conv_mass":  "slow_conv_mass  ∫₋ₜₕ⁰ ρ(λ) dλ",
     "slow_div_mass":   "slow_div_mass   ∫₀ᵗʰ ρ(λ) dλ",
     "slow_mode_mass":  "slow_mode_mass  ∫₋ₜₕᵗʰ ρ(λ) dλ",
     "slow_mode_ratio": "slow_mode_ratio  right / left",
+    "th_mass_50":      "th_mass_50  TH capturing 50% of spectral mass",
 }
 
 # ---------------------------------------------------------------------------
