@@ -10,7 +10,7 @@ research/n_dim/temp/*
 research/weights_eigen/data
 research/weights_eigen/plots
 
-research/n_dim/metrics/near_zero_mass/plots
+research/n_dim/metrics/near_zero_mass/plots/*
 
 
 # Python bytecode caches
