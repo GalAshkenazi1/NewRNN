@@ -6,6 +6,8 @@ research/n_dim/archive/
 # n_dim sweep progress logs (regenerated every run)
 research/n_dim/temp/*
 !research/n_dim/temp/.gitkeep
+research/weights_eigen/data
+research/weights_eigen/plots
 
 
 # Python bytecode caches
