@@ -34,7 +34,7 @@ import matplotlib.cm as cm
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import TwoSlopeNorm
+from matplotlib.colors import LogNorm, TwoSlopeNorm
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401 - registers 3d projection
 
 # ---------------------------------------------------------------------------
@@ -622,6 +622,7 @@ def plot_surface_by_metric(
     output_dir: str,
     *,
     only_Ns: list | None = None,
+    log_scale: bool = False,
 ) -> None:
     """
     One figure per metric: a grid of 2D heatmap panels (one per N), with
@@ -664,7 +665,15 @@ def plot_surface_by_metric(
                     if not cell.empty:
                         Z[i, j] = cell[metric].iloc[0]
 
-            im = ax.imshow(Z, origin="lower", aspect="auto", cmap="viridis")
+            if log_scale:
+                z_pos = Z[np.isfinite(Z) & (Z > 0)]
+                if z_pos.size > 0:
+                    norm = LogNorm(vmin=z_pos.min(), vmax=z_pos.max())
+                    im = ax.imshow(Z, origin="lower", aspect="auto", cmap="viridis", norm=norm)
+                else:
+                    im = ax.imshow(Z, origin="lower", aspect="auto", cmap="viridis")
+            else:
+                im = ax.imshow(Z, origin="lower", aspect="auto", cmap="viridis")
             ax.set_xticks(range(len(all_alphas)))
             ax.set_xticklabels([f"{a:g}" for a in all_alphas], fontsize=8)
             ax.set_yticks(range(len(all_g_ratios)))
@@ -680,7 +689,8 @@ def plot_surface_by_metric(
 
         fig.tight_layout(rect=(0, 0, 1, 0.95))
 
-        fname = os.path.join(output_dir, f"surface_{metric}.png")
+        suffix = "_log" if log_scale else ""
+        fname = os.path.join(output_dir, f"surface_{metric}{suffix}.png")
         fig.savefig(fname, dpi=150, bbox_inches="tight")
         plt.close(fig)
         print(f"  saved {fname}")

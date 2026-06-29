@@ -27,6 +27,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.colors import LogNorm
 
 sys.path.insert(0, str(Path(__file__).parent))
 from plotting import (
@@ -205,7 +206,7 @@ def plot_type2(df, out_root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def plot_type3(df, out_root: Path) -> None:
+def plot_type3(df, out_root: Path, *, log_scale: bool = False) -> None:
     out_dir = out_root / "type3_heatmap_by_N"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -222,6 +223,10 @@ def plot_type3(df, out_root: Path) -> None:
         if vals.empty:
             continue
         vmin, vmax = float(vals.min()), float(vals.max())
+        if log_scale and vmax > 0:
+            norm = LogNorm(vmin=max(vmin, vmax * 1e-4), vmax=vmax)
+        else:
+            norm = None
 
         fig, axes = plt.subplots(1, n_panels, figsize=(n_panels * 3.2, 4.0))
         if n_panels == 1:
@@ -239,13 +244,22 @@ def plot_type3(df, out_root: Path) -> None:
                     if not match.empty:
                         mat[i, j] = float(match[metric].iloc[0])
 
-            im = ax.imshow(
-                np.ma.masked_invalid(mat),
-                aspect="auto", origin="lower",
-                cmap="viridis", vmin=vmin, vmax=vmax,
-                extent=[-0.5, len(all_g_ratios) - 0.5,
-                        -0.5, len(all_alphas) - 0.5],
-            )
+            if norm is not None:
+                im = ax.imshow(
+                    np.ma.masked_invalid(mat),
+                    aspect="auto", origin="lower",
+                    cmap="viridis", norm=norm,
+                    extent=[-0.5, len(all_g_ratios) - 0.5,
+                            -0.5, len(all_alphas) - 0.5],
+                )
+            else:
+                im = ax.imshow(
+                    np.ma.masked_invalid(mat),
+                    aspect="auto", origin="lower",
+                    cmap="viridis", vmin=vmin, vmax=vmax,
+                    extent=[-0.5, len(all_g_ratios) - 0.5,
+                            -0.5, len(all_alphas) - 0.5],
+                )
             ax.set_title(f"N={N}", fontsize=9)
             ax.set_xticks(range(len(all_g_ratios)))
             ax.set_xticklabels([f"{g:.3g}" for g in all_g_ratios],
@@ -260,7 +274,8 @@ def plot_type3(df, out_root: Path) -> None:
             fig.colorbar(im, ax=axes[-1], shrink=0.85, label=METRIC_LABELS[metric],
                          pad=0.02)
         fig.tight_layout()
-        _save(fig, out_dir / f"{metric}.png")
+        suffix = "_log" if log_scale else ""
+        _save(fig, out_dir / f"{metric}{suffix}.png")
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +283,7 @@ def plot_type3(df, out_root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def plot_type4(df, out_root: Path) -> None:
+def plot_type4(df, out_root: Path, *, log_scale: bool = False) -> None:
     out_dir = out_root / "type4_heatmap_by_alpha"
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -285,6 +300,10 @@ def plot_type4(df, out_root: Path) -> None:
         if vals.empty:
             continue
         vmin, vmax = float(vals.min()), float(vals.max())
+        if log_scale and vmax > 0:
+            norm = LogNorm(vmin=max(vmin, vmax * 1e-4), vmax=vmax)
+        else:
+            norm = None
 
         fig, axes = plt.subplots(1, n_panels, figsize=(n_panels * 3.2, 4.0))
         if n_panels == 1:
@@ -302,13 +321,22 @@ def plot_type4(df, out_root: Path) -> None:
                     if not match.empty:
                         mat[i, j] = float(match[metric].iloc[0])
 
-            im = ax.imshow(
-                np.ma.masked_invalid(mat),
-                aspect="auto", origin="lower",
-                cmap="viridis", vmin=vmin, vmax=vmax,
-                extent=[-0.5, len(all_g_ratios) - 0.5,
-                        -0.5, len(all_Ns) - 0.5],
-            )
+            if norm is not None:
+                im = ax.imshow(
+                    np.ma.masked_invalid(mat),
+                    aspect="auto", origin="lower",
+                    cmap="viridis", norm=norm,
+                    extent=[-0.5, len(all_g_ratios) - 0.5,
+                            -0.5, len(all_Ns) - 0.5],
+                )
+            else:
+                im = ax.imshow(
+                    np.ma.masked_invalid(mat),
+                    aspect="auto", origin="lower",
+                    cmap="viridis", vmin=vmin, vmax=vmax,
+                    extent=[-0.5, len(all_g_ratios) - 0.5,
+                            -0.5, len(all_Ns) - 0.5],
+                )
             ax.set_title(_alpha_label(alpha), fontsize=8)
             ax.set_xticks(range(len(all_g_ratios)))
             ax.set_xticklabels([f"{g:.3g}" for g in all_g_ratios],
@@ -323,7 +351,8 @@ def plot_type4(df, out_root: Path) -> None:
             fig.colorbar(im, ax=axes[-1], shrink=0.85, label=METRIC_LABELS[metric],
                          pad=0.02)
         fig.tight_layout()
-        _save(fig, out_dir / f"{metric}.png")
+        suffix = "_log" if log_scale else ""
+        _save(fig, out_dir / f"{metric}{suffix}.png")
 
 
 # ---------------------------------------------------------------------------
@@ -342,6 +371,8 @@ def main() -> None:
     parser.add_argument("--extra-results", action="append", default=[],
                         metavar="DIR",
                         help="Additional results directory to merge in (repeatable)")
+    parser.add_argument("--log-scale", action="store_true", default=False,
+                        help="Use log-scale colormap for heatmaps (type3, type4)")
     args = parser.parse_args()
 
     demo_dir   = Path(args.demo_results)
@@ -374,10 +405,10 @@ def main() -> None:
     plot_type2(df, plots_dir)
 
     print("\nType 3 — heatmap(α × g/g*) per N:")
-    plot_type3(df, plots_dir)
+    plot_type3(df, plots_dir, log_scale=args.log_scale)
 
     print("\nType 4 — heatmap(N × g/g*) per α:")
-    plot_type4(df, plots_dir)
+    plot_type4(df, plots_dir, log_scale=args.log_scale)
 
     print(f"\nDone. All plots under: {plots_dir}")
 
