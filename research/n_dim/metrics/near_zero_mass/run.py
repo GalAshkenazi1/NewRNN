@@ -18,11 +18,13 @@ Usage (from repo root):
     python research/n_dim/near_zero_mass/run.py
 """
 
+import argparse
 import sys
 import re
 from pathlib import Path
 
 import numpy as np
+from matplotlib.colors import LogNorm
 import pandas as pd
 import matplotlib.pyplot as plt
 
@@ -233,7 +235,7 @@ def plot_type2(df, out_root):
 # Type 3 — heatmap(alpha × g_ratio) per N
 # ---------------------------------------------------------------------------
 
-def plot_type3(df, out_root):
+def plot_type3(df, out_root, *, log_scale: bool = False):
     all_alphas   = sorted(df["alpha"].unique())
     all_g_ratios = sorted(df["g_ratio"].unique())
     all_Ns       = sorted(df["N"].unique())
@@ -242,6 +244,10 @@ def plot_type3(df, out_root):
     for metric in METRICS:
         vals = df[metric].dropna()
         vmin, vmax = float(vals.min()), float(vals.max())
+        if log_scale and vmax > 0:
+            norm = LogNorm(vmin=max(vmin, vmax * 1e-4), vmax=vmax)
+        else:
+            norm = None
         fig, axes = plt.subplots(1, n_panels, figsize=(n_panels * 3.2, 4.0))
         if n_panels == 1:
             axes = [axes]
@@ -256,9 +262,14 @@ def plot_type3(df, out_root):
                     match = sub[_close_mask(sub["alpha"], alpha) & _close_mask(sub["g_ratio"], g)]
                     if not match.empty:
                         mat[i, j] = float(match[metric].iloc[0])
-            im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", origin="lower",
-                           cmap="viridis", vmin=vmin, vmax=vmax,
-                           extent=[-0.5, len(all_g_ratios)-0.5, -0.5, len(all_alphas)-0.5])
+            if norm is not None:
+                im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", origin="lower",
+                               cmap="viridis", norm=norm,
+                               extent=[-0.5, len(all_g_ratios)-0.5, -0.5, len(all_alphas)-0.5])
+            else:
+                im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", origin="lower",
+                               cmap="viridis", vmin=vmin, vmax=vmax,
+                               extent=[-0.5, len(all_g_ratios)-0.5, -0.5, len(all_alphas)-0.5])
             ax.set_title(f"N={N}", fontsize=9)
             ax.set_xticks(range(len(all_g_ratios)))
             ax.set_xticklabels([f"{g:.3g}" for g in all_g_ratios], rotation=90, fontsize=6.5)
@@ -270,13 +281,14 @@ def plot_type3(df, out_root):
         if im is not None:
             fig.colorbar(im, ax=axes[-1], shrink=0.85, label=metric, pad=0.02)
         fig.tight_layout()
-        _save(fig, out_root / "type3_heatmap_by_N" / f"{metric}.png")
+        suffix = "_log" if log_scale else ""
+        _save(fig, out_root / "type3_heatmap_by_N" / f"{metric}{suffix}.png")
 
 # ---------------------------------------------------------------------------
 # Type 4 — heatmap(N × g_ratio) per alpha
 # ---------------------------------------------------------------------------
 
-def plot_type4(df, out_root):
+def plot_type4(df, out_root, *, log_scale: bool = False):
     all_alphas   = sorted(df["alpha"].unique())
     all_g_ratios = sorted(df["g_ratio"].unique())
     all_Ns       = sorted(df["N"].unique())
@@ -285,6 +297,10 @@ def plot_type4(df, out_root):
     for metric in METRICS:
         vals = df[metric].dropna()
         vmin, vmax = float(vals.min()), float(vals.max())
+        if log_scale and vmax > 0:
+            norm = LogNorm(vmin=max(vmin, vmax * 1e-4), vmax=vmax)
+        else:
+            norm = None
         fig, axes = plt.subplots(1, n_panels, figsize=(n_panels * 3.2, 4.0))
         if n_panels == 1:
             axes = [axes]
@@ -299,9 +315,14 @@ def plot_type4(df, out_root):
                     match = sub[(sub["N"] == N) & _close_mask(sub["g_ratio"], g)]
                     if not match.empty:
                         mat[i, j] = float(match[metric].iloc[0])
-            im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", origin="lower",
-                           cmap="viridis", vmin=vmin, vmax=vmax,
-                           extent=[-0.5, len(all_g_ratios)-0.5, -0.5, len(all_Ns)-0.5])
+            if norm is not None:
+                im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", origin="lower",
+                               cmap="viridis", norm=norm,
+                               extent=[-0.5, len(all_g_ratios)-0.5, -0.5, len(all_Ns)-0.5])
+            else:
+                im = ax.imshow(np.ma.masked_invalid(mat), aspect="auto", origin="lower",
+                               cmap="viridis", vmin=vmin, vmax=vmax,
+                               extent=[-0.5, len(all_g_ratios)-0.5, -0.5, len(all_Ns)-0.5])
             ax.set_title(_alpha_label(alpha), fontsize=8)
             ax.set_xticks(range(len(all_g_ratios)))
             ax.set_xticklabels([f"{g:.3g}" for g in all_g_ratios], rotation=90, fontsize=6.5)
@@ -313,13 +334,19 @@ def plot_type4(df, out_root):
         if im is not None:
             fig.colorbar(im, ax=axes[-1], shrink=0.85, label=metric, pad=0.02)
         fig.tight_layout()
-        _save(fig, out_root / "type4_heatmap_by_alpha" / f"{metric}.png")
+        suffix = "_log" if log_scale else ""
+        _save(fig, out_root / "type4_heatmap_by_alpha" / f"{metric}{suffix}.png")
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
 def main():
+    parser = argparse.ArgumentParser(description="Near-zero mass metrics and plots")
+    parser.add_argument("--log-scale", action="store_true", default=False,
+                        help="Use log-scale colormap for heatmaps (type3, type4)")
+    args = parser.parse_args()
+
     print(f"Parameters: th={TH_DEFAULT}, bw={BW_DEFAULT}")
     print("Scanning result directories:")
     for d in RESULT_DIRS:
@@ -344,8 +371,8 @@ def main():
     print("\nGenerating figures ...")
     plot_type1(df, PLOTS_DIR)
     plot_type2(df, PLOTS_DIR)
-    plot_type3(df, PLOTS_DIR)
-    plot_type4(df, PLOTS_DIR)
+    plot_type3(df, PLOTS_DIR, log_scale=args.log_scale)
+    plot_type4(df, PLOTS_DIR, log_scale=args.log_scale)
     print(f"\nDone. Figures under: {PLOTS_DIR.relative_to(_THIS_DIR.parent.parent.parent)}")
 
 
