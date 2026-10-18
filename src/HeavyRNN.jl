@@ -73,6 +73,9 @@ include("simulate.jl")
 # Lyapunov spectrum, MLE, participation ratio, autocorrelation, trajectory divergence
 include("analysis.jl")
 
+# SVCA spectrum extraction and derived metrics (compute_svca_spectrum, svca_explained_var, svca_log_log_fit)
+include("svca.jl")
+
 # Parallel parameter sweep utilities
 include("sweeps.jl")
 
@@ -111,6 +114,7 @@ export extract_lyapunov_spectrum, compute_mle
 export compute_participation_ratio, compute_lyapunov_dimension
 export compute_slow_mode_count, compute_svca_reliable_dimensionality, compute_two_nn_dimension
 export compute_autocorrelation, compute_trajectory_divergence
+export compute_svca_spectrum, svca_explained_var, svca_log_log_fit
 
 # Recorders
 export create_subsampler, create_macro_tracker, create_active_fraction_tracker

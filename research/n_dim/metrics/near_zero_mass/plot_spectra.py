@@ -14,6 +14,7 @@ Usage (from repo root):
     python3 research/n_dim/metrics/near_zero_mass/plot_spectra.py
 """
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -148,11 +149,22 @@ def plot_for_N(N, folders_for_N, all_alphas, out_dir):
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Spectrum histogram plots per N")
+    parser.add_argument("--results-dir", action="append", dest="results_dirs",
+                        type=Path, default=None, metavar="DIR",
+                        help="Results directory (repeatable; overrides built-in RESULT_DIRS)")
+    parser.add_argument("--plot-dir", type=Path, default=None, metavar="DIR",
+                        help="Output directory (default: near_zero_mass/plots/spectra/)")
+    args = parser.parse_args()
+
+    result_dirs = args.results_dirs if args.results_dirs else RESULT_DIRS
+    out_dir     = args.plot_dir    if args.plot_dir    else OUT_DIR
+
     print("Scanning result directories:")
-    for d in RESULT_DIRS:
+    for d in result_dirs:
         print(f"  {d}  {'[exists]' if d.exists() else '[missing]'}")
 
-    folders = discover_folders(RESULT_DIRS)
+    folders = discover_folders(result_dirs)
     print(f"Found {len(folders)} conditions total.\n")
 
     all_Ns     = sorted({k[0] for k in folders})
@@ -165,9 +177,9 @@ def main():
     print("Generating spectrum histograms ...")
     for N in all_Ns:
         folders_for_N = {k: v for k, v in folders.items() if k[0] == N}
-        plot_for_N(N, folders_for_N, all_alphas, OUT_DIR)
+        plot_for_N(N, folders_for_N, all_alphas, out_dir)
 
-    print(f"\nDone. Figures under: {OUT_DIR.relative_to(_THIS_DIR)}")
+    print(f"\nDone. Figures under: {out_dir}")
 
 
 if __name__ == "__main__":

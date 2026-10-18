@@ -133,7 +133,11 @@ def _save(fig, path: Path, dpi: int = 150):
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
-    print(f"    {path.relative_to(_THIS_DIR)}")
+    try:
+        label = path.relative_to(_THIS_DIR)
+    except ValueError:
+        label = path
+    print(f"    {label}")
 
 
 def _close_mask(series, val):
@@ -345,14 +349,22 @@ def main():
     parser = argparse.ArgumentParser(description="Near-zero mass metrics and plots")
     parser.add_argument("--log-scale", action="store_true", default=False,
                         help="Use log-scale colormap for heatmaps (type3, type4)")
+    parser.add_argument("--results-dir", action="append", dest="results_dirs",
+                        type=Path, default=None, metavar="DIR",
+                        help="Results directory (repeatable; overrides built-in RESULT_DIRS)")
+    parser.add_argument("--plot-dir", type=Path, default=None, metavar="DIR",
+                        help="Output directory for plots (default: near_zero_mass/plots/)")
     args = parser.parse_args()
+
+    result_dirs = args.results_dirs if args.results_dirs else RESULT_DIRS
+    plots_dir   = args.plot_dir    if args.plot_dir    else PLOTS_DIR
 
     print(f"Parameters: th={TH_DEFAULT}, bw={BW_DEFAULT}")
     print("Scanning result directories:")
-    for d in RESULT_DIRS:
+    for d in result_dirs:
         print(f"  {d}  {'[exists]' if d.exists() else '[missing]'}")
 
-    folders = discover_folders(RESULT_DIRS)
+    folders = discover_folders(result_dirs)
     print(f"\nFound {len(folders)} unique conditions.")
 
     print("\nComputing metrics ...")
@@ -369,11 +381,11 @@ def main():
     print(f"\nSaved: {RESULTS_CSV.relative_to(_THIS_DIR.parent.parent.parent)}")
 
     print("\nGenerating figures ...")
-    plot_type1(df, PLOTS_DIR)
-    plot_type2(df, PLOTS_DIR)
-    plot_type3(df, PLOTS_DIR, log_scale=args.log_scale)
-    plot_type4(df, PLOTS_DIR, log_scale=args.log_scale)
-    print(f"\nDone. Figures under: {PLOTS_DIR.relative_to(_THIS_DIR.parent.parent.parent)}")
+    plot_type1(df, plots_dir)
+    plot_type2(df, plots_dir)
+    plot_type3(df, plots_dir, log_scale=args.log_scale)
+    plot_type4(df, plots_dir, log_scale=args.log_scale)
+    print(f"\nDone. Figures under: {plots_dir}")
 
 
 if __name__ == "__main__":

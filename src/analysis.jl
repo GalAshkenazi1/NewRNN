@@ -196,7 +196,7 @@ function compute_participation_ratio(trajectory::AbstractMatrix; normalize::Bool
 
     # Protect against division by zero (network collapsed to a fixed point)
     if sum_sq < 1e-12
-        pr = 1.0
+        pr = NaN
     else
         pr = sum(lambdas)^2 / sum_sq
     end
