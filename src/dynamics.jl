@@ -14,7 +14,8 @@ provided activation function and its derivative.
 # Arguments
 - `activation::Function`: Activation function φ(x).
 """
-function make_discrete_post_activation(activation::Function)
+function make_discrete_post_activation(activation::Union{Function,AbstractActivation})
+    activation = to_activation(activation)
     activation_prime = x -> ForwardDiff.derivative(activation, x)
 
     function discrete_post_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
@@ -32,7 +33,8 @@ function make_discrete_post_activation(activation::Function)
         J .= reshape(_temp, :, 1) .* W
     end
 
-    return DynamicsBundle(discrete_post_activation_step!, discrete_post_jacobian!, activation)
+    return DynamicsBundle(discrete_post_activation_step!, discrete_post_jacobian!, activation,
+                          MatrixFreeTangent(activation))
 end
 
 """
@@ -49,7 +51,8 @@ are captured in the closure.
 - `activation::Function`: Activation function φ(x).
 - `dt::Float64`: Euler integration timestep (default 0.1).
 """
-function make_leaky_pre_activation(activation::Function, dt::Float64 = 0.1)
+function make_leaky_pre_activation(activation::Union{Function,AbstractActivation}, dt::Float64 = 0.1)
+    activation = to_activation(activation)
     activation_prime = x -> ForwardDiff.derivative(activation, x)
 
     function leaky_pre_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
@@ -73,7 +76,8 @@ function make_leaky_pre_activation(activation::Function, dt::Float64 = 0.1)
         J .+= LinearAlgebra.Diagonal(_diag)
     end
 
-    return DynamicsBundle(leaky_pre_activation_step!, leaky_pre_jacobian!, activation)
+    return DynamicsBundle(leaky_pre_activation_step!, leaky_pre_jacobian!, activation,
+                          FullJacobianTangent(leaky_pre_jacobian!, dt))
 end
 
 """
@@ -90,7 +94,8 @@ Both `dt` and the activation and its derivative are captured in the closure.
 - `activation::Function`: Activation function φ(x).
 - `dt::Float64`: Euler integration timestep (default 0.1).
 """
-function make_leaky_post_activation(activation::Function, dt::Float64 = 0.1)
+function make_leaky_post_activation(activation::Union{Function,AbstractActivation}, dt::Float64 = 0.1)
+    activation = to_activation(activation)
     activation_prime = x -> ForwardDiff.derivative(activation, x)
 
     function leaky_post_activation_step!(state::AbstractVector, W::AbstractMatrix, input::AbstractVector,
@@ -112,7 +117,8 @@ function make_leaky_post_activation(activation::Function, dt::Float64 = 0.1)
         J .+= LinearAlgebra.Diagonal(_diag)
     end
 
-    return DynamicsBundle(leaky_post_activation_step!, leaky_post_jacobian!, activation)
+    return DynamicsBundle(leaky_post_activation_step!, leaky_post_jacobian!, activation,
+                          FullJacobianTangent(leaky_post_jacobian!, dt))
 end
 
 """
@@ -142,7 +148,9 @@ function make_discrete_linear()
         J .= W
     end
 
-    return DynamicsBundle(discrete_linear_step!, discrete_linear_jacobian!, identity)
+    act = LinearActivation()
+    return DynamicsBundle(discrete_linear_step!, discrete_linear_jacobian!, act,
+                          MatrixFreeTangent(act))
 end
 
 # ===== Step functions =====
@@ -182,7 +190,8 @@ end
 Convenience constructor: defaults to PostActivation dynamics (Paper 2 style: x = φ(W·x + I)).
 Internally calls `make_discrete_post_activation(activation)` to create the DynamicsBundle.
 """
-function RNN(N::Int, g::Float64, weight_sampler!::Function, activation::Function)
+function RNN(N::Int, g::Float64, weight_sampler!::Function,
+             activation::Union{Function,AbstractActivation})
     RNN(N, g, weight_sampler!, make_discrete_post_activation(activation))
 end
 

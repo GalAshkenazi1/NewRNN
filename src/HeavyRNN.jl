@@ -95,6 +95,8 @@ end
 
 # Types
 export Quenched, Annealed, RNN, DynamicsBundle, to_gpu
+export AbstractActivation, TanhActivation, ReLUActivation, SigmoidActivation, LinearActivation
+export to_activation
 
 # Simulation
 export step!, run_simulation!, reset_state!, set_gain!, make_white_noise_input, make_ou_input

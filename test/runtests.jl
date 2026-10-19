@@ -174,6 +174,7 @@ using HeavyRNN
     end
 
     @testset "Participation ratio" begin
+        Random.seed!(999)   # fix W + perturbation so the trajectory stays live (non-collapsed)
         N = 30
         T = 200
         warmup_T = 50
@@ -279,6 +280,7 @@ using HeavyRNN
     end
 
     @testset "Participation ratio NamedTuple fields" begin
+        Random.seed!(1234)   # fix W + perturbation so the trajectory stays live (non-collapsed)
         N = 50
         T = 200
         warmup_T = 50
@@ -448,6 +450,96 @@ using HeavyRNN
         @test isnan(m_partial.fraction)
     end
 
+    @testset "LYAP-4 matrix-free tangent propagation" begin
+        # update_dvec! per activation vs analytic derivative from the post-activation state
+        Random.seed!(11)
+        x = randn(8)
+        dvec = similar(x)
+        # tanh: feed post-activation y=tanh(pre); derivative = 1 - y^2
+        y = tanh.(x)
+        HeavyRNN.update_dvec!(dvec, y, TanhActivation())
+        @test dvec ≈ 1 .- y .^ 2
+        # relu: post-activation y=relu(x); derivative = (y>0)
+        yr = max.(0.0, x)
+        HeavyRNN.update_dvec!(dvec, yr, ReLUActivation())
+        @test dvec ≈ Float64.(yr .> 0)
+        # sigmoid: post-activation s; derivative = s(1-s)
+        s = 1 ./ (1 .+ exp.(-x))
+        HeavyRNN.update_dvec!(dvec, s, SigmoidActivation())
+        @test dvec ≈ s .* (1 .- s)
+        # linear: derivative = 1
+        HeavyRNN.update_dvec!(dvec, x, LinearActivation())
+        @test all(dvec .== 1)
+
+        # propagate_tangent_space! (matrix-free) equals diag(φ') * (W*Q), zero allocation
+        N, k = 12, 5
+        W = randn(N, N) ./ sqrt(N)
+        Q = Matrix(qr(randn(N, k)).Q)
+        xnext = tanh.(randn(N))
+        tm = HeavyRNN.MatrixFreeTangent(TanhActivation())
+        bufs = HeavyRNN.init_tangent_buffers(tm, N, k, W)
+        JQ = zeros(N, k)
+        prebuf = zeros(N)                            # pre-allocated (full-J path only; unused here)
+        HeavyRNN.propagate_tangent_space!(tm, JQ, Q, W, xnext, prebuf, bufs)
+        @test JQ ≈ ((1 .- xnext .^ 2) .* (W * Q))
+        @test !haskey(bufs, :J)                      # matrix-free never allocates an N×N Jacobian
+        a = @allocated HeavyRNN.propagate_tangent_space!(tm, JQ, Q, W, xnext, prebuf, bufs)
+        @test a == 0                                 # in-place, no per-step allocation (QR excluded)
+
+        # Matrix-free spectrum == full-Jacobian reference spectrum (same W, same initial state)
+        Ns, T, warm = 30, 250, 30
+        sampler = make_gaussian_sampler()
+        rnn = RNN(Ns, 1.5, sampler, tanh)
+        @test rnn.dynamics!.tangent isa HeavyRNN.MatrixFreeTangent
+        state0 = 0.1 .* randn(Ns)
+        rnn.state .= state0
+        spec_mf = extract_lyapunov_spectrum(rnn, T, warm, Quenched(); k=Ns, align_T=10)
+
+        b = rnn.dynamics!
+        full_bundle = HeavyRNN.DynamicsBundle(b.step!, b.jacobian!, b.activation,
+                                              HeavyRNN.FullJacobianTangent(b.jacobian!, 0.1))
+        rnn_fj = RNN(Ns, rnn.g, sampler, full_bundle)
+        rnn_fj.W .= rnn.W
+        rnn_fj.state .= state0
+        spec_fj = extract_lyapunov_spectrum(rnn_fj, T, warm, Quenched(); k=Ns, align_T=10)
+        # The two paths are mathematically identical; they differ only in floating-point
+        # operation order (diag(d).*(W*Q) vs (diag(d)*W)*Q), so a tight-but-not-exact rtol.
+        @test spec_mf ≈ spec_fj rtol=1e-8
+
+        # ReLU and Sigmoid discrete maps run and return well-formed spectra. (ReLU can produce
+        # legitimate -Inf exponents when dead units — x_next ≤ 0, so φ'=0 — collapse tangent
+        # directions; that is correct, so we require no NaN and a sorted spectrum, not all-finite.)
+        rnn_relu = RNN(Ns, 1.5, sampler, ReLUActivation())
+        rnn_relu.state .= 0.1 .* randn(Ns)
+        spec_relu = extract_lyapunov_spectrum(rnn_relu, T, warm, Quenched(); k=Ns)
+        @test length(spec_relu) == Ns
+        @test !any(isnan, spec_relu)
+        @test issorted(spec_relu; rev=true)
+        rnn_sig = RNN(Ns, 2.0, sampler, SigmoidActivation())
+        rnn_sig.state .= 0.1 .* randn(Ns)
+        spec_sig = extract_lyapunov_spectrum(rnn_sig, T, warm, Quenched(); k=Ns)
+        @test length(spec_sig) == Ns
+        @test !any(isnan, spec_sig)
+        @test issorted(spec_sig; rev=true)
+
+        # reorth_every>1 matches reorth_every=1: exact on diagonal-linear, close on tanh
+        d = [2.0, 1.5, 0.5, 0.1]
+        Nd = length(d)
+        noop!(W, n, g) = nothing
+        rlin = RNN(Nd, 1.0, noop!, make_discrete_linear())
+        rlin.W .= 0.0
+        for i in 1:Nd; rlin.W[i, i] = d[i]; end
+        rlin.state .= 0.1 .* randn(Nd)
+        spec_r2 = extract_lyapunov_spectrum(rlin, 300, 20, Quenched(); k=Nd, align_T=20, reorth_every=2)
+        @test spec_r2 ≈ sort(log.(d); rev=true) rtol=1e-6
+
+        rnn.state .= state0
+        spec_mf1 = extract_lyapunov_spectrum(rnn, T, warm, Quenched(); k=Ns, align_T=10, reorth_every=1)
+        rnn.state .= state0
+        spec_mf2 = extract_lyapunov_spectrum(rnn, T, warm, Quenched(); k=Ns, align_T=10, reorth_every=2)
+        @test spec_mf1 ≈ spec_mf2 rtol=1e-6
+    end
+
     @testset "Two-NN intrinsic dimensionality (compute_two_nn_dimension)" begin
         N = 50
         T = 200
@@ -522,6 +614,7 @@ using HeavyRNN
     end
 
     @testset "Chaotic vs stable regimes (MLE sign)" begin
+        Random.seed!(20260119)   # threshold-sensitive on the random W; seed for reproducibility
         N = 100
         T = 300
         warmup_T = 100

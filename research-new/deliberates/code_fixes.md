@@ -25,7 +25,7 @@ Tracker for fixes to the participation ratio (PR) and SVCA functions, collected 
 | LYAP-1 | `extract_lyapunov_spectrum` | Q is not aligned before accumulation starts | Medium | [x] |
 | LYAP-2 | `extract_lyapunov_spectrum` | No convergence diagnostics | Medium | [x] |
 | LYAP-3 | `extract_lyapunov_spectrum` | Units and `dt` handling undocumented | Medium | [x] |
-| LYAP-4 | `extract_lyapunov_spectrum` | Full N×N Jacobian formed every step | Low (speed) | [ ] |
+| LYAP-4 | `extract_lyapunov_spectrum` | Full N×N Jacobian formed every step | Low (speed) | [x] |
 | LYAP-5 | `extract_lyapunov_spectrum` + slow-mode mass | Normalization when k < N | Medium | [x] |
 
 Suggested order: SVCA-1, SVCA-3, PR-1, SVCA-5 (correctness) → PR-4, SVCA-4, SVCA-2, LYAP-1, LYAP-2, LYAP-3, LYAP-5 (validity) → PR-3 (new metric) → PR-2, LYAP-4, SVCA-6 (speed and polish). Figure 2 should be regenerated only after the correctness fixes are in.

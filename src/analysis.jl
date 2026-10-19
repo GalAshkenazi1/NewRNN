@@ -8,6 +8,44 @@ using LinearAlgebra, Statistics, Random
 # make_pre_activation) where both step! and jacobian! close over the correct activation function
 # and its derivative. This ensures they cannot be mismatched.
 
+# ===== Tangent-space propagation (matrix-free, multiple dispatch) — LYAP-4 =====
+#
+# The Lyapunov QR method needs JQ = J·Q each step. For the discrete post-activation map the
+# Jacobian is J = diag(φ'(pre))·W, so JQ = diag(φ') .* (W·Q) with no N×N matrix ever formed.
+# The derivative φ'(pre) is computed from the POST-activation state x_{t+1}, exact for each
+# activation. Multiple dispatch (on the activation type and the tangent model) resolves the
+# right method at compile time, so the hot loop has no activation branching.
+
+# φ'(pre) written in place from the post-activation state x_next (= x_{t+1}).
+update_dvec!(dvec::AbstractVector, x_next::AbstractVector, ::TanhActivation)    = (dvec .= 1 .- x_next .^ 2)
+update_dvec!(dvec::AbstractVector, x_next::AbstractVector, ::ReLUActivation)    = (dvec .= (x_next .> 0))
+update_dvec!(dvec::AbstractVector, x_next::AbstractVector, ::SigmoidActivation) = (dvec .= x_next .* (1 .- x_next))
+update_dvec!(dvec::AbstractVector, x_next::AbstractVector, ::LinearActivation)  = (fill!(dvec, 1); dvec)
+
+# Pre-allocate exactly the buffers each tangent model needs. The matrix-free path never forms
+# an N×N Jacobian (only a length-N dvec); the full-Jacobian path keeps the N×N buffer.
+init_tangent_buffers(::MatrixFreeTangent, N::Int, k::Int, proto::AbstractArray) =
+    (dvec = similar(proto, N),)
+function init_tangent_buffers(::FullJacobianTangent, N::Int, k::Int, proto::AbstractArray)
+    J = similar(proto, N, N); fill!(J, 0.0)
+    temp = similar(proto, N); fill!(temp, 0.0)
+    return (J = J, temp = temp)
+end
+
+# Fill JQ (= J·Q) in place; zero-allocation. x_next is the post-activation state after step!,
+# _pre_act is the pre-activation buffer (rnn._mv_buf) needed only by the full-Jacobian path.
+function propagate_tangent_space!(tm::MatrixFreeTangent, JQ, Q, W, x_next, _pre_act, bufs)
+    mul!(JQ, W, Q)                           # JQ ← W·Q
+    update_dvec!(bufs.dvec, x_next, tm.act)  # dvec ← φ'(pre), from the post-activation state
+    JQ .= bufs.dvec .* JQ                    # JQ ← diag(φ')·(W·Q) = J·Q
+    return JQ
+end
+function propagate_tangent_space!(tm::FullJacobianTangent, JQ, Q, W, x_next, _pre_act, bufs)
+    tm.jacobian!(bufs.J, x_next, W, tm.dt, bufs.temp, _pre_act)
+    mul!(JQ, bufs.J, Q)
+    return JQ
+end
+
 """
     extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
                                inputs=nothing, k::Int=rnn.N, dt::Float64=0.1,
@@ -38,12 +76,16 @@ dynamical systems — record which one produced a given result.
 - `rnn::RNN`, `T`, `warmup_T`, `wmode`: as before.
 - `inputs`: optional N×T input matrix or constant N-vector.
 - `k::Int`: number of exponents to compute (default N).
-- `dt::Float64`: Euler timestep passed to the Jacobian closure (only used by leaky dynamics).
+- `dt::Float64`: retained for API compatibility; the leaky Jacobian now uses the `dt` stored on
+  the bundle's `FullJacobianTangent`, so this argument no longer affects the result.
 - `align_T::Int`: Q-alignment steps after warmup, not accumulated (default 0; LYAP-1).
 - `return_diagnostics::Bool`: if true, also return running estimates (LYAP-2).
 - `record_every::Int`: record the running estimate every this many accumulated steps.
 - `n_running::Int`: number of leading exponents to track in the running estimate.
 - `continuous_dt`: if set, divide the averaged exponents by this `dt` (per-unit-time; LYAP-3).
+- `reorth_every::Int`: reorthonormalize every this many steps instead of every step (LYAP-4). The
+  default 1 reproduces the standard Benettin method; `>1` amortizes the QR but risks overflow for
+  large positive exponents over long blocks. Verify against `reorth_every=1`.
 
 # Returns
 - Default: `Vector` of k exponents, sorted descending (positive = chaotic, negative = stable).
@@ -58,19 +100,24 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
                                     return_diagnostics::Bool = false,
                                     record_every::Int = 500,
                                     n_running::Int = min(5, k),
-                                    continuous_dt::Union{Nothing,Float64} = nothing)
+                                    continuous_dt::Union{Nothing,Float64} = nothing,
+                                    reorth_every::Int = 1)
     N = rnn.N
     k = min(k, N)
     n_running = min(n_running, k)
+    reorth_every = max(reorth_every, 1)
     is_gpu = rnn.W isa CUDA.CuArray
+
+    # Tangent-model + its buffers (LYAP-4). MatrixFreeTangent allocates only a length-N dvec —
+    # no N×N Jacobian; FullJacobianTangent (leaky dynamics) keeps the N×N buffer.
+    tm   = rnn.dynamics!.tangent
+    bufs = init_tangent_buffers(tm, N, k, rnn.W)
 
     # Pre-allocate buffers on the same device as rnn (works for CPU and CuArray)
     Q  = similar(rnn.W, N, k);  copyto!(Q, Matrix{Float64}(I, N, k))
     Q_eye = similar(rnn.W, N, k);  copyto!(Q_eye, Matrix{Float64}(I, N, k))  # same device as Q — avoids PCIe transfer every step
-    J  = similar(rnn.W, N, N);  fill!(J,  0.0)
     JQ = similar(rnn.W, N, k);  fill!(JQ, 0.0)
     lambda_acc  = zeros(Float64, k)    # always CPU — accumulated with log()
-    _temp_j     = similar(rnn.state, N); fill!(_temp_j,     0.0)
     _zero_input = similar(rnn.state, N); fill!(_zero_input, 0.0)
 
     # Diagnostics (LYAP-2)
@@ -85,7 +132,8 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
     acc_start = warmup_T + align_T
 
     # Run simulation and accumulate Lyapunov exponents
-    n_acc = 0  # count of accumulated steps
+    n_acc = 0            # count of accumulated steps
+    steps_since_qr = 0   # tangent steps folded since the last reorthonormalization (reorth_every)
     for t in 1:T
         # Get input
         curr_input = if inputs === nothing
@@ -101,38 +149,48 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
 
         # Propagate the tangent space during both the alignment phase and the accumulation phase
         if t > warmup_T
-            # Compute Jacobian using the bundle's jacobian! function
-            # This ensures the jacobian matches the actual dynamics being used
-            # rnn._mv_buf contains the pre-activation values from the step (W*x + input for post-activation,
-            # or state for pre-activation - the jacobian closure handles both cases)
             active_W = get_active_W(rnn, wmode)
-            rnn.dynamics!.jacobian!(J, rnn.state, active_W, dt, _temp_j, rnn._mv_buf)
 
-            # J*Q
-            mul!(JQ, J, Q)
+            # JQ ← J·Q, by dispatch on the tangent model (LYAP-4): matrix-free diag(φ')·(W·Q) for
+            # discrete maps (no N×N Jacobian), full-Jacobian for leaky dynamics. rnn.state is the
+            # post-activation state x_{t+1}; rnn._mv_buf holds the pre-activation (full-J path only).
+            propagate_tangent_space!(tm, JQ, Q, active_W, rnn.state, rnn._mv_buf, bufs)
+            steps_since_qr += 1
 
-            # QR decomposition (in-place on JQ)
-            F = qr!(JQ)
-
-            # Extract thin Q: reset to identity columns, then apply Householder reflectors.
-            # lmul!(F.Q, Q) calls LAPACK ormqr (CPU) or cuSOLVER ormqr (GPU) — no scalar indexing.
-            copyto!(Q, Q_eye)
-            lmul!(F.Q, Q)
-
-            # Accumulate log|diag(R)| only after the alignment phase (LYAP-1)
-            if t > acc_start
+            # Reorthonormalize every `reorth_every` steps, and always at the phase boundary (so
+            # accumulation blocks align with phases) and at the final step.
+            if (steps_since_qr >= reorth_every) || (t == acc_start) || (t == T)
+                # QR decomposition in-place on JQ. The Householder reflectors live in JQ, so Q
+                # (a separate buffer) can be safely reset before applying them — overwriting the
+                # factorized buffer here would corrupt F.Q.
+                F = qr!(JQ)
                 r_diag = Array(diag(F.R))
-                @inbounds for i in 1:k
-                    lambda_acc[i] += log(abs(r_diag[i]))
-                end
-                n_acc += 1
 
-                # Running-estimate diagnostics (LYAP-2)
-                if return_diagnostics && record_every > 0 && (n_acc % record_every == 0)
-                    cur = sort(lambda_acc ./ n_acc; rev=true)
-                    push!(running_steps, n_acc)
-                    push!(running_vals, cur[1:n_running])
+                # Orthonormal basis for the next block: reset to identity columns, then apply
+                # Householder reflectors. lmul!(F.Q, Q) calls LAPACK/cuSOLVER ormqr (no scalar indexing).
+                copyto!(Q, Q_eye)
+                lmul!(F.Q, Q)
+
+                # Accumulate log|diag(R)| only after the alignment phase (LYAP-1). R covers the
+                # `steps_since_qr` folded steps, so n_acc advances by that many.
+                if t > acc_start
+                    @inbounds for i in 1:k
+                        lambda_acc[i] += log(abs(r_diag[i]))
+                    end
+                    n_acc += steps_since_qr
+
+                    # Running-estimate diagnostics (LYAP-2); fires when a block crosses a boundary
+                    if return_diagnostics && record_every > 0 && (n_acc % record_every < steps_since_qr)
+                        cur = sort(lambda_acc ./ n_acc; rev=true)
+                        push!(running_steps, n_acc)
+                        push!(running_vals, cur[1:n_running])
+                    end
                 end
+                steps_since_qr = 0
+            else
+                # reorth_every>1: no QR this step — carry the propagated (non-orthonormal) tangent
+                # forward so the next propagation multiplies the accumulated product.
+                copyto!(Q, JQ)
             end
         end
 
