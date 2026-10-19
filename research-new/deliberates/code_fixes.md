@@ -12,21 +12,21 @@ Tracker for fixes to the participation ratio (PR) and SVCA functions, collected 
 
 | ID | Function | Issue | Severity | Status |
 |---|---|---|---|---|
-| PR-1 | `compute_participation_ratio` | Collapsed runs return PR = 1 instead of being flagged | High | [ ] |
-| PR-2 | `compute_participation_ratio` | Unnecessary eigendecomposition | Low (speed) | [ ] |
-| PR-3 | `compute_participation_ratio` | Add correlation-based PR alongside covariance-based PR | Medium (new metric) | [ ] |
-| PR-4 | new: `estimate_T_eff`, `compute_pr_split_block` | Finite-sample bias: PR is biased low and capped by effective sample size | High | [ ] |
-| SVCA-1 | `compute_svca_spectrum` | Training cross-covariance is not centered | High (bug) | [ ] |
-| SVCA-2 | `compute_svca_spectrum` | Single neuron split and single train/test split | Medium | [ ] |
-| SVCA-3 | `svca_log_log_fit` | Fit uses wrong component indices | High (bug) | [ ] |
-| SVCA-4 | `svca_log_log_fit` | Fit range grows with M | High | [ ] |
-| SVCA-5 | `svca_explained_var` | Degenerate runs return 1 instead of being flagged | Medium | [ ] |
+| PR-1 | `compute_participation_ratio` | Collapsed runs return PR = 1 instead of being flagged | High | [x] |
+| PR-2 | `compute_participation_ratio` | Unnecessary eigendecomposition | Low (speed) | [x] |
+| PR-3 | `compute_participation_ratio` | Add correlation-based PR alongside covariance-based PR | Medium (new metric) | [x] |
+| PR-4 | new: `estimate_T_eff`, `compute_pr_split_block` | Finite-sample bias: PR is biased low and capped by effective sample size | High | [x] |
+| SVCA-1 | `compute_svca_spectrum` | Training cross-covariance is not centered | High (bug) | [x] |
+| SVCA-2 | `compute_svca_spectrum` | Single neuron split and single train/test split | Medium | [x] |
+| SVCA-3 | `svca_log_log_fit` | Fit uses wrong component indices | High (bug) | [x] |
+| SVCA-4 | `svca_log_log_fit` | Fit range grows with M | High | [x] |
+| SVCA-5 | `svca_explained_var` | Degenerate runs return 1 instead of being flagged | Medium | [x] |
 | SVCA-6 | Figure 2 plotting code | Misleading axis label | Low (reporting) | [ ] |
-| LYAP-1 | `extract_lyapunov_spectrum` | Q is not aligned before accumulation starts | Medium | [ ] |
-| LYAP-2 | `extract_lyapunov_spectrum` | No convergence diagnostics | Medium | [ ] |
-| LYAP-3 | `extract_lyapunov_spectrum` | Units and `dt` handling undocumented | Medium | [ ] |
+| LYAP-1 | `extract_lyapunov_spectrum` | Q is not aligned before accumulation starts | Medium | [x] |
+| LYAP-2 | `extract_lyapunov_spectrum` | No convergence diagnostics | Medium | [x] |
+| LYAP-3 | `extract_lyapunov_spectrum` | Units and `dt` handling undocumented | Medium | [x] |
 | LYAP-4 | `extract_lyapunov_spectrum` | Full N×N Jacobian formed every step | Low (speed) | [ ] |
-| LYAP-5 | `extract_lyapunov_spectrum` + slow-mode mass | Normalization when k < N | Medium | [ ] |
+| LYAP-5 | `extract_lyapunov_spectrum` + slow-mode mass | Normalization when k < N | Medium | [x] |
 
 Suggested order: SVCA-1, SVCA-3, PR-1, SVCA-5 (correctness) → PR-4, SVCA-4, SVCA-2, LYAP-1, LYAP-2, LYAP-3, LYAP-5 (validity) → PR-3 (new metric) → PR-2, LYAP-4, SVCA-6 (speed and polish). Figure 2 should be regenerated only after the correctness fixes are in.
 

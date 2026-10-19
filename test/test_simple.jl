@@ -115,7 +115,7 @@ rnn = RNN(N, 1.5, sampler, tanh)
 rnn.state .+= randn(N) .* 0.1
 traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
 run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
-pr = compute_participation_ratio(traj)
+pr = compute_participation_ratio(traj).pr
 # PR should be finite and non-NaN
 @assert isfinite(pr)
 pr_norm = pr / N

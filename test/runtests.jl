@@ -3,6 +3,7 @@ push!(LOAD_PATH, joinpath(dirname(@__FILE__), "..", "src"))
 using Test
 using LinearAlgebra
 using Statistics
+using Random
 using HeavyRNN
 
 @testset "HeavyRNN.jl" begin
@@ -182,16 +183,82 @@ using HeavyRNN
         # Perturb initial state to drive system away from zero
         rnn.state .+= randn(N) .* 0.1
 
-        # Record trajectory, then compute PR
+        # Record trajectory, then compute PR (new NamedTuple API)
         traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
         run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
 
-        pr = compute_participation_ratio(traj)
-        @test 0.0 <= pr <= N
+        res = compute_participation_ratio(traj)
+        @test res.pr isa Float64
+        @test res.collapsed == false
+        @test res.n_dropped == 0
+        @test 0.0 <= res.pr <= N
 
-        # Normalized PR: divide by N manually
-        pr_norm = pr / N
-        @test 0.0 <= pr_norm <= 1.0
+        # PR/M normalization is at the call site
+        @test 0.0 <= res.pr / size(traj, 1) <= 1.0
+    end
+
+    @testset "PR collapse / corr / trace-identity (PR-1,2,3)" begin
+        # PR-1: a collapsed (fixed-point) trajectory → NaN + collapsed flag, not PR≈1
+        N, T = 20, 300
+        traj_collapsed = fill(0.3, N, T) .+ 1e-12 .* randn(N, T)  # ~constant per neuron
+        res_c = compute_participation_ratio(traj_collapsed; var_tol=1e-8)
+        @test res_c.collapsed == true
+        @test isnan(res_c.pr)
+
+        # PR-2: trace-identity PR matches the eigenvalue formula on a random trajectory
+        Random.seed!(123)
+        X = randn(N, T)
+        Xc = X .- sum(X, dims=2) ./ T
+        C = (Xc * Xc') ./ (T - 1)
+        lam = eigvals(Symmetric(C))
+        pr_eig = sum(lam)^2 / sum(lam .^ 2)
+        res_cov = compute_participation_ratio(X; kind=:cov)
+        @test res_cov.pr ≈ pr_eig rtol=1e-8
+        @test res_cov.collapsed == false
+
+        # PR-3: correlation-based PR drops silent neurons and stays in range
+        X_corr = copy(X)
+        X_corr[1, :] .= 0.5          # one silent (constant) neuron
+        res_corr = compute_participation_ratio(X_corr; kind=:corr, var_tol=1e-8)
+        @test res_corr.n_dropped == 1
+        @test 1.0 <= res_corr.pr <= N
+        @test res_corr.collapsed == false
+
+        # invalid kind throws
+        @test_throws ArgumentError compute_participation_ratio(X; kind=:bogus)
+    end
+
+    @testset "T_eff and split-block PR on AR(1) control (PR-4)" begin
+        # Independent AR(1) signals with known integrated autocorrelation time.
+        # Naive PR is biased LOW; split-block PR should recover ≈ M; T_eff ≈ T/τ.
+        Random.seed!(2024)
+        M, T = 40, 20000
+        phi = 0.8                         # AR(1) coefficient
+        tau_theory = (1 + phi) / (1 - phi)  # integrated autocorr time ≈ 9
+        X = zeros(M, T)
+        for i in 1:M
+            x = 0.0
+            for t in 1:T
+                x = phi * x + randn()
+                X[i, t] = x
+            end
+        end
+
+        # T_eff: τ in the right ballpark, T_eff = T/τ ≪ T
+        te = estimate_T_eff(X)
+        @test te.tau_median > 0.5 * tau_theory
+        @test te.tau_median < 2.0 * tau_theory
+        @test te.T_eff < T
+
+        # Naive PR underestimates M (independent signals ⇒ true PR = M)
+        pr_naive = compute_participation_ratio(X).pr
+        @test pr_naive < M
+
+        # Split-block PR with a gap ≫ τ recovers ≈ M and beats the naive estimate
+        res_sb = compute_pr_split_block(X; gap=200, n_pairs=4)
+        @test res_sb.collapsed == false
+        @test res_sb.pr > pr_naive
+        @test 0.7 * M <= res_sb.pr <= 1.4 * M
     end
 
     @testset "Kaplan-Yorke dimension" begin
@@ -211,7 +278,7 @@ using HeavyRNN
         @test 2.0 <= d_ky <= 4.0
     end
 
-    @testset "Participation ratio with normalization (Option B)" begin
+    @testset "Participation ratio NamedTuple fields" begin
         N = 50
         T = 200
         warmup_T = 50
@@ -223,22 +290,18 @@ using HeavyRNN
         traj, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
         run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
 
-        # Test normalize=false (default): returns scalar
-        pr = compute_participation_ratio(traj)
-        @test pr isa Float64
-        @test 1.0 <= pr <= N
+        res = compute_participation_ratio(traj)
+        @test res.pr isa Float64
+        @test 1.0 <= res.pr <= N
 
-        # Test normalize=true: returns tuple (PR, PR/N)
-        pr, pr_n = compute_participation_ratio(traj; normalize=true)
-        @test pr isa Float64
-        @test pr_n isa Float64
-        @test 1.0 <= pr <= N
+        # PR/M at the call site (subsample normalization is PR/M, not PR/N)
+        pr_n = res.pr / size(traj, 1)
         @test 1.0/N <= pr_n <= 1.0
-        @test pr_n ≈ pr / N
 
-        # Verify backward compatibility: old signature still works
-        pr_default = compute_participation_ratio(traj)
-        @test pr_default ≈ pr
+        # cov and corr both return in-range, non-collapsed values here
+        res_corr = compute_participation_ratio(traj; kind=:corr)
+        @test res_corr.collapsed == false
+        @test 1.0 <= res_corr.pr <= N
     end
 
     @testset "Slow-mode density (compute_slow_mode_count)" begin
@@ -296,6 +359,93 @@ using HeavyRNN
         traj_fixed = ones(N, 100)  # All constant
         svca_fixed = compute_svca_reliable_dimensionality(traj_fixed)
         @test svca_fixed >= 0.0  # Should be computable, likely 0 or very small
+    end
+
+    @testset "SVCA spectrum + derived metrics (SVCA-1..5)" begin
+        # SVCA-1/2: a shared low-rank signal buried under large per-neuron DC offsets.
+        # Centering removes the offsets, so the spectrum is essentially 1-D (not inflated
+        # by a spurious mean mode).
+        Random.seed!(7)
+        N, T = 40, 400
+        tvec = 1:T
+        shared = sin.(2π .* tvec ./ 50)
+        offsets = 5.0 .* randn(N)          # large per-neuron DC offsets
+        amps = randn(N)
+        traj = [offsets[i] + amps[i] * shared[t] + 0.01 * randn() for i in 1:N, t in 1:T]
+
+        R = compute_svca_spectrum(traj; n_split_rounds=2, block_len=40)
+        @test length(R) == div(N, 2)
+        @test R[1] > 0
+        ev = svca_explained_var(R)
+        @test ev.collapsed == false
+        @test ev.n <= 5                     # shared variance is ~1-D after centering
+
+        # return_splits shape
+        out = compute_svca_spectrum(traj; n_split_rounds=3, block_len=40, return_splits=true)
+        @test size(out.R_splits) == (div(N, 2), 3)
+        @test length(out.R_true) == div(N, 2)
+
+        # SVCA-5: degenerate (constant) trajectory → collapsed flag, not n=1
+        traj_c = fill(0.7, N, 200)
+        ev_c = svca_explained_var(compute_svca_spectrum(traj_c; block_len=40))
+        @test ev_c.collapsed == true
+        @test ismissing(ev_c.n)
+
+        # SVCA-3/4: log-log fit uses TRUE indices over a FIXED range, skipping a mid negative.
+        R_syn = [8.0, 4.0, 2.0, -1.0, 1.0, 0.7, 0.5, 0.35, 0.25, 0.18, 0.12, 0.08]
+        fit_all = svca_log_log_fit(R_syn; min_n_points=5)
+        @test fit_all.n_points == count(>(0), R_syn)   # negative entry excluded
+        @test fit_all.slope < 0                        # decaying spectrum
+        # Fixed range is honored and reported
+        fit_rng = svca_log_log_fit(R_syn; k_min=2, k_max=8, min_n_points=3)
+        @test fit_rng.k_min == 2
+        @test fit_rng.k_max == 8
+        @test fit_rng.n_points == count(i -> R_syn[i] > 0, 2:8)
+        # Too few points in range → NaN slope
+        fit_tiny = svca_log_log_fit(R_syn; k_min=1, k_max=3, min_n_points=10)
+        @test isnan(fit_tiny.slope)
+    end
+
+    @testset "Lyapunov alignment, diagnostics, units (LYAP-1,2,3,5)" begin
+        # Deterministic check: discrete LINEAR map with diagonal W ⇒ exponents = log|W_ii|.
+        d = [2.0, 1.5, 0.5, 0.1]
+        N = length(d)
+        noop!(W, n, g) = nothing
+        rnn = RNN(N, 1.0, noop!, make_discrete_linear())
+        rnn.W .= 0.0
+        for i in 1:N
+            rnn.W[i, i] = d[i]
+        end
+        rnn.state .= 0.1 .* randn(N)
+
+        spec = extract_lyapunov_spectrum(rnn, 300, 20, Quenched(); k=N, align_T=30)
+        @test spec ≈ sort(log.(d); rev=true) rtol=1e-6
+
+        # LYAP-2: diagnostics return shape
+        rnn.state .= 0.1 .* randn(N)
+        res = extract_lyapunov_spectrum(rnn, 300, 20, Quenched();
+                                        k=N, align_T=30, return_diagnostics=true,
+                                        record_every=50, n_running=2)
+        @test res.k == N
+        @test res.n_acc > 0
+        @test length(res.running.steps) == length(res.running.vals)
+        @test all(v -> length(v) == 2, res.running.vals)
+        @test res.spectrum ≈ sort(log.(d); rev=true) rtol=1e-6
+
+        # LYAP-3: continuous_dt rescales exponents to per-unit-time
+        rnn.state .= 0.1 .* randn(N)
+        spec_dt = extract_lyapunov_spectrum(rnn, 300, 20, Quenched(); k=N, align_T=30,
+                                            continuous_dt=0.5)
+        @test spec_dt ≈ spec ./ 0.5 rtol=1e-6
+
+        # LYAP-5: slow-mode mass reports absolute count + fraction only when k==N
+        spec_mixed = [1.5, 0.05, -0.02, -1.2]
+        m_full = compute_slow_mode_mass(spec_mixed; epsilon=0.1)         # k==N default
+        @test m_full.count == 2
+        @test m_full.fraction ≈ 2 / 4
+        m_partial = compute_slow_mode_mass(spec_mixed; epsilon=0.1, N=10) # k<N
+        @test m_partial.count == 2
+        @test isnan(m_partial.fraction)
     end
 
     @testset "Two-NN intrinsic dimensionality (compute_two_nn_dimension)" begin
