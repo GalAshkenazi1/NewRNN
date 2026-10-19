@@ -10,41 +10,58 @@ using LinearAlgebra, Statistics, Random
 
 """
     extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
-                               inputs=nothing, k::Int=rnn.N, dt::Float64=0.1) -> Vector{Float64}
+                               inputs=nothing, k::Int=rnn.N, dt::Float64=0.1,
+                               align_T::Int=0, return_diagnostics::Bool=false,
+                               record_every::Int=500, n_running::Int=min(5,k),
+                               continuous_dt::Union{Nothing,Float64}=nothing)
+        -> Vector{Float64}  (or a NamedTuple if return_diagnostics=true)
 
-Compute the Lyapunov spectrum using the QR method (Paper 2, Appendix C, Algorithm 1).
+Compute the Lyapunov spectrum using the QR method (Benettin-type; Xie et al. 2025, Appendix C).
 
-For each timestep after warmup, the algorithm:
-1. Execute step!(rnn, input, wmode)
-2. Compute Jacobian J analytically (depends on dynamics type)
-3. Update tangent space: J*Q via mul!
-4. QR decomposition: Q, R = qr!(J*Q)
-5. Accumulate: λ += log|diag(R)|
+Timeline of the `T` steps:
+1. `1 .. warmup_T`              — advance the state only (no tangent space).
+2. `warmup_T+1 .. warmup_T+align_T` — propagate and re-orthonormalize `Q` **without** accumulating,
+   so the tangent basis aligns with the covariant directions before accumulation starts (LYAP-1).
+3. `warmup_T+align_T+1 .. T`    — propagate `Q` and accumulate `log|diag(R)|`.
 
-The spectrum is returned sorted in descending order.
+Per step in phases 2–3: compute Jacobian `J`, `JQ = J·Q`, `Q,R = qr!(JQ)`, (phase 3) `λ += log|diag(R)|`.
+The spectrum is the time-average over the accumulation steps, sorted descending.
+
+# Units (LYAP-3)
+Exponents are returned **per iteration** (the natural unit of the discrete map `x_{t+1}=φ(Wx+I)`);
+`dt` plays no role for the discrete map. For Euler-integrated (leaky/continuous) dynamics, pass
+`continuous_dt` to divide the averaged exponents by `dt` and obtain exponents **per unit time**.
+Weight mode matters: `Quenched` (fixed W) and `Annealed` (W resampled each step) are different
+dynamical systems — record which one produced a given result.
 
 # Arguments
-- `rnn::RNN`: The RNN to analyze.
-- `T::Int`: Total number of timesteps.
-- `warmup_T::Int`: Number of warmup steps (before accumulating).
-- `wmode::Union{Quenched,Annealed}`: Weight mode dispatch.
-- `inputs::Union{Matrix,Nothing}`: Optional N×T input matrix.
-- `k::Int`: Number of Lyapunov exponents to compute (default: N).
-- `dt::Float64`: Euler timestep (only used for PreActivation dynamics).
+- `rnn::RNN`, `T`, `warmup_T`, `wmode`: as before.
+- `inputs`: optional N×T input matrix or constant N-vector.
+- `k::Int`: number of exponents to compute (default N).
+- `dt::Float64`: Euler timestep passed to the Jacobian closure (only used by leaky dynamics).
+- `align_T::Int`: Q-alignment steps after warmup, not accumulated (default 0; LYAP-1).
+- `return_diagnostics::Bool`: if true, also return running estimates (LYAP-2).
+- `record_every::Int`: record the running estimate every this many accumulated steps.
+- `n_running::Int`: number of leading exponents to track in the running estimate.
+- `continuous_dt`: if set, divide the averaged exponents by this `dt` (per-unit-time; LYAP-3).
 
 # Returns
-Vector of k Lyapunov exponents, sorted descending (positive = chaotic, negative = stable).
-
-# Performance
-One unavoidable Matrix allocation per step for QR householder decomposition extraction.
-All other operations use in-place buffers.
+- Default: `Vector` of k exponents, sorted descending (positive = chaotic, negative = stable).
+- `return_diagnostics=true`: NamedTuple `(spectrum, running, n_acc, k)`, where
+  `running = (steps, vals)` with `vals[j]` the top-`n_running` running estimate at `steps[j]`.
 """
 function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
                                     inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
                                     k::Int = rnn.N,
-                                    dt::Float64 = 0.1)
+                                    dt::Float64 = 0.1,
+                                    align_T::Int = 0,
+                                    return_diagnostics::Bool = false,
+                                    record_every::Int = 500,
+                                    n_running::Int = min(5, k),
+                                    continuous_dt::Union{Nothing,Float64} = nothing)
     N = rnn.N
     k = min(k, N)
+    n_running = min(n_running, k)
     is_gpu = rnn.W isa CUDA.CuArray
 
     # Pre-allocate buffers on the same device as rnn (works for CPU and CuArray)
@@ -56,9 +73,16 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
     _temp_j     = similar(rnn.state, N); fill!(_temp_j,     0.0)
     _zero_input = similar(rnn.state, N); fill!(_zero_input, 0.0)
 
+    # Diagnostics (LYAP-2)
+    running_steps = Int[]
+    running_vals  = Vector{Float64}[]
+
     # Determine active weight matrix (depends on weight mode)
     # This will be passed to the jacobian function
     get_active_W(rnn_local, wmode_local) = wmode_local isa Quenched ? rnn_local.W : rnn_local.W_buffer
+
+    # Phase boundary: accumulation starts only after warmup AND the alignment phase (LYAP-1)
+    acc_start = warmup_T + align_T
 
     # Run simulation and accumulate Lyapunov exponents
     n_acc = 0  # count of accumulated steps
@@ -75,7 +99,7 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
         # Execute step
         step!(rnn, curr_input, wmode)
 
-        # Accumulate only after warmup
+        # Propagate the tangent space during both the alignment phase and the accumulation phase
         if t > warmup_T
             # Compute Jacobian using the bundle's jacobian! function
             # This ensures the jacobian matches the actual dynamics being used
@@ -95,13 +119,21 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
             copyto!(Q, Q_eye)
             lmul!(F.Q, Q)
 
-            # Accumulate log|diag(R)| — transfer diagonal to CPU for scalar log()
-            r_diag = Array(diag(F.R))
-            @inbounds for i in 1:k
-                lambda_acc[i] += log(abs(r_diag[i]))
-            end
+            # Accumulate log|diag(R)| only after the alignment phase (LYAP-1)
+            if t > acc_start
+                r_diag = Array(diag(F.R))
+                @inbounds for i in 1:k
+                    lambda_acc[i] += log(abs(r_diag[i]))
+                end
+                n_acc += 1
 
-            n_acc += 1
+                # Running-estimate diagnostics (LYAP-2)
+                if return_diagnostics && record_every > 0 && (n_acc % record_every == 0)
+                    cur = sort(lambda_acc ./ n_acc; rev=true)
+                    push!(running_steps, n_acc)
+                    push!(running_vals, cur[1:n_running])
+                end
+            end
         end
 
         # qr! allocates new GPU buffers each call; CUDA's caching allocator
@@ -117,14 +149,25 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
         end
     end
 
-    # Average and sort descending
+    # Average over accumulation steps
     if n_acc > 0
         lambda_acc ./= n_acc
+    end
+
+    # Convert to per-unit-time for continuous (Euler) dynamics; discrete map stays per-iteration (LYAP-3)
+    if continuous_dt !== nothing
+        lambda_acc ./= continuous_dt
     end
 
     # Sort in descending order
     sort!(lambda_acc, rev=true)
 
+    if return_diagnostics
+        return (spectrum = lambda_acc,
+                running   = (steps = running_steps, vals = running_vals),
+                n_acc     = n_acc,
+                k         = k)
+    end
     return lambda_acc
 end
 
@@ -152,60 +195,199 @@ end
 # ===== Participation ratio =====
 
 """
-    compute_participation_ratio(trajectory::AbstractMatrix; normalize::Bool=false)
-        -> Union{Float64, Tuple{Float64, Float64}}
+    compute_participation_ratio(X::AbstractMatrix; kind::Symbol=:cov, var_tol::Float64=1e-8)
+        -> NamedTuple{(:pr, :collapsed, :n_dropped)}
 
-Compute the Participation Ratio (PR) of a given trajectory to estimate intrinsic dimensionality.
+Compute the Participation Ratio (PR) of a trajectory to estimate intrinsic dimensionality.
 
-PR = (Σᵢ λᵢ)² / Σᵢ λᵢ²  where λᵢ are eigenvalues of the N×N covariance matrix.
+PR = (Σᵢ λᵢ)² / Σᵢ λᵢ²  where λᵢ are eigenvalues of the M×M covariance (or correlation) matrix.
+PR ranges from 1 (all variance in one mode) to M (uniform variance).
 
-PR ranges from 1 (all variance in one mode) to N (uniform variance).
-
-**Important caveat** (from Xie et al. 2025, §3.4): PR is a linear method that fits an ellipsoid
-to the trajectory. It systematically overestimates the dimensionality of highly nonlinear manifolds.
-Always cross-check with nonlinear metrics like SVCA or Two-NN dimensionality.
+Computed from the trace identities (exact, no eigendecomposition; fixes PR-2):
+    Σλᵢ = tr(C),   Σλᵢ² = tr(C²) = Σᵢⱼ Cᵢⱼ²   (C symmetric),   PR = tr(C)² / Σᵢⱼ Cᵢⱼ².
+Each neuron is mean-centered first.
 
 # Arguments
-- `trajectory::AbstractMatrix`: N×T matrix of recorded states (rows = neurons, cols = time).
-- `normalize::Bool`: If true, return both (PR, PR/N) for N-sweep comparisons (default: false).
+- `X::AbstractMatrix`: M×T matrix of post-activation rates (rows = neurons, cols = time),
+  transient already removed.
+- `kind::Symbol`: `:cov` (covariance-based, default) or `:corr` (correlation-based — every
+  neuron weighted equally; silent neurons dropped first). See PR-3.
+- `var_tol::Float64`: threshold on **mean per-neuron variance** (activity units; tanh output is
+  bounded in [−1,1], so this is interpretable). Replaces the old raw `1e-12` on `sum_sq` (PR-1).
 
 # Returns
-- If `normalize=false` (default): scalar PR value (Float64).
-- If `normalize=true`: tuple (PR, PR_normalized) where PR_normalized = PR / N.
+NamedTuple `(pr, collapsed, n_dropped)`:
+- `pr`: the participation ratio, or `NaN` if the run collapsed to the fixed point.
+- `collapsed`: `true` when `mean(per-neuron variance) < var_tol` (or `<2` active neurons for
+  `:corr`). Collapsed runs must be counted per condition downstream, not averaged in as PR≈1.
+- `n_dropped`: number of silent neurons removed before a `:corr` computation (0 for `:cov`).
+
+Note: for a subsample of M neurons the natural normalization is PR/M = `pr / size(X,1)`, not PR/N.
 
 # Example
 ```julia
 trajectory, rec = create_full_trajectory_recorder(rnn.state, 500)
 run_simulation!(rnn, 500, Quenched(); recorder=rec)
 
-pr = compute_participation_ratio(trajectory)              # => Float64
-pr, pr_n = compute_participation_ratio(trajectory; normalize=true)  # => (Float64, Float64)
+res = compute_participation_ratio(trajectory)            # res.pr, res.collapsed, res.n_dropped
+pr_over_m = res.pr / size(trajectory, 1)
+res_corr = compute_participation_ratio(trajectory; kind=:corr)
 ```
 """
-function compute_participation_ratio(trajectory::AbstractMatrix; normalize::Bool=false)
-    N = size(trajectory, 1)
+function compute_participation_ratio(X::AbstractMatrix; kind::Symbol=:cov,
+                                     var_tol::Float64=1e-8)
+    M, T = size(X)
+    Xc = X .- mean(X, dims=2)
+    v  = vec(sum(abs2, Xc, dims=2)) ./ (T - 1)      # per-neuron variance
 
-    # Compute N×N covariance matrix (transpose to get T×N, then cov computes covariance of columns)
-    C = cov(trajectory', corrected=true)
-    lambdas = eigvals(Symmetric(C))
-
-    # Filter out tiny negative numerical noise (can occur from finite-precision eigendecomposition)
-    lambdas = max.(lambdas, 0.0)
-
-    sum_sq = sum(lambdas .^ 2)
-
-    # Protect against division by zero (network collapsed to a fixed point)
-    if sum_sq < 1e-12
-        pr = NaN
-    else
-        pr = sum(lambdas)^2 / sum_sq
+    if mean(v) < var_tol
+        return (pr=NaN, collapsed=true, n_dropped=0)
     end
 
-    if normalize
-        return (pr, pr / N)
-    else
-        return pr
+    n_dropped = 0
+    if kind === :corr
+        active    = v .>= var_tol
+        n_dropped = M - count(active)
+        count(active) < 2 && return (pr=NaN, collapsed=true, n_dropped=n_dropped)
+        Xc = Xc[active, :] ./ sqrt.(v[active])
+    elseif kind !== :cov
+        throw(ArgumentError("kind must be :cov or :corr, got :$kind"))
     end
+
+    C      = (Xc * Xc') ./ (T - 1)
+    trC    = tr(C)
+    sum_sq = sum(abs2, C)                            # Σᵢⱼ Cᵢⱼ² = tr(C²) for symmetric C
+    sum_sq == 0 && return (pr=NaN, collapsed=true, n_dropped=n_dropped)
+    return (pr=trC^2 / sum_sq, collapsed=false, n_dropped=n_dropped)
+end
+
+# ===== Effective sample size (T_eff) =====
+
+"""
+    estimate_T_eff(X::AbstractMatrix; max_lag::Int=min(size(X,2) ÷ 4, 1000))
+        -> NamedTuple{(:T_eff, :tau_median)}
+
+Estimate the effective sample size `T_eff = T / τ`, where `τ` is the integrated
+autocorrelation time (PR-4).
+
+For each neuron, `τ = 1 + 2 Σ_k ρ(k)`, truncated at the first non-positive autocorrelation
+or at `max_lag` (the standard initial-positive-sequence truncation). The per-neuron `τ`'s are
+summarized by their **median**; `τ` is noisy near criticality, so report its spread separately
+when it matters. Silent neurons (variance ≈ 0) are skipped.
+
+Near a transition, consecutive steps are strongly correlated, so `T_eff` can be far below `T`
+and the sample covariance cannot express more than ≈ `T_eff` independent directions. Report
+`T_eff / M` per condition: when the naive PR approaches `T_eff`, it is at its ceiling and must
+be treated as a lower bound.
+
+# Returns
+NamedTuple `(T_eff, tau_median)`; both `NaN` if every neuron is silent.
+"""
+function estimate_T_eff(X::AbstractMatrix; max_lag::Int = min(size(X, 2) ÷ 4, 1000))
+    M, T = size(X)
+    Xc = X .- mean(X, dims=2)
+    v  = vec(sum(abs2, Xc, dims=2)) ./ (T - 1)
+    max_lag = min(max_lag, T - 1)
+
+    taus = Float64[]
+    for i in 1:M
+        v[i] < 1e-12 && continue                     # skip silent neurons
+        xi    = @view Xc[i, :]
+        denom = v[i] * (T - 1)                        # = Σ_t xi_t² (biased ACF normalization)
+        tau   = 1.0
+        for lag in 1:max_lag
+            s = 0.0
+            @inbounds @simd for t in 1:(T - lag)
+                s += xi[t] * xi[t + lag]
+            end
+            rho = s / denom
+            rho <= 0 && break                         # initial-positive-sequence truncation
+            tau += 2 * rho
+        end
+        push!(taus, tau)
+    end
+
+    isempty(taus) && return (T_eff=NaN, tau_median=NaN)
+    tau_med = median(taus)
+    return (T_eff=T / tau_med, tau_median=tau_med)
+end
+
+# ===== Bias-reduced (split-block) participation ratio =====
+
+"""
+    compute_pr_split_block(X::AbstractMatrix; gap::Int, kind::Symbol=:cov,
+                           var_tol::Float64=1e-8, n_pairs::Int=1)
+        -> NamedTuple{(:pr, :collapsed, :n_bad)}
+
+Bias-reduced participation ratio via the split-block estimator (PR-4).
+
+The naive PR is biased low because the sample Σλ² (denominator) is inflated by finite-sample
+eigenvalue spread. Splitting the trajectory into two blocks separated by `gap` (which should
+exceed several integrated autocorrelation times, see [`estimate_T_eff`](@ref)) makes the blocks
+approximately independent, so their sampling noise does not multiply:
+`E[tr(C₁C₂)] = tr(Σ²)` even though samples *within* each block are correlated. Then
+`PR = tr(C₁)·tr(C₂) / tr(C₁C₂)`, with `tr(C₁C₂) = Σᵢⱼ C₁ᵢⱼ C₂ᵢⱼ` for symmetric blocks.
+
+# Arguments
+- `gap::Int`: separation between the two blocks (> several τ_int).
+- `kind::Symbol`: `:cov` (default) or `:corr`. For `:corr`, rows are normalized by the
+  **whole-trajectory** per-neuron std so the scaling is consistent across blocks.
+- `var_tol::Float64`: collapse threshold on mean per-neuron variance (same criterion as PR-1).
+- `n_pairs::Int`: partition time into `n_pairs` non-overlapping (block₁, gap, block₂) segments
+  and average their PRs to reduce variance.
+
+# Returns
+NamedTuple `(pr, collapsed, n_bad)`:
+- `pr`: the bias-reduced PR, or `NaN` if the run collapsed or every pair had a bad denominator.
+- `collapsed`: `true` if `mean(per-neuron variance) < var_tol`.
+- `n_bad`: number of block pairs whose denominator `tr(C₁C₂)` was ≤ 0 (weak/absent shared
+  structure); such pairs are skipped.
+
+Assumes stationarity across blocks — run only after the settled-trajectory check.
+"""
+function compute_pr_split_block(X::AbstractMatrix; gap::Int, kind::Symbol=:cov,
+                                var_tol::Float64=1e-8, n_pairs::Int=1)
+    M, T = size(X)
+    kind in (:cov, :corr) || throw(ArgumentError("kind must be :cov or :corr, got :$kind"))
+
+    # Collapse check on the full trajectory (same criterion as PR-1)
+    Xc_full = X .- mean(X, dims=2)
+    v_full  = vec(sum(abs2, Xc_full, dims=2)) ./ (T - 1)
+    if mean(v_full) < var_tol
+        return (pr=NaN, collapsed=true, n_bad=0)
+    end
+
+    # For :corr, normalize by whole-trajectory std (consistent across blocks)
+    scale = kind === :corr ? sqrt.(max.(v_full, var_tol)) : nothing
+
+    seg = div(T, n_pairs)
+    h   = div(seg - gap, 2)
+    h < 2 && throw(ArgumentError("T too short for this gap / n_pairs (h=$h)"))
+
+    prs   = Float64[]
+    n_bad = 0
+    for p in 1:n_pairs
+        off = (p - 1) * seg
+        r1  = (off + 1):(off + h)
+        r2  = (off + h + gap + 1):(off + 2h + gap)
+        X1  = X[:, r1]; X1 = X1 .- mean(X1, dims=2)
+        X2  = X[:, r2]; X2 = X2 .- mean(X2, dims=2)
+        if kind === :corr
+            X1 = X1 ./ scale
+            X2 = X2 ./ scale
+        end
+        C1    = (X1 * X1') ./ (h - 1)
+        C2    = (X2 * X2') ./ (h - 1)
+        denom = sum(C1 .* C2)                          # tr(C₁C₂) for symmetric blocks
+        if denom <= 0
+            n_bad += 1
+            continue
+        end
+        push!(prs, tr(C1) * tr(C2) / denom)
+    end
+
+    isempty(prs) && return (pr=NaN, collapsed=false, n_bad=n_bad)
+    return (pr=mean(prs), collapsed=false, n_bad=n_bad)
 end
 
 # ===== Temporal autocorrelation =====
@@ -392,6 +574,30 @@ function compute_slow_mode_count(spectrum::Vector{Float64}; epsilon::Float64=1e-
     return count(x -> (abs(x) <= epsilon), spectrum)
 end
 
+"""
+    compute_slow_mode_mass(spectrum::AbstractVector; epsilon::Float64=1e-2, N::Int=length(spectrum))
+        -> NamedTuple{(:count, :fraction, :k, :N)}
+
+Slow-mode mass: Lyapunov exponents within `[-epsilon, +epsilon]` (LYAP-5).
+
+`spectrum` holds the `k = length(spectrum)` computed exponents (per iteration — same unit as
+[`extract_lyapunov_spectrum`](@ref)). Because only the top `k` may have been computed to save
+cost, the **absolute `count`** is always well defined, but the **`fraction` = count / N** is a
+true slow-mode fraction only when the full spectrum was computed (`k == N`). Both `k` and `N`
+are returned so the normalization is always explicit; `fraction` is `NaN` when `k < N` unless
+`N` is passed deliberately.
+
+Document `epsilon` (the threshold `TH`), its units (per iteration) and the estimation interval
+alongside any reported mass.
+"""
+function compute_slow_mode_mass(spectrum::AbstractVector; epsilon::Float64=1e-2,
+                                N::Int=length(spectrum))
+    k = length(spectrum)
+    cnt = count(x -> (abs(x) <= epsilon), spectrum)
+    frac = (k == N) ? cnt / N : NaN
+    return (count=cnt, fraction=frac, k=k, N=N)
+end
+
 # ===== SVCA (Shared Variance Component Analysis) =====
 
 """
@@ -463,8 +669,12 @@ function compute_svca_reliable_dimensionality(trajectory::AbstractMatrix;
     X_A_test = @view trajectory[idx_a, (t_train+1):end]
     X_B_test = @view trajectory[idx_b, (t_train+1):end]
 
-    # Training: cross-covariance and SVD
-    C_AB = (X_A * X_B') / (t_train - 1)
+    # Training: mean-center each neuron so C_AB is a cross-covariance, not a raw cross-product
+    # (SVCA-1). Otherwise nonzero mean activity enters the SVD as a spurious shared mode.
+    # The test step below uses cov(...), which centers by the test mean — consistent.
+    X_A_c = X_A .- mean(X_A, dims=2)
+    X_B_c = X_B .- mean(X_B, dims=2)
+    C_AB = (X_A_c * X_B_c') / (t_train - 1)
     U, S, V = svd(C_AB)
 
     # Test phase: project and measure reliability

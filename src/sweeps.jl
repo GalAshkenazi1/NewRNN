@@ -125,7 +125,7 @@ function run_scaling_experiment(;
                 # --- Step 2: PR analysis — record full trajectory, compute PR ---
                 trajectory, rec = create_full_trajectory_recorder(rnn.state, T_analyze)
                 run_simulation!(rnn, T_analyze, Quenched(); recorder=rec)
-                pr = compute_participation_ratio(trajectory)
+                pr = compute_participation_ratio(trajectory).pr
 
                 # --- Step 3: Lyapunov analysis — state still on attractor, no extra warmup ---
                 spectrum = extract_lyapunov_spectrum(rnn, T_analyze, 0, Quenched();

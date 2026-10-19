@@ -99,9 +99,10 @@ println("    MLE (Lévy, g=1.2): $(round(mle_levy; digits=4))")
 # ============================================================================
 println("\n[6] Measuring network dimensionality...")
 reset_state!(rnn)
+rnn.state .+= randn(rnn.N) .* 0.1   # perturb off the x=0 fixed point (tanh(W·0)=0 stays put)
 traj_pr, rec_pr = create_full_trajectory_recorder(rnn.state, T_analysis - warmup_T)
 run_simulation!(rnn, T_analysis, Quenched(); warmup_T=warmup_T, recorder=rec_pr)
-pr = compute_participation_ratio(traj_pr)
+pr = compute_participation_ratio(traj_pr).pr
 println("    ✓ Participation Ratio: $(round(pr; digits=3))")
 
 spectrum = extract_lyapunov_spectrum(rnn, T_analysis, warmup_T, Quenched(); k=10)

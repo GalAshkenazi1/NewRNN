@@ -112,7 +112,9 @@ export apply_sparsity!, make_bernoulli_gaussian_sampler
 # Analysis
 export extract_lyapunov_spectrum, compute_mle
 export compute_participation_ratio, compute_lyapunov_dimension
-export compute_slow_mode_count, compute_svca_reliable_dimensionality, compute_two_nn_dimension
+export estimate_T_eff, compute_pr_split_block
+export compute_slow_mode_count, compute_slow_mode_mass
+export compute_svca_reliable_dimensionality, compute_two_nn_dimension
 export compute_autocorrelation, compute_trajectory_divergence
 export compute_svca_spectrum, svca_explained_var, svca_log_log_fit
 
