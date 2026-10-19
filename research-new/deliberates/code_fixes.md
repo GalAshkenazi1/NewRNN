@@ -21,7 +21,7 @@ Tracker for fixes to the participation ratio (PR) and SVCA functions, collected 
 | SVCA-3 | `svca_log_log_fit` | Fit uses wrong component indices | High (bug) | [x] |
 | SVCA-4 | `svca_log_log_fit` | Fit range grows with M | High | [x] |
 | SVCA-5 | `svca_explained_var` | Degenerate runs return 1 instead of being flagged | Medium | [x] |
-| SVCA-6 | Figure 2 plotting code | Misleading axis label | Low (reporting) | [ ] |
+| SVCA-6 | Figure 2 plotting code | Misleading axis label | Low (reporting) | [x] |
 | LYAP-1 | `extract_lyapunov_spectrum` | Q is not aligned before accumulation starts | Medium | [x] |
 | LYAP-2 | `extract_lyapunov_spectrum` | No convergence diagnostics | Medium | [x] |
 | LYAP-3 | `extract_lyapunov_spectrum` | Units and `dt` handling undocumented | Medium | [x] |

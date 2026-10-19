@@ -21,7 +21,7 @@ import matplotlib.ticker as ticker
 METRICS = [
     ("pr",             "Participation ratio (log scale)", False, "log"),
     ("pr",             "Participation ratio",             False, "linear"),
-    ("explained_var",  "SVCA explained var (90% threshold, #SVCs)", False, "linear"),
+    ("explained_var",  "Number of SVCs capturing 90% of reliable shared variance", False, "linear"),
     ("log_log_slope",  "SVCA log-log slope",              True,  "linear"),
 ]
 
@@ -33,14 +33,17 @@ ALPHA_COLORS = {
     2.0:  "#1a9641",
 }
 
+# Labels use the NOMINAL gain ratio only. The transition is not validated to sit at the nominal
+# g/g* = 1 (g* is a theoretical estimate), so we avoid "Subcritical/Critical/Supercritical" here
+# until the regime is established per realization (SVCA-6).
 G_RATIO_LABELS = {
-    0.9:  "Subcritical   (g/g_c = 0.90)",
-    0.95: "Subcritical   (g/g_c = 0.95)",
-    0.98: "Near-critical (g/g_c = 0.98)",
-    1.0:  "Critical      (g/g_c = 1.00)",
-    1.02: "Near-critical (g/g_c = 1.02)",
-    1.05: "Supercritical (g/g_c = 1.05)",
-    1.1:  "Supercritical (g/g_c = 1.10)",
+    0.9:  "nominal g/g* = 0.90",
+    0.95: "nominal g/g* = 0.95",
+    0.98: "nominal g/g* = 0.98",
+    1.0:  "nominal g/g* = 1.00",
+    1.02: "nominal g/g* = 1.02",
+    1.05: "nominal g/g* = 1.05",
+    1.1:  "nominal g/g* = 1.10",
 }
 
 
