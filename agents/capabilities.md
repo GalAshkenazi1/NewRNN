@@ -26,13 +26,14 @@ Marker type. When passed to `step!` or analysis functions, the RNN uses its fixe
 ### `Annealed`
 Marker type. When passed to `step!` or analysis functions, the RNN resamples its weight matrix from the stored distribution at every timestep into a pre-allocated buffer `W_buffer`. This enables studying annealed-disorder (mean-field) dynamics with zero per-step allocations.
 
-### `DynamicsBundle{D, J, A}`
-Couples a dynamics step function and its corresponding Jacobian function with the activation function. Ensures the step rule and Jacobian are always consistent with the same activation. Callable directly: `bundle(state, W, input, _mv_buf, _act_buf)`.
+### `DynamicsBundle{D, J, A, T}`
+Couples a dynamics step function and its corresponding Jacobian function with the activation and the tangent-propagation model. Ensures the step rule, Jacobian and derivative are always consistent. Callable directly: `bundle(state, W, input, _mv_buf, _act_buf)`.
 
 Fields:
 - `step!` — in-place update: `f!(state, W, input, _mv_buf, _act_buf)`
-- `jacobian!` — in-place Jacobian: `f!(J, state, W, dt, _temp, _pre_act_buf)`
-- `activation` — the activation function (e.g. `tanh`)
+- `jacobian!` — in-place Jacobian: `f!(J, state, W, dt, _temp, _pre_act_buf)` (kept for `check_jacobian` and the full-Jacobian Lyapunov path)
+- `activation` — an `AbstractActivation` (`TanhActivation`, `ReLUActivation`, `SigmoidActivation`, `LinearActivation`; callable like a function)
+- `tangent` — an `AbstractTangentModel` (`MatrixFreeTangent` for discrete maps — no N×N Jacobian; `FullJacobianTangent` for leaky dynamics) selecting how the Lyapunov loop propagates the tangent space
 
 ### `RNN{S, D, V, M}`
 The main network object. Mutable, type-stable, and GPU-compatible.
@@ -362,17 +363,17 @@ d_ky = compute_lyapunov_dimension(spectrum)
 
 ### Dimensionality
 
-#### `compute_participation_ratio(trajectory) -> Float64`
+#### `compute_participation_ratio(trajectory; kind=:cov, var_tol=1e-8) -> (pr, collapsed, n_dropped)`
 Computes the Participation Ratio (PR) of a trajectory to estimate intrinsic dimensionality:
 ```
 PR = (Σᵢ λᵢ)² / Σᵢ λᵢ²
 ```
-where `λᵢ` are eigenvalues of the N×N covariance matrix. PR = 1 means all activity is in one mode; PR = N means fully distributed. Pure function — takes a prerecorded trajectory matrix.
+where `λᵢ` are eigenvalues of the M×M covariance (`kind=:cov`) or correlation (`kind=:corr`) matrix. PR = 1 means all activity is in one mode; PR = M means fully distributed. Pure function — takes a prerecorded trajectory matrix. Returns a NamedTuple: `pr` (`NaN` if the run collapsed to the fixed point), `collapsed`, and `n_dropped` (silent neurons removed for `:corr`). Normalize as PR/M via `res.pr / size(trajectory, 1)`. See also `compute_pr_split_block` (bias-reduced) and `estimate_T_eff`.
 
 ```julia
 trajectory, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
 run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
-pr = compute_participation_ratio(trajectory)
+res = compute_participation_ratio(trajectory)   # res.pr, res.collapsed, res.n_dropped
 ```
 
 ### Chaos Diagnostics

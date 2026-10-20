@@ -3,6 +3,13 @@
 **Date**: 2026-05-24  
 **Status**: ✅ Complete
 
+> ⚠️ **Superseded (Oct 2026).** This is a historical record of the May 2026 implementation. The
+> metric APIs described below have since changed — `compute_participation_ratio` now returns a
+> `(pr, collapsed, n_dropped)` NamedTuple (no `normalize` kwarg), SVCA uses the
+> `compute_svca_spectrum` / `svca_explained_var` / `svca_log_log_fit` pipeline, and
+> `compute_svca_reliable_dimensionality` and `compute_two_nn_dimension` have been removed. See
+> `research-new/deliberates/code_fixes.md` for the current metric APIs.
+
 ---
 
 ## Overview

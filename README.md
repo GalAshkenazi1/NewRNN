@@ -167,7 +167,7 @@ HeavyRNN/
 **Lyapunov Analysis:**
 - `compute_mle(rnn, T, warmup_T, wmode)` — Maximal Lyapunov exponent
 - `extract_lyapunov_spectrum(rnn, T, warmup_T, wmode; k, inputs)` — k largest exponents (accepts constant vector inputs)
-- `compute_participation_ratio(trajectory)` — Intrinsic dimensionality from a pre-recorded trajectory matrix
+- `compute_participation_ratio(trajectory)` — Intrinsic dimensionality from a pre-recorded trajectory matrix; returns `(pr, collapsed, n_dropped)` (`pr` is `NaN` for a collapsed run)
 - `compute_lyapunov_dimension(spectrum)` — Kaplan-Yorke dimension
 - `compute_autocorrelation(trajectory, max_lag)` — Temporal autocorrelation for critical slowing down detection
 - `compute_trajectory_divergence(rnn, T, wmode; epsilon, inputs)` — Euclidean distance between reference and perturbed trajectories

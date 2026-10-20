@@ -1,10 +1,8 @@
-# svca.jl — SVCA spectrum extraction and derived metrics
+# analysis/svca.jl — SVCA (Shared Variance Component Analysis) spectrum and derived metrics.
 #
-# compute_svca_spectrum  : returns the full R_true vector (one cross-validated covariance per SVC)
+# compute_svca_spectrum  : the full R_true vector (one cross-validated covariance per SVC)
 # svca_explained_var     : #SVCs needed to account for x% of total positive R_true
 # svca_log_log_fit       : slope + R² of log(R_true) vs log(SVC index) OLS fit
-#
-# The original compute_svca_reliable_dimensionality (analysis.jl) is kept untouched.
 
 using LinearAlgebra, Statistics, Random
 

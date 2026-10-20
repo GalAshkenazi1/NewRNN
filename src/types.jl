@@ -166,7 +166,7 @@ mutable struct RNN{S<:Function, D<:DynamicsBundle, V<:AbstractVector, M<:Abstrac
 end
 
 """
-    RNN(N, g, weight_sampler!, dynamics!) -> RNN{S,D}
+    RNN(N, g, weight_sampler!, dynamics!) -> RNN{S,D,V,M}
 
 Construct an RNN with given parameters. All buffers are pre-allocated.
 The quenched weight matrix W is initialized by calling weight_sampler!(W, N, g).

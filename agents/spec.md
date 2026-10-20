@@ -370,9 +370,10 @@ The empirical MLE zero-crossing (interpolated from a gain sweep) must agree with
 ### 4.4 Participation Ratio Bounds
 
 ```
-1.0 ≤ compute_participation_ratio(trajectory) ≤ N
+1.0 ≤ compute_participation_ratio(trajectory).pr ≤ M      (M = number of recorded neurons)
 ```
-This must hold for any trajectory regardless of network size or dynamical regime.
+This must hold for any non-collapsed trajectory. A collapsed (fixed-point) run instead returns
+`pr = NaN` with `collapsed = true`, and is excluded rather than counted as PR ≈ 1.
 
 ### 4.5 Lyapunov Spectrum Ordering
 

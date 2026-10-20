@@ -40,7 +40,7 @@ function threaded_gain_sweep(rnn_base::RNN, gains::AbstractVector{Float64},
     mles = zeros(Float64, length(gains))
     Threads.@threads for i in eachindex(gains)
         local_rnn = deepcopy(rnn_base)      # Thread-safe: each thread owns its buffers
-        set_gain!(local_rnn, gains[i])      # Resample W at new gain
+        set_gain!(local_rnn, gains[i])      # Scale frozen W to new gain (no redraw)
         reset_state!(local_rnn)             # Reset to zero state
         mles[i] = compute_mle(local_rnn, T, warmup_T, wmode)
     end

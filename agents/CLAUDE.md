@@ -44,7 +44,7 @@ The source code for the package
 - `src/dynamics.jl`: Update rules (e.g., Euler-Maruyama, discrete map).
 - `src/simulate.jl`: The core simulation loop (`run_simulation!`).
 - `src/recorders.jl`: Trajectory recording logic.
-- `src/analysis.jl`: Metrics calculation (e.g., Lyapunov Spectrum, Kaplan-Yorke dimension, Participation Ratio, Active Fraction).
+- `src/analysis/`: Metrics calculation, split by topic — `lyapunov.jl` (spectrum, MLE, Kaplan-Yorke, slow-mode mass, tangent propagation), `participation.jl` (PR, T_eff, split-block PR), `diagnostics.jl` (autocorrelation, trajectory divergence), `svca.jl` (SVCA spectrum + metrics).
 - `src/sweeps.jl`: High-level experiment managers (e.g., `run_scaling_experiment`). Must be crash-proof.
 - `src/gpu.jl`: GPU transfer utility (`to_gpu`).
 

@@ -70,11 +70,12 @@ include("recorders.jl")
 # Simulation engine: run_simulation!, _run_loop!, reset_state!
 include("simulate.jl")
 
-# Lyapunov spectrum, MLE, participation ratio, autocorrelation, trajectory divergence
-include("analysis.jl")
-
-# SVCA spectrum extraction and derived metrics (compute_svca_spectrum, svca_explained_var, svca_log_log_fit)
-include("svca.jl")
+# Analysis modules (src/analysis/): Lyapunov spectrum + MLE + Kaplan-Yorke + slow-mode mass;
+# participation ratio + T_eff + split-block PR; temporal diagnostics; SVCA spectrum + metrics.
+include("analysis/lyapunov.jl")
+include("analysis/participation.jl")
+include("analysis/diagnostics.jl")
+include("analysis/svca.jl")
 
 # Parallel parameter sweep utilities
 include("sweeps.jl")
@@ -116,7 +117,6 @@ export extract_lyapunov_spectrum, compute_mle
 export compute_participation_ratio, compute_lyapunov_dimension
 export estimate_T_eff, compute_pr_split_block
 export compute_slow_mode_count, compute_slow_mode_mass
-export compute_svca_reliable_dimensionality, compute_two_nn_dimension
 export compute_autocorrelation, compute_trajectory_divergence
 export compute_svca_spectrum, svca_explained_var, svca_log_log_fit
 

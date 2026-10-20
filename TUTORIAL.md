@@ -167,12 +167,14 @@ warmup_T = 100
 trajectory, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)
 run_simulation!(rnn, T, Quenched(); warmup_T=warmup_T, recorder=rec)
 
-pr = compute_participation_ratio(trajectory)
-println("Participation ratio: $(round(pr; digits=2)) / $N")
+res = compute_participation_ratio(trajectory)   # NamedTuple (pr, collapsed, n_dropped)
+println("Participation ratio: $(round(res.pr; digits=2)) / $N")
 
-# Normalized version ∈ [0, 1]
-pr_norm = pr / N
+# Normalized version ∈ [0, 1] — divide by the number of recorded neurons (PR/M)
+pr_norm = res.pr / size(trajectory, 1)
 println("Normalized PR: $(round(pr_norm; digits=3))")
+
+# res.collapsed flags a dead (fixed-point) run, for which res.pr is NaN.
 ```
 
 ### Kaplan-Yorke Dimension

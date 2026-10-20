@@ -21,6 +21,12 @@ function plot_network_activity(trajectory::AbstractMatrix; neurons::Int = 50)
         color  = :viridis)
 end
 
+"""
+    plot_network_norm(trajectory::AbstractMatrix) -> Plot
+
+Plot the ℓ₂ norm of the network state over time (one value per column of `trajectory`).
+Useful for spotting collapse to the fixed point or runaway growth.
+"""
 function plot_network_norm(trajectory::AbstractMatrix)
     norms = vec(norm.(eachcol(trajectory), 2))
     plot(norms,
@@ -29,7 +35,6 @@ function plot_network_norm(trajectory::AbstractMatrix)
         title  = "Network State Norm",
         legend = false)
 end
-
 
 """
     plot_mle_transition(gains, mles, g_crit::Float64) -> Plot
