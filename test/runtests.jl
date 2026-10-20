@@ -279,6 +279,34 @@ using HeavyRNN
         @test 2.0 <= d_ky <= 4.0
     end
 
+    @testset "KS entropy rate (Pesin)" begin
+        # Deterministic: h_KS = sum of positive exponents
+        @test compute_ks_entropy([2.0, 1.0, -1.0, -2.0]) == 3.0
+        @test compute_ks_entropy([-1.0, -2.0, -3.0]) == 0.0   # non-chaotic → 0
+        @test compute_ks_entropy([1.0, 2.0, 3.0]) == 6.0
+        @test compute_ks_entropy(Float64[]) == 0.0            # empty spectrum
+
+        # threshold excludes near-zero exponents
+        @test compute_ks_entropy([0.5, 0.05, -0.1]; threshold=0.1) == 0.5
+
+        # RNN sanity + Pesin consistency: h_KS = 0 iff MLE ≤ 0
+        Random.seed!(314)
+        N, T, warmup_T = 60, 300, 100
+        sampler = make_gaussian_sampler()
+
+        rnn_stable = RNN(N, 0.7, sampler, tanh)
+        spec_stable = extract_lyapunov_spectrum(rnn_stable, T, warmup_T, Quenched(); k=N)
+        h_stable = compute_ks_entropy(spec_stable)
+        @test h_stable >= 0.0
+        @test (h_stable == 0.0) == (spec_stable[1] <= 0.0)    # Pesin: 0 entropy ⟺ non-chaotic
+
+        rnn_chaotic = RNN(N, 2.0, sampler, tanh)
+        spec_chaotic = extract_lyapunov_spectrum(rnn_chaotic, T, warmup_T, Quenched(); k=N)
+        h_chaotic = compute_ks_entropy(spec_chaotic)
+        @test h_chaotic > 0.0                                 # chaotic → positive entropy rate
+        @test spec_chaotic[1] > 0.0
+    end
+
     @testset "Participation ratio NamedTuple fields" begin
         Random.seed!(1234)   # fix W + perturbation so the trajectory stays live (non-collapsed)
         N = 50

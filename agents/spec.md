@@ -202,6 +202,16 @@ D_KY = k + (Σ_{i=1}^{k} λ_i) / |λ_{k+1}|
 - If all exponents are negative: `D_KY = 0.0` (stable system)
 - If all exponents are positive: `D_KY = N` (fully space-filling chaos)
 
+**Kolmogorov–Sinai entropy rate (companion metric).** By Pesin's identity, the KS (metric)
+entropy rate is the sum of the positive Lyapunov exponents:
+
+```
+h_KS = Σ_i max(λ_i, 0)
+```
+
+It measures the rate of information production. Units are inherited from the spectrum (per
+iteration by default). `h_KS = 0` iff the system is non-chaotic (MLE ≤ 0).
+
 ### 2.8 Weight Modes
 
 Two qualitatively different experimental paradigms must be supported:

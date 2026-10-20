@@ -361,6 +361,17 @@ where `k` is the last index such that the cumulative sum is non-negative. Return
 d_ky = compute_lyapunov_dimension(spectrum)
 ```
 
+#### `compute_ks_entropy(spectrum; threshold=0.0) -> Float64`
+Kolmogorov–Sinai (metric) entropy rate via Pesin's identity — the sum of the positive Lyapunov exponents:
+```
+h_KS = Σᵢ max(λᵢ, 0)
+```
+The rate of information production of the dynamics; the companion to `D_KY`. Units are inherited from the spectrum (per iteration by default). Returns `0.0` for non-chaotic systems, so `h_KS == 0` iff the MLE `≤ 0`. `threshold` sums only exponents strictly above it (to exclude near-zero numerical modes).
+
+```julia
+h_ks = compute_ks_entropy(spectrum)   # nats / iteration
+```
+
 ### Dimensionality
 
 #### `compute_participation_ratio(trajectory; kind=:cov, var_tol=1e-8) -> (pr, collapsed, n_dropped)`

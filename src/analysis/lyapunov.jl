@@ -301,6 +301,50 @@ function compute_lyapunov_dimension(spectrum::Vector{Float64})
     return d_ky
 end
 
+# ===== Kolmogorov–Sinai (metric) entropy rate =====
+
+"""
+    compute_ks_entropy(spectrum::AbstractVector; threshold::Float64=0.0) -> Float64
+
+Kolmogorov–Sinai (metric) entropy rate of the dynamics, from the Lyapunov spectrum.
+
+By **Pesin's identity** (for the physical/SRB measure) the KS entropy rate equals the sum of the
+positive Lyapunov exponents — the rate at which the chaotic dynamics produces information:
+    h_KS = Σᵢ max(λᵢ, 0).
+
+The companion invariant to the Kaplan–Yorke dimension ([`compute_lyapunov_dimension`](@ref));
+both are derived from the spectrum returned by [`extract_lyapunov_spectrum`](@ref).
+
+# Units
+Inherited from `spectrum`: **per iteration** by default (nats per iteration, since the exponents
+use the natural log). If the spectrum was converted to per-unit-time (`continuous_dt` in
+`extract_lyapunov_spectrum`), `h_KS` is per unit time. There is no separate `dt` handling here.
+
+# Arguments
+- `spectrum::AbstractVector`: Lyapunov exponents (any order; not required to be sorted).
+- `threshold::Float64`: sum only exponents strictly greater than this (default 0.0). A small
+  positive value can exclude near-zero numerical exponents from the slow manifold.
+
+# Returns
+Scalar `h_KS ≥ 0`. An all-non-positive spectrum (`max(λ) ≤ threshold`) returns `0.0`
+(stable/periodic — no entropy production), so `h_KS == 0` iff the system is non-chaotic.
+
+# Example
+```julia
+spectrum = extract_lyapunov_spectrum(rnn, 1000, 200, Quenched())
+h_ks = compute_ks_entropy(spectrum)     # nats / iteration
+```
+"""
+function compute_ks_entropy(spectrum::AbstractVector; threshold::Float64=0.0)
+    h = 0.0
+    @inbounds for λ in spectrum
+        if λ > threshold
+            h += λ
+        end
+    end
+    return h
+end
+
 # ===== Slow-mode density =====
 
 """
