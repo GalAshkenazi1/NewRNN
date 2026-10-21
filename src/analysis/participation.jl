@@ -30,8 +30,8 @@ Each neuron is mean-centered first.
 NamedTuple `(pr, collapsed, n_dropped)`:
 - `pr`: the participation ratio, or `NaN` if the run collapsed to the fixed point.
 - `collapsed`: `true` when `mean(per-neuron variance) < var_tol` (or `<2` active neurons for
-  `:corr`). Collapsed runs must be counted per condition downstream, not averaged in as PR≈1.
-- `n_dropped`: number of silent neurons removed before a `:corr` computation (0 for `:cov`).
+  `:pear`). Collapsed runs must be counted per condition downstream, not averaged in as PR≈1.
+- `n_dropped`: number of silent neurons removed before a `:pear` computation (0 for `:cov`).
 
 Note: for a subsample of M neurons the natural normalization is PR/M = `pr / size(X,1)`, not PR/N.
 
@@ -42,7 +42,7 @@ run_simulation!(rnn, 500, Quenched(); recorder=rec)
 
 res = compute_participation_ratio(trajectory)            # res.pr, res.collapsed, res.n_dropped
 pr_over_m = res.pr / size(trajectory, 1)
-res_corr = compute_participation_ratio(trajectory; kind=:corr)
+res_corr = compute_participation_ratio(trajectory; kind=:pear)
 ```
 """
 function compute_participation_ratio(X::AbstractMatrix; kind::Symbol=:cov,
@@ -141,7 +141,7 @@ approximately independent, so their sampling noise does not multiply:
 
 # Arguments
 - `gap::Int`: separation between the two blocks (> several τ_int).
-- `kind::Symbol`: `:cov` (default) or `:corr`. For `:corr`, rows are normalized by the
+- `kind::Symbol`: `:cov` (default) or `:pear`. For `:pear`, rows are normalized by the
   **whole-trajectory** per-neuron std so the scaling is consistent across blocks.
 - `var_tol::Float64`: collapse threshold on mean per-neuron variance (same criterion as PR-1).
 - `n_pairs::Int`: partition time into `n_pairs` non-overlapping (block₁, gap, block₂) segments
@@ -159,7 +159,7 @@ Assumes stationarity across blocks — run only after the settled-trajectory che
 function compute_pr_split_block(X::AbstractMatrix; gap::Int, kind::Symbol=:cov,
                                 var_tol::Float64=1e-8, n_pairs::Int=1)
     M, T = size(X)
-    kind in (:cov, :corr) || throw(ArgumentError("kind must be :cov or :corr, got :$kind"))
+    kind in (:cov, :pear) || throw(ArgumentError("kind must be :cov or :pear, got :$kind"))
 
     # Collapse check on the full trajectory (same criterion as PR-1)
     Xc_full = X .- mean(X, dims=2)
@@ -168,8 +168,8 @@ function compute_pr_split_block(X::AbstractMatrix; gap::Int, kind::Symbol=:cov,
         return (pr=NaN, collapsed=true, n_bad=0)
     end
 
-    # For :corr, normalize by whole-trajectory std (consistent across blocks)
-    scale = kind === :corr ? sqrt.(max.(v_full, var_tol)) : nothing
+    # For :pear, normalize by whole-trajectory std (consistent across blocks)
+    scale = kind === :pear ? sqrt.(max.(v_full, var_tol)) : nothing
 
     seg = div(T, n_pairs)
     h   = div(seg - gap, 2)
@@ -183,7 +183,7 @@ function compute_pr_split_block(X::AbstractMatrix; gap::Int, kind::Symbol=:cov,
         r2  = (off + h + gap + 1):(off + 2h + gap)
         X1  = X[:, r1]; X1 = X1 .- mean(X1, dims=2)
         X2  = X[:, r2]; X2 = X2 .- mean(X2, dims=2)
-        if kind === :corr
+        if kind === :pear
             X1 = X1 ./ scale
             X2 = X2 ./ scale
         end

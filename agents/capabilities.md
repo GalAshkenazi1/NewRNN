@@ -379,7 +379,7 @@ Computes the Participation Ratio (PR) of a trajectory to estimate intrinsic dime
 ```
 PR = (Σᵢ λᵢ)² / Σᵢ λᵢ²
 ```
-where `λᵢ` are eigenvalues of the M×M covariance (`kind=:cov`) or correlation (`kind=:corr`) matrix. PR = 1 means all activity is in one mode; PR = M means fully distributed. Pure function — takes a prerecorded trajectory matrix. Returns a NamedTuple: `pr` (`NaN` if the run collapsed to the fixed point), `collapsed`, and `n_dropped` (silent neurons removed for `:corr`). Normalize as PR/M via `res.pr / size(trajectory, 1)`. See also `compute_pr_split_block` (bias-reduced) and `estimate_T_eff`.
+where `λᵢ` are eigenvalues of the M×M covariance (`kind=:cov`) or correlation (`kind=:pear`) matrix. PR = 1 means all activity is in one mode; PR = M means fully distributed. Pure function — takes a prerecorded trajectory matrix. Returns a NamedTuple: `pr` (`NaN` if the run collapsed to the fixed point), `collapsed`, and `n_dropped` (silent neurons removed for `:pear`). Normalize as PR/M via `res.pr / size(trajectory, 1)`. See also `compute_pr_split_block` (bias-reduced) and `estimate_T_eff`.
 
 ```julia
 trajectory, rec = create_full_trajectory_recorder(rnn.state, T - warmup_T)

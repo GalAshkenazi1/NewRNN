@@ -220,7 +220,7 @@ using HeavyRNN
         # PR-3: correlation-based PR drops silent neurons and stays in range
         X_corr = copy(X)
         X_corr[1, :] .= 0.5          # one silent (constant) neuron
-        res_corr = compute_participation_ratio(X_corr; kind=:corr, var_tol=1e-8)
+        res_corr = compute_participation_ratio(X_corr; kind=:pear, var_tol=1e-8)
         @test res_corr.n_dropped == 1
         @test 1.0 <= res_corr.pr <= N
         @test res_corr.collapsed == false
@@ -329,7 +329,7 @@ using HeavyRNN
         @test 1.0/N <= pr_n <= 1.0
 
         # cov and corr both return in-range, non-collapsed values here
-        res_corr = compute_participation_ratio(traj; kind=:corr)
+        res_corr = compute_participation_ratio(traj; kind=:pear)
         @test res_corr.collapsed == false
         @test 1.0 <= res_corr.pr <= N
     end
