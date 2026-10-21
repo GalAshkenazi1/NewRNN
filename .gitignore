@@ -22,3 +22,6 @@ __pycache__/
 # editor / agent tooling
 .claude/
 .vscode/
+
+# D(M) pipeline run outputs (regenerable)
+research-new/results/
