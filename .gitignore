@@ -22,3 +22,6 @@ __pycache__/
 # editor / agent tooling
 .claude/
 .vscode/
+
+# Run outputs (regenerable)
+research-new/**/results/
