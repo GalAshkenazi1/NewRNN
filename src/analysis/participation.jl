@@ -21,7 +21,7 @@ Each neuron is mean-centered first.
 # Arguments
 - `X::AbstractMatrix`: M×T matrix of post-activation rates (rows = neurons, cols = time),
   transient already removed.
-- `kind::Symbol`: `:cov` (covariance-based, default) or `:corr` (correlation-based — every
+- `kind::Symbol`: `:cov` (covariance-based, default) or `:pear` (pearson-based — every
   neuron weighted equally; silent neurons dropped first). See PR-3.
 - `var_tol::Float64`: threshold on **mean per-neuron variance** (activity units; tanh output is
   bounded in [−1,1], so this is interpretable). Replaces the old raw `1e-12` on `sum_sq` (PR-1).
@@ -56,13 +56,13 @@ function compute_participation_ratio(X::AbstractMatrix; kind::Symbol=:cov,
     end
 
     n_dropped = 0
-    if kind === :corr
+    if kind === :pear
         active    = v .>= var_tol
         n_dropped = M - count(active)
         count(active) < 2 && return (pr=NaN, collapsed=true, n_dropped=n_dropped)
         Xc = Xc[active, :] ./ sqrt.(v[active])
     elseif kind !== :cov
-        throw(ArgumentError("kind must be :cov or :corr, got :$kind"))
+        throw(ArgumentError("kind must be :cov or :pear, got :$kind"))
     end
 
     C      = (Xc * Xc') ./ (T - 1)
