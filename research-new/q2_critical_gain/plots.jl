@@ -6,7 +6,7 @@
 #  * ratio(alpha): the dimensionless companion, comparable across alpha.
 #  * pairwise: g*_MLE vs g*_eig per realization, with the identity line.
 
-using DataFrames, CSV, Statistics, JSON, Plots
+using DataFrames, CSV, Statistics, JSON, NPZ, Plots
 
 """
     plot_alpha_panel(summary, transitions, alpha; N=nothing) -> Plot
@@ -79,6 +79,125 @@ function plot_pairwise(transitions::DataFrame)
     return plt
 end
 
+# Linear interpolation of ys(xs) at x, clamped at the ends.
+function _interp_at(xs::AbstractVector, ys::AbstractVector, x::Real)
+    x <= first(xs) && return float(first(ys))
+    x >= last(xs)  && return float(last(ys))
+    for i in 1:(length(xs) - 1)
+        if xs[i] <= x <= xs[i + 1]
+            t = (x - xs[i]) / (xs[i + 1] - xs[i])
+            return float(ys[i]) + t * (float(ys[i + 1]) - float(ys[i]))
+        end
+    end
+    return NaN
+end
+
+"""
+    n_eig_outside_at_gmle(outdir, transitions; counts=nothing) -> DataFrame
+
+Per realization: how many Jacobian eigenvalues are **already outside the unit circle at that
+realization's own `g*_MLE`** — i.e. how many modes have lost stability by the time chaos begins.
+
+This turns the transition gap into a *mode count* rather than a gain difference, and in the
+partial v1 data it is markedly less noisy than `delta` — plausibly because it never divides by the
+outlier-driven `ρ(W₀)`.
+
+Computed **exactly** from the saved `eigvals(W₀)` when `spectra/eigs_a<alpha>_r<r>.npz` exists
+(`count(|λ| > 1/g*_MLE)`, using `eigvals(g·W₀) = g·eigvals(W₀)`); falls back to interpolating the
+`n_eig_outside` curve out of `counts` when the spectra files are absent.
+"""
+function n_eig_outside_at_gmle(outdir::String, transitions::DataFrame; counts = nothing)
+    rows = NamedTuple[]
+    for r in eachrow(transitions)
+        gm = r.g_star_mle
+        (gm isa Real && isfinite(gm) && gm > 0) || continue
+        f = joinpath(outdir, "spectra", "eigs_a$(r.alpha)_r$(r.realization).npz")
+        n_out = if isfile(f)
+            d = npzread(f)
+            count(>(1 / gm), sqrt.(d["re"] .^ 2 .+ d["im"] .^ 2))   # exact
+        elseif counts !== nothing
+            s = sort(counts[(counts.alpha .== r.alpha) .&
+                            (counts.realization .== r.realization), :], :g)
+            nrow(s) < 2 ? nothing : _interp_at(s.g, s.n_eig_outside, gm)
+        else
+            nothing
+        end
+        n_out === nothing && continue
+        push!(rows, (; alpha = r.alpha, realization = r.realization,
+                     g_star_eig = r.g_star_eig, g_star_mle = gm,
+                     n_eig_outside_at_gmle = n_out))
+    end
+    return DataFrame(rows)
+end
+
+"""
+    plot_n_eig_at_gmle(per_real; logscale=false) -> Plot
+
+Unstable modes present at the onset of chaos, against alpha. Mean ± SEM plus the median — the
+distribution is right-skewed (heavy-tailed `ρ`), so the median is the more trustworthy line.
+"""
+function plot_n_eig_at_gmle(per_real::DataFrame; logscale::Bool = false)
+    o = sort(combine(groupby(per_real, :alpha),
+                     :n_eig_outside_at_gmle => (v -> _mn(v))  => :m,
+                     :n_eig_outside_at_gmle => (v -> _sem(v)) => :s,
+                     :n_eig_outside_at_gmle => (v -> _med_p(v)) => :md,
+                     nrow => :n), :alpha)
+    ylab = "# |eig| > 1  at  g*_MLE"
+    plt = if logscale
+        plot(o.alpha, max.(o.m, 0.5); marker = :circle, ms = 6, lw = 2, color = :darkorange,
+             yscale = :log10, label = "mean",
+             title = "Unstable modes at the onset of chaos (log scale)", titlefontsize = 11,
+             xlabel = "α  (Lévy stability index)", ylabel = ylab * "  (log)", legend = :topleft)
+    else
+        plot(o.alpha, o.m; yerror = o.s, marker = :circle, ms = 6, lw = 2, color = :darkorange,
+             label = "mean ± SEM",
+             title = "Unstable modes at the onset of chaos", titlefontsize = 11,
+             xlabel = "α  (Lévy stability index)", ylabel = ylab, legend = :topleft)
+    end
+    plot!(plt, o.alpha, logscale ? max.(o.md, 0.5) : o.md;
+          marker = :diamond, ms = 5, lw = 2, ls = :dash, color = :navy, label = "median")
+    return plt
+end
+
+_med_p(v) = (f = [x for x in v if x isa Real && isfinite(x)]; isempty(f) ? NaN : median(f))
+
+"""
+    plot_transition_gains(transitions; show_theory=true) -> Plot
+
+Both critical gains against alpha on one axis: `g*_eig` (an eigenvalue leaves the unit circle) and
+`g*_MLE` (the largest Lyapunov exponent crosses zero), each as mean ± SEM over realizations, with
+`g*_theory` for reference.
+
+The shaded band between the two curves is the gain window in which the fixed point has already
+lost stability but the dynamics are not yet chaotic — the quantity Q2 exists to measure.
+
+Note `g*_theory` (`predict_critical_gain`) is a linearization-at-the-fixed-point criterion, so it
+tracks `g*_eig`, not `g*_MLE`; it is not a predictor of chaos onset.
+"""
+function plot_transition_gains(transitions::DataFrame; show_theory::Bool = true)
+    o = sort(combine(groupby(transitions, :alpha),
+                     :g_star_eig    => (v -> _mn(v))  => :ge,
+                     :g_star_eig    => (v -> _sem(v)) => :ge_sem,
+                     :g_star_mle    => (v -> _mn(v))  => :gm,
+                     :g_star_mle    => (v -> _sem(v)) => :gm_sem,
+                     :g_star_theory => (v -> _mn(v))  => :gt,
+                     nrow => :n), :alpha)
+
+    plt = plot(o.alpha, o.gm; fillrange = o.ge, fillalpha = 0.18, fillcolor = :gray,
+               linealpha = 0, label = "unstable but not yet chaotic",
+               xlabel = "α  (Lévy stability index)", ylabel = "critical gain  g",
+               title = "Two definitions of the critical gain", titlefontsize = 11,
+               legend = :topleft, left_margin = 5Plots.mm, bottom_margin = 4Plots.mm)
+    plot!(plt, o.alpha, o.ge; yerror = o.ge_sem, marker = :circle, ms = 5, lw = 2,
+          color = :steelblue, label = "g*_eig   (|eig| leaves unit circle)")
+    plot!(plt, o.alpha, o.gm; yerror = o.gm_sem, marker = :diamond, ms = 5, lw = 2,
+          color = :firebrick, label = "g*_MLE  (MLE crosses 0)")
+    if show_theory && any(x -> x isa Real && isfinite(x), o.gt)
+        plot!(plt, o.alpha, o.gt; lw = 2, ls = :dot, color = :gray40, label = "g*_theory")
+    end
+    return plt
+end
+
 """
     make_all_plots(outdir) -> Vector{String}
 
@@ -107,5 +226,22 @@ function make_all_plots(outdir::String)
         f = joinpath(figdir, name); savefig(plot_delta(d; ratio = r), f); push!(written, f)
     end
     f = joinpath(figdir, "pairwise_transitions.png"); savefig(plot_pairwise(transitions), f); push!(written, f)
+
+    # Both critical gains vs alpha, with the "unstable but not yet chaotic" band between them.
+    f = joinpath(figdir, "critical_gains_vs_alpha.png")
+    savefig(plot_transition_gains(transitions), f); push!(written, f)
+
+    # Unstable modes already present at the onset of chaos (mode-count view of the gap).
+    cpath = joinpath(outdir, "counts.csv")
+    cdf = isfile(cpath) ? CSV.read(cpath, DataFrame) : nothing
+    ne = n_eig_outside_at_gmle(outdir, transitions; counts = cdf)
+    if !isempty(ne)
+        CSV.write(joinpath(outdir, "n_eig_outside_at_gmle.csv"), ne)
+        for (lg, name) in ((false, "n_eig_outside_at_gmle.png"), (true, "n_eig_outside_at_gmle_log.png"))
+            f = joinpath(figdir, name)
+            savefig(plot_n_eig_at_gmle(ne; logscale = lg), f)
+            push!(written, f)
+        end
+    end
     return written
 end
