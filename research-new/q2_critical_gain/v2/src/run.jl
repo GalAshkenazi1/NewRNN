@@ -26,7 +26,7 @@
 
 using ArgParse
 
-include(joinpath(@__DIR__, "q2_v2.jl"))
+include(joinpath(@__DIR__, "q2.jl"))
 
 function parse_cli(argv = ARGS)
     s = ArgParseSettings(prog = "run_v2.jl",
@@ -113,7 +113,7 @@ function main(argv = ARGS)
     out = run_sweep_v2(cfg; resume_dir = a["resume"])
     println("\nDone. Results: $(out.outdir)")
     println("units rows: $(size(out.units,1))   counts rows: $(size(out.counts,1))")
-    if !isempty(out.delta)
+    if cfg.mode === :mle && !isempty(out.delta)   # :spectrum does not bisect, so delta is all NaN
         println("\n--- transition gap by alpha (median + bootstrap CI) ---")
         show(out.delta; allrows = true, allcols = true)
         println()

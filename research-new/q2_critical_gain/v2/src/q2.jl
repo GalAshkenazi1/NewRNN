@@ -16,11 +16,15 @@
 # !! STATUS: authored while the v1 sweep occupies the machine, so this file has NOT been run or
 # !! even syntax-checked. Treat Phase-1 smoke testing as mandatory before trusting any output.
 
-include(joinpath(@__DIR__, "q2.jl"))
+include(joinpath(@__DIR__, "..", "..", "v1", "src", "q2.jl"))   # reuse v1 helpers (v1 is frozen)
 
 # =====================================================================================
 # Configuration
 # =====================================================================================
+
+# v2 writes into v2/results/. Without this it would inherit v1's DEFAULT_OUTPUT_ROOT through the
+# include above and silently contaminate the finished v1 study.
+const V2_OUTPUT_ROOT = abspath(joinpath(@__DIR__, "..", "results"))
 
 """
     Q2ConfigV2(; kwargs...)
@@ -61,13 +65,19 @@ Base.@kwdef struct Q2ConfigV2
     bisect_stop_at_noise::Bool = true  # stop once |MLE| < its own standard error
 
     # --- censoring / provenance ---
+    # --- eigen-mass criterion ---
+    # Fraction of eigenvalues required outside the unit circle. g*_eig (= 1/rho) is the p -> 0
+    # limit and is decided by a SINGLE extreme eigenvalue (289x outlier factor at alpha=1);
+    # the mass criterion depends on the bulk edge instead and is far more robust for heavy tails.
+    eigenmass_p::Float64      = 0.01   # 1% of modes (20 of 2000)
+
     trunc_frac::Float64       = 0.8    # flag a cell when n_positive > trunc_frac * k
     retry_truncated::Bool     = true   # re-run a flagged cell at a larger k
     retry_k_factor::Float64   = 2.5
 
     # --- reproducibility / output ---
     master_seed::Int          = DEFAULT_MASTER_SEED
-    output_root::String       = DEFAULT_OUTPUT_ROOT
+    output_root::String       = V2_OUTPUT_ROOT
     save_spectra::Bool        = true
     n_boot::Int               = 2000   # bootstrap resamples for robust CIs
 end
@@ -121,6 +131,20 @@ transition region without wasting points at high gain.
 eigen_gain_grid(cfg::Q2ConfigV2, g_anchor::Real) =
     g_anchor .* exp.(range(log(cfg.eigen_factor_lo), log(cfg.eigen_factor_hi);
                            length = cfg.eigen_n_points))
+
+"""
+    g_star_eigenmass_of(abs_evs, p) -> Float64
+
+Critical gain under the **eigen-mass** criterion: the gain at which a fraction `p` of the Jacobian
+eigenvalues sit outside the unit circle.
+
+Because `eigvals(g*W0) = g*eigvals(W0)`, a fraction `p` is outside once `g > 1/quantile(|lambda|, 1-p)`.
+`p = 0` gives `quantile(., 1) = maximum`, i.e. exactly `1/rho` — so the first-crossing criterion
+`g*_eig` is the `p -> 0` limit of this one. Unlike `1/rho`, which is set by a single extreme
+eigenvalue, this depends on the bulk edge and is far more robust for heavy tails.
+"""
+g_star_eigenmass_of(abs_evs::AbstractVector{<:Real}, p::Real) =
+    1 / quantile(abs_evs, 1 - p)
 
 # =====================================================================================
 # Lyapunov measurement
@@ -201,14 +225,24 @@ function find_g_mle(cfg::Q2ConfigV2, rnn, g_star_eig::Float64)
         push!(pm, m); push!(ps, s)
     end
 
+    # Count every sign change, not just the first. MLE(g) is non-monotonic in ~57% of
+    # heavy-tailed units (periodic windows: 7/8 of units at alpha=1, 0/8 at alpha=2), which
+    # breaks the single-crossing assumption bisection relies on. We still take the FIRST
+    # bracketing interval (v1's convention) but flag the unit so it can be audited.
+    n_up   = count(i -> pm[i] <= 0 < pm[i + 1], 1:(length(probes) - 1))
+    n_down = count(i -> pm[i] > 0 >= pm[i + 1], 1:(length(probes) - 1))
+    not_mono = (n_up > 1) || (n_down > 0)
+
     lo = hi = NaN
     for i in 1:(length(probes) - 1)
         if pm[i] <= 0 < pm[i + 1]
-            lo, hi = probes[i], probes[i + 1]
+            lo, hi = probes[i], probes[i + 1]   # FIRST crossing is the primary definition
             break
         end
     end
-    info = Dict{String,Any}("probe_gains" => probes, "probe_mles" => pm, "probe_ses" => ps)
+    info = Dict{String,Any}("probe_gains" => probes, "probe_mles" => pm, "probe_ses" => ps,
+                            "n_up" => n_up, "n_down" => n_down,
+                            "n_sign_changes" => n_up + n_down, "not_mono" => not_mono)
     if isnan(lo)
         info["status"] = all(<=(0), pm) ? "no_crossing_below_hi" : "no_bracket"
         return NaN, info
@@ -251,6 +285,9 @@ function run_unit(cfg::Q2ConfigV2, alpha::Float64, r::Int, seed::Integer,
     abs_evs = abs.(evs)
     rho = maximum(abs_evs)
     g_star_eig = 1 / rho
+    # Eigen-mass criterion: gain at which a fraction eigenmass_p of modes sit outside the unit
+    # circle. Free — same eigendecomposition. p -> 0 reduces exactly to 1/rho.
+    g_star_eigenmass = g_star_eigenmass_of(abs_evs, cfg.eigenmass_p)
 
     # --- free eigenvalue curve (identical in both modes) ---
     eig_rows = [(; alpha, realization = r, g, n_eig_outside = n_eig_outside(abs_evs, g))
@@ -287,14 +324,18 @@ function run_unit(cfg::Q2ConfigV2, alpha::Float64, r::Int, seed::Integer,
         g_mle, minfo = find_g_mle(cfg, rnn, g_star_eig)
     end
 
-    unit = (; alpha, realization = r, seed, rho_W0 = rho, g_star_eig,
+    unit = (; alpha, realization = r, seed, rho_W0 = rho,
+            g_star_eig, g_star_eigenmass, eigenmass_p = cfg.eigenmass_p,
             g_star_mle = g_mle,
             delta = g_mle - g_star_eig, ratio = g_mle / g_star_eig,
+            delta_mass = g_mle - g_star_eigenmass, ratio_mass = g_mle / g_star_eigenmass,
+            not_mono = get(minfo, "not_mono", false),
+            n_sign_changes = get(minfo, "n_sign_changes", 0),
             mle_se = get(minfo, "se", NaN),
             bisect_iters = get(minfo, "iters", -1),
             bisect_status = get(minfo, "status", "n/a"),
             stopped_by = get(minfo, "stopped_by", "n/a"))
-    return rows, unit, eig_rows, spectra, abs_evs
+    return rows, unit, eig_rows, spectra, abs_evs, minfo
 end
 
 # =====================================================================================
@@ -422,11 +463,33 @@ function run_sweep_v2(cfg::Q2ConfigV2; resume_dir::Union{String,Nothing} = nothi
         a, r = units[ui]
         akey = string(a)
         ukey = "$(akey)|$(r)"
-        haskey(state, ukey) && (Threads.atomic_add!(done, 1); continue)
+        if haskey(state, ukey)        # already finished (resume)
+            Threads.atomic_add!(done, 1)
+            continue
+        end
         t0 = time()
         try
-            rows, unit, eig_rows, spectra, abs_evs =
+            rows, unit, eig_rows, spectra, abs_evs, minfo =
                 run_unit(cfg, a, r, seeds[akey][r], grids[akey], eig_grids[akey])
+
+            # Assemble the spectra matrix BEFORE taking the lock, so nothing fallible runs
+            # between the CSV appends and marking the unit done. (Previously a failure here left
+            # rows appended but the unit unmarked, so --resume duplicated them.)
+            # The truncation retry can change k between gains, so spectra have DIFFERENT lengths;
+            # pad to the longest with NaN and record the valid length per gain.
+            spec_payload = nothing
+            if cfg.save_spectra && !isempty(spectra)
+                ks = sort(collect(keys(spectra)); by = x -> parse(Float64, x))
+                lens = [length(spectra[kk]) for kk in ks]
+                mat = fill(NaN, maximum(lens), length(ks))
+                for (j, kk) in enumerate(ks)
+                    v = spectra[kk]
+                    mat[1:length(v), j] = v
+                end
+                spec_payload = Dict("gains" => parse.(Float64, ks), "spectra" => mat,
+                                    "k_per_gain" => lens)
+            end
+
             lock(lk) do
                 isempty(rows) || CSV.write(counts_path, DataFrame(rows); append = isfile(counts_path))
                 CSV.write(units_path, DataFrame([unit]); append = isfile(units_path))
@@ -434,12 +497,16 @@ function run_sweep_v2(cfg::Q2ConfigV2; resume_dir::Union{String,Nothing} = nothi
                 if cfg.save_spectra
                     npzwrite(joinpath(outdir, "spectra", "abseigs_a$(akey)_r$(r).npz"),
                              Dict("abs_eigs" => abs_evs))
-                    if !isempty(spectra)
-                        ks = sort(collect(keys(spectra)); by = x -> parse(Float64, x))
-                        npzwrite(joinpath(outdir, "spectra", "lyap_a$(akey)_r$(r).npz"),
-                                 Dict("gains" => parse.(Float64, ks),
-                                      "spectra" => reduce(hcat, [spectra[k] for k in ks])))
+                    # Probe curve: the only record of WHY a unit was flagged not_mono.
+                    if haskey(minfo, "probe_gains")
+                        mkpath(joinpath(outdir, "probes"))
+                        npzwrite(joinpath(outdir, "probes", "probe_a$(akey)_r$(r).npz"),
+                                 Dict("probe_gains" => Float64.(minfo["probe_gains"]),
+                                      "probe_mles"  => Float64.(minfo["probe_mles"]),
+                                      "probe_ses"   => Float64.(minfo["probe_ses"])))
                     end
+                    spec_payload === nothing ||
+                        npzwrite(joinpath(outdir, "spectra", "lyap_a$(akey)_r$(r).npz"), spec_payload)
                 end
                 state[ukey] = Dict("status" => "done", "elapsed_s" => time() - t0)
                 _atomic_write_json(state_path, state)

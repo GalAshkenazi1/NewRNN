@@ -39,7 +39,7 @@ const DEFAULT_LYAP_K           = 0      # 0 ⇒ k = N (full spectrum; required t
 
 # ===== Reproducibility / output =====
 const DEFAULT_MASTER_SEED = 20_261_021
-const DEFAULT_OUTPUT_ROOT = abspath(joinpath(@__DIR__, "results"))   # research-new/q2_critical_gain/results/
+const DEFAULT_OUTPUT_ROOT = abspath(joinpath(@__DIR__, "..", "results"))   # v1/results/
 const DEFAULT_SAVE_SPECTRA = true       # full spectra make the long run re-analysable
 
 """
