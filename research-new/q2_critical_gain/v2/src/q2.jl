@@ -60,6 +60,7 @@ Base.@kwdef struct Q2ConfigV2
 
     # --- bisection (mode :mle) ---
     bisect_probe_factors::Vector{Float64} = [0.6, 0.8, 0.95, 1.05, 1.2, 1.5, 2.0, 2.6]
+    bisect_max_extensions::Int = 5     # geometric widenings when the probes miss the crossing
     bisect_maxiter::Int       = 20
     bisect_rel_tol::Float64   = 1e-3   # bracket width as a fraction of g*_eig
     bisect_stop_at_noise::Bool = true  # stop once |MLE| < its own standard error
@@ -106,6 +107,19 @@ to_dict(cfg::Q2ConfigV2) =
     Dict{String,Any}(String(f) => getfield(cfg, f) for f in fieldnames(Q2ConfigV2))
 
 # cfg-typed helpers, provided for Q2ConfigV2 by dispatch (bodies identical to the v1 ones)
+"""
+    unit_seed(cfg, alpha, realization) -> Int
+
+Seed for one unit, derived independently of how many realizations the run contains.
+
+Deliberately NOT drawn from a sequential RNG stream: such a stream re-partitions whenever
+`n_realizations` changes, which would alter every seed and make an extended run a different
+dataset. Hashing `(master_seed, alpha, realization)` keeps realization `r`'s network fixed
+forever, so a 120-realization run can later be extended to 200 with the first 120 still valid.
+"""
+unit_seed(cfg, alpha::Real, realization::Integer) =
+    Int(hash((cfg.master_seed, Float64(alpha), Int(realization))) % typemax(Int32))
+
 function draw_W0(cfg::Q2ConfigV2, alpha::Float64, seed::Integer)
     Random.seed!(seed)
     return RNN(cfg.N, 1.0, make_symmetric_stable_sampler(alpha), tanh)
@@ -225,6 +239,26 @@ function find_g_mle(cfg::Q2ConfigV2, rnn, g_star_eig::Float64)
         push!(pm, m); push!(ps, s)
     end
 
+    # The probe window is anchored on g*_eig = 1/rho, and rho is set by a SINGLE extreme
+    # eigenvalue (289x outlier factor at alpha=1). On an outlier draw g*_eig sits far below the
+    # true crossing, which then falls above the top probe and the unit returns NaN. Those are
+    # exactly the large-ratio units, so dropping them biases the median ratio DOWNWARD -- the
+    # headline Q2 number. Widen the window geometrically rather than giving up; only the units
+    # that need it (~12% in the first batch) pay for the extra evaluations.
+    n_ext = 0
+    while n_ext < cfg.bisect_max_extensions && all(<=(0), pm)
+        g = 2 * probes[end]                     # crossing is above the ceiling
+        m, s = mle_with_se(cfg, rnn, g)
+        push!(probes, g); push!(pm, m); push!(ps, s)
+        n_ext += 1
+    end
+    while n_ext < cfg.bisect_max_extensions && pm[1] > 0
+        g = probes[1] / 2                       # crossing is below the floor
+        m, s = mle_with_se(cfg, rnn, g)
+        pushfirst!(probes, g); pushfirst!(pm, m); pushfirst!(ps, s)
+        n_ext += 1
+    end
+
     # Count every sign change, not just the first. MLE(g) is non-monotonic in ~57% of
     # heavy-tailed units (periodic windows: 7/8 of units at alpha=1, 0/8 at alpha=2), which
     # breaks the single-crossing assumption bisection relies on. We still take the FIRST
@@ -242,7 +276,8 @@ function find_g_mle(cfg::Q2ConfigV2, rnn, g_star_eig::Float64)
     end
     info = Dict{String,Any}("probe_gains" => probes, "probe_mles" => pm, "probe_ses" => ps,
                             "n_up" => n_up, "n_down" => n_down,
-                            "n_sign_changes" => n_up + n_down, "not_mono" => not_mono)
+                            "n_sign_changes" => n_up + n_down, "not_mono" => not_mono,
+                            "n_extensions" => n_ext)
     if isnan(lo)
         info["status"] = all(<=(0), pm) ? "no_crossing_below_hi" : "no_bracket"
         return NaN, info
@@ -333,6 +368,7 @@ function run_unit(cfg::Q2ConfigV2, alpha::Float64, r::Int, seed::Integer,
             n_sign_changes = get(minfo, "n_sign_changes", 0),
             mle_se = get(minfo, "se", NaN),
             bisect_iters = get(minfo, "iters", -1),
+            n_extensions = get(minfo, "n_extensions", 0),
             bisect_status = get(minfo, "status", "n/a"),
             stopped_by = get(minfo, "stopped_by", "n/a"))
     return rows, unit, eig_rows, spectra, abs_evs, minfo
@@ -451,10 +487,14 @@ function run_sweep_v2(cfg::Q2ConfigV2; resume_dir::Union{String,Nothing} = nothi
              "gain_grids" => grids, "anchors" => anchors,
              "lyap_k" => lyap_k(cfg), "acc_T" => acc_steps(cfg), "total_T" => total_T(cfg)))
 
-    seed_rng = Xoshiro(cfg.master_seed)
-    seeds = Dict(string(a) => rand(seed_rng, 1:typemax(Int32), cfg.n_realizations) for a in cfg.alphas)
+    # Seeds are derived per (alpha, realization) rather than from one sequential stream — see
+    # unit_seed. A stream re-partitions when n_realizations changes, silently altering every seed.
 
-    units = [(a, r) for a in cfg.alphas for r in 1:cfg.n_realizations]
+    # Realization-major order: all alphas get realization 1, then all get realization 2, ...
+    # Alpha-major ordering would hand each thread a contiguous block of ONE alpha, so stopping the
+    # run early (or at a deadline) would leave some alphas complete and others barely started.
+    # This way an interrupted run still has even coverage across alphas.
+    units = [(a, r) for r in 1:cfg.n_realizations for a in cfg.alphas]
     lk = ReentrantLock()
     done = Threads.Atomic{Int}(0)
     t_start = time()
@@ -470,7 +510,7 @@ function run_sweep_v2(cfg::Q2ConfigV2; resume_dir::Union{String,Nothing} = nothi
         t0 = time()
         try
             rows, unit, eig_rows, spectra, abs_evs, minfo =
-                run_unit(cfg, a, r, seeds[akey][r], grids[akey], eig_grids[akey])
+                run_unit(cfg, a, r, unit_seed(cfg, a, r), grids[akey], eig_grids[akey])
 
             # Assemble the spectra matrix BEFORE taking the lock, so nothing fallible runs
             # between the CSV appends and marking the unit done. (Previously a failure here left

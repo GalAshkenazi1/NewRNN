@@ -144,6 +144,84 @@ function plot_mle_curves(counts::DataFrame, picks::Vector{<:Tuple})
 end
 
 """
+    probe_curves(run_dir) -> DataFrame
+
+The saved bisection probe curves, reshaped into the `counts` layout (`alpha`, `realization`, `g`,
+`mle`). Mode B writes no per-gain rows, so this is what lets a Mode B run feed `plot_mle_curves`.
+Note the gains are the probe points only (8-13 per unit), not a dense grid.
+"""
+function probe_curves(run_dir::String)
+    pd = joinpath(run_dir, "probes")
+    rows = NamedTuple[]
+    isdir(pd) || return DataFrame(alpha = Float64[], realization = Int[], g = Float64[],
+                                  mle = Float64[])
+    for f in readdir(pd)
+        m = match(r"^probe_a([0-9.]+)_r(\d+)\.npz$", f)
+        m === nothing && continue
+        d = npzread(joinpath(pd, f))
+        a, r = parse(Float64, m[1]), parse(Int, m[2])
+        for (g, v) in zip(d["probe_gains"], d["probe_mles"])
+            push!(rows, (; alpha = a, realization = r, g = Float64(g), mle = Float64(v)))
+        end
+    end
+    return sort(DataFrame(rows), [:alpha, :realization, :g])
+end
+
+"""
+    generate_run_figures(run_dir; outdir = run_dir/figures) -> Vector{String}
+
+Figures and summary tables for a finished v2 run, built from `units.csv` plus the saved probe
+curves — nothing is re-simulated. Mirrors `regenerate_v1_figures`, but reads the v2 schema, where
+`g_star_eigenmass` and `not_mono` are already columns rather than things to recompute.
+"""
+function generate_run_figures(run_dir::String;
+                              outdir::String = joinpath(run_dir, "figures"))
+    mkpath(outdir)
+    units = CSV.read(joinpath(run_dir, "units.csv"), DataFrame)
+    summary = summarize_gains(units)
+    p = hasproperty(units, :eigenmass_p) ? first(units.eigenmass_p) : 0.01
+
+    CSV.write(joinpath(run_dir, "summary.csv"), summary)
+    CSV.write(joinpath(run_dir, "window_prevalence.csv"), window_prevalence(units))
+
+    written = String[]
+    save(name, plt) = (f = joinpath(outdir, name); savefig(plt, f); push!(written, f))
+    n_per = nrow(units) ÷ length(unique(units.alpha))
+    ttl = "$(nrow(units)) units, $n_per per alpha"
+
+    for (st, nm) in ((:median, "critical_gains_median.png"), (:mean, "critical_gains_mean.png"),
+                     (:both, "critical_gains_both.png"))
+        save(nm, plot_critical_gains(summary; stat = st, p = p,
+                                     title = "Critical gain vs alpha  ($ttl, $st)"))
+    end
+    save("critical_gains_mle_vs_eig.png",
+         plot_critical_gains(summary; show_eigenmass = false, p = p))
+    save("critical_gains_mle_vs_eigenmass.png",
+         plot_critical_gains(summary; show_eig = false, p = p))
+
+    for st in (:median, :mean)
+        save("delta_$(st).png",      plot_delta(summary; vs = :eig,  stat = st))
+        save("delta_mass_$(st).png", plot_delta(summary; vs = :mass, stat = st))
+        save("ratio_$(st).png",      plot_delta(summary; vs = :eig,  stat = st, ratio = true))
+        save("ratio_mass_$(st).png", plot_delta(summary; vs = :mass, stat = st, ratio = true))
+    end
+
+    save("window_prevalence.png", plot_window_prevalence(units))
+
+    # One monotone unit beside a windowed one, from the probe curves.
+    pc = probe_curves(run_dir)
+    if !isempty(pc)
+        mono = units[.!units.not_mono .&& units.alpha .== maximum(units.alpha), :]
+        wind = units[units.not_mono .&& units.alpha .== minimum(units.alpha), :]
+        picks = Tuple[]
+        isempty(mono) || push!(picks, (first(mono.alpha), first(mono.realization)))
+        isempty(wind) || push!(picks, (first(wind.alpha), first(wind.realization)))
+        isempty(picks) || save("mle_probe_examples.png", plot_mle_curves(pc, picks))
+    end
+    return written
+end
+
+"""
     regenerate_v1_figures(v1_dir, outdir; p = 0.01) -> Vector{String}
 
 Rebuild the v1 figures under the new schema — median, mean, and the eigen-mass criterion —
