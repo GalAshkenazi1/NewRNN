@@ -143,6 +143,87 @@ function plot_mle_curves(counts::DataFrame, picks::Vector{<:Tuple})
     return plt
 end
 
+# Spaced geometrically, not uniformly: the fraction of modes outside at chaos onset is ~1-2% for
+# alpha <= 1.9 but jumps to 8.3% at alpha=1.95 and 16.3% at alpha=2.0, so the ladder needs fine
+# resolution near 1% AND a ceiling above 16% for the bands to enclose g*_MLE at every alpha.
+const MASS_LADDER = [0.01, 0.02, 0.03, 0.05, 0.08, 0.12, 0.20]
+
+"""
+    mass_gradient_levels(run_dir, units; ps = MASS_LADDER, stat = :median) -> NamedTuple
+
+`g*_eigenmass` evaluated at a LADDER of mass fractions, per alpha: `(; alpha, ps, g_eig, g_mass)`
+where `g_mass[i, j]` is the gain at which fraction `ps[j]` of modes has left the unit circle for
+`alpha[i]`. `g_eig` is the `p -> 0` limit (`1/rho`), which anchors the bottom of the ladder.
+
+Recomputed from the saved `|lambda(W0)|` of every realization, so any ladder can be drawn after
+the fact without re-simulating. Reading ~1350 spectra takes a few tens of seconds.
+"""
+function mass_gradient_levels(run_dir::String, units::DataFrame;
+                              ps = MASS_LADDER, stat::Symbol = :median)
+    agg = stat === :mean ? _mn : _med_p
+    alphas = sort(unique(units.alpha))
+    psv = collect(float.(ps))
+    g_mass = fill(NaN, length(alphas), length(psv))
+    g_eig  = fill(NaN, length(alphas))
+    for (i, a) in enumerate(alphas)
+        cols = [Float64[] for _ in psv]
+        eig  = Float64[]
+        for r in units[units.alpha .== a, :realization]
+            ae = read_abs_eigs(run_dir, a, r)
+            isempty(ae) && continue
+            push!(eig, 1 / maximum(ae))
+            for (j, p) in enumerate(psv)
+                push!(cols[j], g_star_eigenmass_of(ae, p))
+            end
+        end
+        g_eig[i] = agg(eig)
+        for j in eachindex(psv)
+            g_mass[i, j] = agg(cols[j])
+        end
+    end
+    return (; alpha = alphas, ps = psv, g_eig, g_mass)
+end
+
+"""
+    plot_mass_gradient(lv, summary; stat = :median, title = ...) -> Plot
+
+`g*_eig` and `g*_MLE` against alpha, over a shaded **mass gradient**: each band is the gain range
+within which successive percentages of eigenvalues leave the unit circle (1%, 2%, ... from
+`mass_gradient_levels`). Where the `g*_MLE` line falls inside that stack answers, directly and
+visually, *how much* of the spectrum must escape before the dynamics actually turn chaotic.
+
+Bands replace the single `g*_eigenmass` line of `plot_critical_gains(; show_eig = false)`: the
+criterion is a continuum in `p`, and shading shows the whole continuum rather than one slice.
+"""
+function plot_mass_gradient(lv::NamedTuple, summary::DataFrame; stat::Symbol = :median,
+                            title::String = "Critical gain over the eigenvalue-mass gradient")
+    plt = plot(; xlabel = "α  (Lévy stability index)", ylabel = "critical gain  g",
+               title = title, titlefontsize = 11, legend = :topleft, legendfontsize = 7,
+               left_margin = 5Plots.mm, bottom_margin = 4Plots.mm)
+
+    # Stack the bands outward from 1/rho, growing MORE opaque with the mass fraction: a few
+    # escaped modes barely tint the background, a fifth of the spectrum reads as solid.
+    lower = lv.g_eig
+    nb = length(lv.ps)
+    for j in 1:nb
+        upper = lv.g_mass[:, j]
+        plot!(plt, lv.alpha, upper; fillrange = lower, color = :seagreen,
+              fillalpha = 0.10 + 0.45 * (j - 1) / max(nb - 1, 1),
+              linealpha = 0.30, lw = 0.8, linecolor = :seagreen,
+              label = "≤ $(round(100 * lv.ps[j]; digits = 2))% of modes outside")
+        lower = upper
+    end
+
+    for (q, colour, mk, lab) in ((:g_star_eig, :steelblue, :circle, "g*_eig  (first |eig| > 1)"),
+                                 (:g_star_mle, :firebrick, :diamond, "g*_MLE  (chaos onset)"))
+        hasproperty(summary, Symbol(q, :_median)) || continue
+        y, err = _series(summary, q, stat === :both ? :median : stat)
+        plot!(plt, summary.alpha, y; yerror = err, marker = mk, ms = 5, lw = 2,
+              color = colour, label = lab)
+    end
+    return plt
+end
+
 """
     probe_curves(run_dir) -> DataFrame
 
@@ -175,7 +256,8 @@ curves — nothing is re-simulated. Mirrors `regenerate_v1_figures`, but reads t
 `g_star_eigenmass` and `not_mono` are already columns rather than things to recompute.
 """
 function generate_run_figures(run_dir::String;
-                              outdir::String = joinpath(run_dir, "figures"))
+                              outdir::String = joinpath(run_dir, "figures"),
+                              mass_ps = MASS_LADDER)
     mkpath(outdir)
     units = CSV.read(joinpath(run_dir, "units.csv"), DataFrame)
     summary = summarize_gains(units)
@@ -207,6 +289,13 @@ function generate_run_figures(run_dir::String;
     end
 
     save("window_prevalence.png", plot_window_prevalence(units))
+
+    lv = mass_gradient_levels(run_dir, units; ps = mass_ps)
+    save("mass_gradient.png", plot_mass_gradient(lv, summary))
+    CSV.write(joinpath(run_dir, "mass_gradient_levels.csv"),
+              DataFrame([:alpha => lv.alpha, :g_star_eig => lv.g_eig,
+                         (Symbol("g_p", replace(string(p), "." => "")) => lv.g_mass[:, j]
+                          for (j, p) in enumerate(lv.ps))...]))
 
     # One monotone unit beside a windowed one, from the probe curves.
     pc = probe_curves(run_dir)
