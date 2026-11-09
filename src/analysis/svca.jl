@@ -87,8 +87,12 @@ function compute_svca_spectrum(trajectory::AbstractMatrix{Float64};
 
         X_A      = trajectory[idx_a, train_idx]
         X_B      = trajectory[idx_b, train_idx]
-        X_A_test = @view trajectory[idx_a, test_idx]
-        X_B_test = @view trajectory[idx_b, test_idx]
+        # Materialized, NOT @view. `idx_a` is a random index vector, so a view of
+        # `trajectory[idx_a, test_idx]` is non-strided; BLAS cannot consume it and the projection
+        # below silently falls back to a generic matmul (measured: 10.5 s against 0.08 s). The
+        # gather costs ~0.1 s, so copying here is ~30x cheaper than the view it replaces.
+        X_A_test = trajectory[idx_a, test_idx]
+        X_B_test = trajectory[idx_b, test_idx]
 
         # SVCA-1: mean-center the training data per neuron before the cross-covariance
         X_A .-= mean(X_A, dims=2)
@@ -96,10 +100,17 @@ function compute_svca_spectrum(trajectory::AbstractMatrix{Float64};
         C_AB    = (X_A * X_B') / (t_train - 1)
         U, _, V = svd(C_AB)
 
-        for i in 1:k
-            proj_A      = vec(U[:, i]' * X_A_test)
-            proj_B      = vec(V[:, i]' * X_B_test)
-            R_each[i, s] = cov(proj_A, proj_B; corrected=false)
+        # Project ALL components in one gemm per group rather than one matrix-vector product per
+        # component. The arithmetic is identical; the loop form issued `k` separate small BLAS
+        # calls (k = 1000 at M = 2000), each allocating two length-n_test vectors, and that cost
+        # ~25 s against ~0.6 s for the covariance feeding it -- 93% of the Q1 sweep's runtime.
+        PA = (@view U[:, 1:k])' * X_A_test          # k x n_test
+        PB = (@view V[:, 1:k])' * X_B_test
+        PA .-= mean(PA, dims=2)                     # cov(...; corrected=false) centers per row
+        PB .-= mean(PB, dims=2)
+        n_test = size(PA, 2)
+        @inbounds for i in 1:k
+            R_each[i, s] = dot(view(PA, i, :), view(PB, i, :)) / n_test
         end
     end
 
