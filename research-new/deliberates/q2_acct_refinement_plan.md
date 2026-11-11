@@ -142,3 +142,83 @@ since they do not depend on `acc_T` at all. Any difference means the pairing is 
   real periodic windows from convergence wobble. Related, but a separate question from the
   crossing location, and the v2 rate (20.5% overall) is already far below v1's 57% because the
   noise floor is lower.
+
+---
+
+# AMENDMENT (2026-11-09) — scope extended to re-anchor Q1
+
+Status: **verified and ready to launch; not yet run.** Decision taken 2026-11-09 after the Q1 demo
+(`q1_dimensionality/v1/results/q1_20261103T171311`, 448 units) and the SVCA speedup (`9809125`).
+
+## Why the scope grew: the Q1 `u` axis is the real casualty
+
+The original plan picked alphas {1.0, 1.75, 1.8, 1.85, 1.9, 2.0} to answer the *plateau* question.
+That is no longer the main reason to run it. The Q1 demo anchors its gain axis on `g*_MLE`, and the
+`u` coordinate (`g = g*_eig + u*(g*_MLE - g*_eig)`) is **baked in at simulation time**. The bias
+therefore distorts the x-axis of every Q1 figure, by an amount that varies with alpha:
+
+| alpha | `g*_MLE/g*_eig` | window width (in `g*_eig`) | bias in `g*_MLE` | **distortion of the `u` axis** |
+|---|---|---|---|---|
+| 1.0 | 1.49 | 0.49 | ~0.06% | **0.2%** |
+| 2.0 | 1.12 | 0.12 | ~3.6% | **33%** |
+
+At alpha=2 the window's upper third is misplaced; at alpha=1 it is essentially exact. Since the
+central Q1 claim is *where inside the transition window dimensionality collapses, as a function of
+alpha*, that comparison is currently read off a ruler whose alpha=2 end is stretched by a third.
+The demo's single most load-bearing number -- `D = 2.6` at alpha=2, measured **exactly at
+`g*_MLE`**, the bottom of the U -- sits precisely where the bias is largest, so "at chaos onset"
+may really be "just inside chaos".
+
+To serve re-anchoring, the refinement must cover **every alpha and every realization Q1 will use**,
+not just the plateau alphas.
+
+## Amended configuration
+
+| parameter | original plan | **amended** | why |
+|---|---|---|---|
+| alphas | 6 (plateau subset) | **all 9** (`DEFAULT_ALPHAS`) | Q1 re-anchoring needs every alpha |
+| realizations | 1–25 | **1–24** | matches the planned full-Q1 realization count |
+| units | 150 | **216** | |
+| `mle_acc_T` | 20000 | 20000 (unchanged) | 4x; buys exactly two more bisection levels |
+| `master_seed` | 20261102 | 20261102 (unchanged) | **required** for pairing |
+
+### Launch command (verified by `--dry-run`: 216 units, `acc_T=20000`, `total_T=20700`)
+
+```
+julia --project=. --threads=18 research-new/q2_critical_gain/v2/src/run.jl \
+  --mode mle --n-realizations 24 --mle-acc-T 20000 --master-seed 20261102
+```
+
+No code changes are required -- every knob is already on the CLI, and `alphas`, `N`, `warmup_T`
+(500) and `align_T` (200) all default to exactly the completed run's values.
+
+### TRAP: `--master-seed` is NOT optional
+
+`DEFAULT_MASTER_SEED = 20_261_021` (`v1/src/q2.jl:41`), but the completed run used **20261102**,
+supplied on the command line. Omitting the flag does not degrade the pairing -- it destroys it:
+
+```
+seed matches Q2 run                       : 216 / 216   (with --master-seed 20261102)
+seed matches if the flag is omitted       :   0 / 216
+```
+
+Verified 2026-11-09 by reproducing `unit_seed` against the completed run's `units.csv`. This is
+plan check #1, and it is now **passed in advance, at zero compute cost** -- the refinement is
+guaranteed to redraw the identical 216 networks.
+
+## Amendment: drop the separate pilot, use resume instead
+
+The original plan called for a standalone 18-unit pilot (~1.5 h) before committing. That is now
+redundant: `run_sweep_v2` is resumable and writes `units.csv` incrementally, so the **first ~18
+units of the real run are the pilot**. Inspect `bisect_iters` and the bracket width after ~1.5 h;
+if the depth has not increased as predicted, kill it and nothing is wasted -- those units are
+already on disk and a corrected relaunch resumes past them. This removes a 1.5 h serial step
+without removing the safeguard it provided.
+
+## Why this comes before the full Q1, not after
+
+Post-SVCA-fix the full Q1 grid (9 alpha x 14 gains x 24 realizations = 3024 units) costs roughly
+10-15 h, against 22 h for the Q2 sweep it depends on. Running Q1 first and correcting later would
+mean **re-simulating all 3024 units**, because `u` is fixed at simulation time. Running the 216-unit
+correction first costs ~17 h once and makes the Q1 run final. Sequence: refinement -> apply the
+alpha-resolved correction to all 1350 units -> full Q1 on corrected anchors.
