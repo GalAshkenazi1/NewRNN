@@ -210,12 +210,27 @@ than the full 14 x 5 + 9 x 5 cross-product -- which is ~118 near-duplicate PNGs 
 """
 function generate_q1_figures(run_dir::String; outdir::String = joinpath(run_dir, "figures"),
                              all_rungs::Bool = false)
-    mkpath(outdir)
     res = analyze_run(run_dir)
     summary = res.summary
     written = String[]
-    save(name, plt) = (f = joinpath(outdir, name); savefig(plt, f); push!(written, f))
     sane(s) = replace(s, " " => "", "*" => "", "=" => "", "." => "p", "x" => "x")
+
+    # Figures live in a fixed four-group tree, one level of subfolder per group keyed by the
+    # variable that is HELD FIXED in that group (M, alpha, or the gain rung). Each leaf folder
+    # therefore holds one file per metric, so "show me every metric at M=512" is one directory
+    # rather than a filename-prefix search across a flat pile of ~120 PNGs.
+    #
+    #   figures/dg_M/dg_M512/dg_M512_pr_cov_sb.png     D vs gain   at fixed M      (curve/alpha)
+    #   figures/dgM_a/dgM_a2p0/dgM_a2p0_pr_cov_sb.png  D vs gain   at fixed alpha  (curve/M)
+    #   figures/dm_GAIN/dm_gstarMLE/dm_gstarMLE_...png D vs M      at fixed rung
+    #   figures/var_inq/var_inq_gstarMLE/prratio_...   PR(:pear)/PR(:cov) at fixed rung
+    save(group, leaf, name, plt) = begin
+        dir = joinpath(outdir, group, leaf)
+        mkpath(dir)
+        f = joinpath(dir, name)
+        savefig(plt, f)
+        push!(written, f)
+    end
 
     metrics_present = [q for q in (:pr_cov_sb, :pr_cov, :pr_pear_sb, :svca_ev_n, :svca_slope)
                        if hasproperty(summary, Symbol(q, :_median))]
@@ -227,20 +242,27 @@ function generate_q1_figures(run_dir::String; outdir::String = joinpath(run_dir,
         intersect(unique(summary.M), [8, 64, 512, maximum(summary.M)])
 
     for lab in key_rungs, q in metrics_present
-        save("dm_$(sane(lab))_$(q).png", plot_dm(summary, lab; metric = q))
+        leaf = "dm_$(sane(lab))"
+        save("dm_GAIN", leaf, "$(leaf)_$(q).png", plot_dm(summary, lab; metric = q))
     end
     for M in key_Ms, q in metrics_present
-        save("dg_M$(M)_$(q).png", plot_dg(summary, M; metric = q))
+        leaf = "dg_M$(M)"
+        save("dg_M", leaf, "$(leaf)_$(q).png", plot_dg(summary, M; metric = q))
     end
     # The transposed view: one alpha per figure, one curve per M. Drawn for every alpha (there
     # are only a handful) because it is the view that shows whether the SHAPE of D(g) -- not just
     # its height -- depends on how much of the network is observed.
     for a in sort(unique(summary.alpha)), q in metrics_present
-        save("dgM_a$(sane(string(a)))_$(q).png", plot_dg_by_m(summary, a; metric = q))
+        leaf = "dgM_a$(sane(string(a)))"
+        save("dgM_a", leaf, "$(leaf)_$(q).png", plot_dg_by_m(summary, a; metric = q))
     end
-    # Variance inequality at the landmark rungs.
-    for lab in intersect(unique(summary.label), ["g*_eig", "g*_MLE", "eig x 0.7"])
-        save("prratio_$(sane(lab)).png", plot_pr_ratio(summary, lab))
+    # Variance inequality: the landmark rungs by default, every rung under `all_rungs`
+    # (it follows the same switch as the other three groups rather than being pinned to three).
+    vi_rungs = all_rungs ? unique(summary.label) :
+        intersect(unique(summary.label), ["g*_eig", "g*_MLE", "eig x 0.7"])
+    for lab in vi_rungs
+        save("var_inq", "var_inq_$(sane(lab))", "prratio_$(sane(lab)).png",
+             plot_pr_ratio(summary, lab))
     end
     return written
 end

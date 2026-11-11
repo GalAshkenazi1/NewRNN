@@ -22,7 +22,15 @@ using HeavyRNN
 include(joinpath(@__DIR__, "..", "..", "..", "q2_critical_gain", "v2", "src", "q2.jl"))
 include(joinpath(@__DIR__, "subsets.jl"))
 
-const Q1_OUTPUT_ROOT = abspath(joinpath(@__DIR__, "..", "results"))
+# results/ is split in two, and every writer must pick the right half:
+#   results/sweeps/  one directory per simulated sweep  (written by run_sweep)
+#   results/conj/    conjoined/aggregated datasets built from >= 2 sweeps (written by
+#                    src/combine_runs.py). Nothing here is simulated directly.
+# Keeping them apart means "which of these are raw runs?" is answered by the path, not by
+# remembering which tag meant what.
+const Q1_RESULTS_ROOT = abspath(joinpath(@__DIR__, "..", "results"))
+const Q1_OUTPUT_ROOT  = joinpath(Q1_RESULTS_ROOT, "sweeps")
+const Q1_CONJ_ROOT    = joinpath(Q1_RESULTS_ROOT, "conj")
 
 # The completed 150-realization Q2 Mode B sweep: 1350 units, zero failures. Its units.csv is the
 # lookup table for per-realization g*_eig and g*_MLE.
