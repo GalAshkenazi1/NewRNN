@@ -31,7 +31,7 @@ function parse_args_()
     @add_arg_table! s begin
         "--dataset";  arg_type = String; default = nothing; help = "dataset name in data/"
         "--alphas";   arg_type = String; default = nothing; help = "comma-separated filter"
-        "--drive";    arg_type = String; default = nothing; help = "auto | driven"
+        "--drive";    arg_type = String; default = nothing; help = "autonomous | driven"
         "--metrics";  arg_type = String; default = nothing; help = "comma-separated metric names"
         "--m-grid";   arg_type = String; default = nothing; help = "comma-separated M; default: full N"
         "--repeats";  arg_type = Int;    default = 1;       help = "row permutations per recording"
@@ -39,6 +39,8 @@ function parse_args_()
         "--seed";     arg_type = Int;    default = 20261130; help = "seeds the row permutations"
         "--params";   arg_type = String; default = nothing
             help = "override metric params, e.g. pr_split_block_cov:gap=20,n_pairs=2;svca:k_max=16"
+        "--data-root"; arg_type = String; default = nothing
+            help = "read recordings from somewhere other than data/"
         "--list";     action = :store_true; help = "print the registry and exit"
         "--dry-run";  action = :store_true; help = "print what would be computed, then exit"
     end
@@ -119,6 +121,7 @@ function main()
             "a recorded trajectory does not contain. See the note at the bottom of registry.jl.")
     end
 
+    a["data-root"] === nothing || set_data_root!(a["data-root"])
     overrides = parse_overrides(a["params"])
     for k in keys(overrides)
         k in names || error("--params names $k, which is not in --metrics")
@@ -126,7 +129,7 @@ function main()
 
     sel = Dict{Symbol,Any}()
     a["dataset"] === nothing || (sel[:dataset] = a["dataset"])
-    a["drive"]   === nothing || (sel[:drive]   = a["drive"])
+    a["drive"]   === nothing || (sel[:drive]   = drive_token(a["drive"]))
     a["alphas"]  === nothing || (sel[:alpha]   = parse_floats(a["alphas"]))
     recs = select_recordings(; sel...)
     nrow(recs) == 0 && error("no recordings match $(sel). Is data/index.csv populated?")
@@ -188,7 +191,7 @@ function main()
         rec = rowlist[ri]
         local X
         try
-            X = read_recording(String(rec.dataset), String(rec.rec_id)).X
+            X = read_recording(rec).X
         catch e
             @warn "could not read recording" rec_id = rec.rec_id exception = e
             continue

@@ -13,9 +13,10 @@
 # metadata lives in data/index.csv -- which is also what makes recordings selectable
 # without opening them.
 
-using NPZ, CSV, DataFrames, Dates, SHA, Printf
+using NPZ, CSV, DataFrames, Dates, SHA, Printf, JSON
 
-export recording_id, write_recording, read_recording, recording_path,
+export recording_id, recording_dir, set_data_root!, recording_relpath, drive_token,
+       write_recording, read_recording, read_recording_config,
        append_index!, read_index, select_recordings, data_root, RECORD_INDEX_COLUMNS
 
 const RECORD_INDEX_COLUMNS = [
@@ -31,28 +32,108 @@ const RECORD_INDEX_COLUMNS = [
     :drive, :sigma, :x0_scale,
 ]
 
-"Repo-relative `data/` directory. Resolved from this file, so it survives a move."
-data_root() = abspath(joinpath(@__DIR__, "..", "data"))
+# The data root. Defaults to the repo's data/, resolved from this file so it survives a
+# move; `set_data_root!` redirects it, which is how a smoke or scratch run avoids writing
+# into the real store (and how --data-root is implemented).
+const _DATA_ROOT = Ref{String}("")
+data_root() = isempty(_DATA_ROOT[]) ? abspath(joinpath(@__DIR__, "..", "data")) : _DATA_ROOT[]
+set_data_root!(p::AbstractString) = (_DATA_ROOT[] = abspath(p))
 
-recording_path(dataset::AbstractString, rec_id::AbstractString; root = data_root()) =
-    joinpath(root, dataset, "rec", rec_id * ".npz")
+# -------------------------------------------------------------------------------------
+# The layout. A recording is addressed by WHAT IT IS, not by which run produced it:
+#
+#   data/<drive>/alpha_<a>/gain_<ii>_<label>/realization_<rr>/{trajectory.npz, config.json}
+#
+# Two consequences worth stating, because they are the reason for this shape rather than a
+# flat store:
+#
+#  * The driven/autonomous pairing falls out of the path. Q1 v1 and v2 draw from the SAME
+#    Q2 seeds and share rungs 1-14, so `driven/alpha_2p00/gain_04_gstar-eig/realization_03`
+#    and `autonomous/...` with the same tail are the same network at the same gain with
+#    only the input removed. Comparing them is a path substitution.
+#
+#  * The gain folder is keyed on the RUNG, not on g. It has to be: g is computed per
+#    network from that realization's own g*_eig and g*_MLE, so the gain VALUE differs
+#    across realizations of one rung. Keying on g would scatter the realizations that
+#    belong together. The rung's g is in each realization's config.json.
+#
+# The flip side is that the path has no run id in it, so two runs that record the same
+# (drive, alpha, rung, realization) at different N or T collide. write_recording refuses
+# that collision rather than silently overwriting -- see the conflict check below.
+# -------------------------------------------------------------------------------------
 
-"""
-    recording_id(; alpha, realization, gain_index, drive) -> String
-
-Human-readable and deterministic, e.g. `a2.0_r1_g07_auto`. Readable matters: these names
-appear in metric tables, in error messages and in figure captions, and an opaque hash
-there costs more than it saves. Uniqueness within a dataset is asserted by the index.
-"""
-function recording_id(; alpha, realization, gain_index, drive::AbstractString)
-    return @sprintf("a%.4g_r%d_g%02d_%s", alpha, realization, gain_index, drive)
+"1.0 -> \"1p00\", 1.95 -> \"1p95\", 1.375 -> \"1p375\": two decimals unless that would round."
+function _num_token(x::Real)
+    s = @sprintf("%.2f", x)
+    parse(Float64, s) == float(x) || (s = rstrip(rstrip(@sprintf("%.6f", x), '0'), '.'))
+    return replace(s, "." => "p", "-" => "m")
 end
 
-"""
-    write_recording(dataset, rec_id, X, x0; meta, root = data_root()) -> NamedTuple
+"""A rung label as a path component: `g*_eig` -> `gstar-eig`, `mle x 1.05` -> `mle-x-1p05`."""
+function _slug(label)
+    s = lowercase(string(label))
+    s = replace(s, "*" => "star", "." => "p", "=" => " ")
+    s = replace(s, r"[^a-z0-9]+" => "-")
+    s = strip(s, '-')
+    return isempty(s) ? "rung" : s
+end
 
-Write one trajectory and return the index row. `X` is N x T_rec with **rows = neurons**,
-matching every metric in `src/analysis/`.
+drive_token(drive) = begin
+    d = lowercase(string(drive))
+    d in ("auto", "autonomous") ? "autonomous" :
+    d in ("driven", "drive")    ? "driven"     :
+    throw(ArgumentError("drive must be autonomous or driven, got $(repr(drive))"))
+end
+
+alpha_token(alpha::Real)       = "alpha_" * _num_token(alpha)
+gain_token(gi::Integer, label) = @sprintf("gain_%02d_%s", gi, _slug(label))
+realization_token(r::Integer)  = @sprintf("realization_%02d", r)
+
+"""
+    recording_dir(; drive, alpha, gain_index, label, realization, root = data_root())
+
+The directory one recording lives in. Everything in it belongs to that recording.
+"""
+recording_dir(; drive, alpha, gain_index, label, realization, root = data_root()) =
+    joinpath(root, drive_token(drive), alpha_token(alpha),
+             gain_token(gain_index, label), realization_token(realization))
+
+"The recording's path relative to the data root -- what `index.csv` stores."
+recording_relpath(; kwargs...) = relpath(recording_dir(; kwargs...), data_root())
+
+const TRAJECTORY_FILE = "trajectory.npz"
+const RECORDING_CONFIG = "config.json"
+
+"""
+    recording_id(; drive, alpha, gain_index, realization) -> String
+
+A compact handle, e.g. `autonomous_a2p00_g07_r01`. Used as the key in metric tables and in
+the permutation seeding, where a full path would be unwieldy -- and readable, because these
+names appear in error messages and figure captions, where an opaque hash costs more than it
+saves. The path is the address; this is the name.
+"""
+recording_id(; drive, alpha, gain_index, realization) =
+    @sprintf("%s_a%s_g%02d_r%02d", drive_token(drive), _num_token(alpha),
+             gain_index, realization)
+
+# Changing any of these means the recording is a different measurement, so finding one of
+# them already on disk with a different value is a collision, not a re-run.
+const _IDENTITY_KEYS = ["N", "T_rec", "stride", "warmup_T", "total_T", "seed",
+                        "sigma", "x0_scale", "g"]
+
+"""
+    write_recording(X, x0; meta, root = data_root(), overwrite = false) -> NamedTuple
+
+Write one trajectory plus its own `config.json`, and return the index row. `X` is
+N x T_rec with **rows = neurons**, matching every metric in `src/analysis/`.
+
+`meta` must carry `drive, alpha, gain_index, label, realization`; those choose the path.
+Everything else in it is recorded alongside.
+
+Each recording folder is SELF-DESCRIBING: `config.json` holds the same fields as the index
+row, so a folder copied somewhere else still says what it is. `data/index.csv` duplicates
+them, and that duplication is deliberate -- the index is there so a study can select across
+thousands of recordings without opening thousands of files.
 
 Float64 is required, and that is deliberate rather than lazy. Float32 would halve the
 disk, but `studies/s7_recover_N_PR/src/sim_gpu.jl` already documents why it is unsafe
@@ -60,46 +141,97 @@ here: storing a near-saturated tanh state in Float32 rounds it to exactly +/-1 a
 its variance -- which is the high-gain regime Q1 measures and the quantity PR is built
 from. `compute_svca_spectrum` is typed to `AbstractMatrix{Float64}` besides.
 
-The write is atomic (temp file + rename), so an interrupted sweep cannot leave a
+Writes are atomic (temp file + rename), so an interrupted sweep cannot leave a
 half-written array that later reads as a valid-looking NPZ.
 """
-function write_recording(dataset::AbstractString, rec_id::AbstractString,
-                         X::AbstractMatrix, x0::AbstractVector;
-                         meta::NamedTuple, root::AbstractString = data_root())
+function write_recording(X::AbstractMatrix, x0::AbstractVector;
+                         meta::NamedTuple, root::AbstractString = data_root(),
+                         overwrite::Bool = false)
     eltype(X) === Float64 || throw(ArgumentError(
         "recordings must be Float64, got $(eltype(X)). Float32 rounds a saturated tanh " *
         "state to exactly +/-1 and erases the variance that PR is computed from."))
     size(X, 1) == length(x0) || throw(ArgumentError(
         "x0 has $(length(x0)) entries but X has $(size(X,1)) rows"))
+    for k in (:drive, :alpha, :gain_index, :label, :realization)
+        haskey(meta, k) || throw(ArgumentError("meta needs $k to place the recording"))
+    end
 
-    path = recording_path(dataset, rec_id; root = root)
-    mkpath(dirname(path))
-    tmp = path * ".tmp"
+    dir = recording_dir(; drive = meta.drive, alpha = meta.alpha,
+                        gain_index = meta.gain_index, label = meta.label,
+                        realization = meta.realization, root = root)
+    cfg_path = joinpath(dir, RECORDING_CONFIG)
+    npz_path = joinpath(dir, TRAJECTORY_FILE)
+
+    # The path encodes the physics, not the run, so a second run at a different N or T
+    # would land here too. Refuse rather than overwrite: the alternative is a store whose
+    # contents silently stop matching the config.json next to them.
+    if isfile(cfg_path) && !overwrite
+        old = JSON.parsefile(cfg_path)
+        # Compare against what WOULD be written, not against `meta`: N and T_rec come from
+        # X itself and are absent from meta, and they are exactly the fields a smoke run at
+        # a smaller N would differ in -- i.e. the collision most likely to actually happen.
+        incoming = merge(Dict{String,Any}("N" => size(X, 1), "T_rec" => size(X, 2)),
+                         Dict(string(k) => v for (k, v) in pairs(meta)))
+        diffs = [k for k in _IDENTITY_KEYS if haskey(incoming, k) &&
+                 haskey(old, k) && !isapprox_or_equal(old[k], incoming[k])]
+        isempty(diffs) || error(
+            "a different recording already occupies\n  $dir\n" *
+            "differing in: $(join(diffs, ", "))\n" *
+            "The path is keyed on (drive, alpha, rung, realization), not on the run, so two " *
+            "runs with different settings collide here. Delete that folder, or record into " *
+            "another root with --data-root.")
+    end
+
+    mkpath(dir)
+    tmp = npz_path * ".tmp"
     npzwrite(tmp, Dict{String,Any}("X" => Array(X), "x0" => Array(x0)))
-    mv(tmp, path; force = true)
+    mv(tmp, npz_path; force = true)
 
-    bytes = filesize(path)
-    digest = open(path, "r") do io; bytes2hex(sha256(io)); end
+    bytes = filesize(npz_path)
+    digest = open(npz_path, "r") do io; bytes2hex(sha256(io)); end
 
-    row = merge((rec_id = rec_id, dataset = dataset,
-                 path = relpath(path, root), sha256 = digest, bytes = bytes,
-                 dtype = string(eltype(X)),
+    row = merge((rec_id = recording_id(; drive = meta.drive, alpha = meta.alpha,
+                                       gain_index = meta.gain_index,
+                                       realization = meta.realization),
+                 drive = drive_token(meta.drive),
+                 path = relpath(npz_path, root),
+                 sha256 = digest, bytes = bytes, dtype = string(eltype(X)),
                  created = string(Dates.now()),
-                 N = size(X, 1), T_rec = size(X, 2)), meta)
+                 N = size(X, 1), T_rec = size(X, 2)),
+                Base.structdiff(meta, NamedTuple{(:drive,)}))
+
+    open(cfg_path, "w") do io
+        JSON.print(io, Dict(string(k) => v for (k, v) in pairs(row)), 2)
+    end
     return row
 end
 
-"""
-    read_recording(dataset, rec_id; root = data_root()) -> (X, x0)
+"Equality that tolerates the float round-trip through JSON."
+isapprox_or_equal(a, b) = (a isa Real && b isa Real) ? isapprox(float(a), float(b); rtol = 1e-12) : a == b
 
-`X` comes back exactly as written, Float64, rows = neurons.
 """
-function read_recording(dataset::AbstractString, rec_id::AbstractString;
-                        root::AbstractString = data_root())
-    path = recording_path(dataset, rec_id; root = root)
-    isfile(path) || error("no recording at $path")
-    d = npzread(path)
+    read_recording(x; root = data_root()) -> (X, x0)
+
+`x` is a row of `index.csv`, a path relative to the data root, or an absolute path --
+either to the `.npz` or to the recording's folder.
+
+`X` comes back exactly as written: Float64, rows = neurons.
+"""
+function read_recording(x; root::AbstractString = data_root())
+    p = x isa AbstractString ? x : String(x.path)
+    isabspath(p) || (p = joinpath(root, p))
+    isdir(p) && (p = joinpath(p, TRAJECTORY_FILE))
+    isfile(p) || error("no recording at $p")
+    d = npzread(p)
     return (X = d["X"], x0 = d["x0"])
+end
+
+"The config.json written beside a recording, as a Dict."
+function read_recording_config(x; root::AbstractString = data_root())
+    p = x isa AbstractString ? x : String(x.path)
+    isabspath(p) || (p = joinpath(root, p))
+    isfile(p) && (p = dirname(p))
+    return JSON.parsefile(joinpath(p, RECORDING_CONFIG))
 end
 
 index_path(root::AbstractString = data_root()) = joinpath(root, "index.csv")

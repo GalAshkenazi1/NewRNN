@@ -1,0 +1,3 @@
+Driven recordings: the network is forced with Gaussian white noise at sigma.
+Filled by a sweep run with --save-trajectories. Layout:
+  alpha_<a>/gain_<ii>_<rung>/realization_<rr>/{trajectory.npz, config.json}

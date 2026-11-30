@@ -2,13 +2,55 @@
 
 ```
 data/
-  index.csv              one row per recording. THE catalogue. Tracked in git.
-  <dataset>/rec/<rec_id>.npz    X (N x T_rec, Float64) and x0. Gitignored.
+  index.csv                               the catalogue, one row per recording
+  autonomous/                             inputs = nothing
+  driven/                                 white-noise drive at sigma
+    alpha_1p95/                           two decimals, more only if that would round
+      gain_04_gstar-eig/                  the RUNG, zero-padded index + label
+        realization_03/
+          trajectory.npz                  X (N x T_rec, Float64) and x0
+          config.json                     what this recording is
 ```
+
+Everything except the `.npz` arrays is tracked in git, so the repository records which
+recordings exist and what each one is even though it cannot hold them.
 
 A **recording** is one simulated trajectory saved to disk: the thing a study would
 otherwise have to re-simulate. It is also the shape the in-vivo data will arrive in — you
 get the recording, and you never get to re-run the animal.
+
+## The layout, and the two decisions in it
+
+A recording is addressed by **what it is**, not by which run produced it. Two things follow,
+and they are the reason for this shape rather than a flat store.
+
+**The driven/autonomous pairing is a path substitution.** Q1 v1 and v2 draw from the same
+Q2 seeds and share rungs 1–14, so
+
+```
+driven/alpha_2p00/gain_04_gstar-eig/realization_03/
+autonomous/alpha_2p00/gain_04_gstar-eig/realization_03/
+```
+
+are the same network at the same gain with only the input removed. The comparison the
+autonomous study exists to make is one string replacement.
+
+**The gain folder is keyed on the rung, not on g.** It has to be: `g` is computed per
+network from that realization's own `g*_eig` and `g*_MLE`, so the gain *value* differs
+across realizations of one rung. Keying folders on `g` would scatter the realizations that
+belong together, which is the opposite of what you want to average over. Each realization's
+own `g` is in its `config.json`.
+
+Note that rungs 15–18 (`mle x 1.10 … 2.00`) were appended after rung 14 to keep v1's
+indices stable, so the folders are not in gain order. The label in each folder name says
+where it really sits.
+
+**The collision this creates, and what happens.** There is no run id in the path, so two
+runs that record the same `(drive, alpha, rung, realization)` at different `N` or `T` would
+land in the same folder. `write_recording` compares against the `config.json` already there
+and **refuses**, naming the field that differs, rather than overwriting. Re-recording
+something identical is allowed, so a resumed sweep is safe. For scratch and smoke runs,
+use `--data-root` and keep them out of the store entirely.
 
 ## Why this exists
 
@@ -22,14 +64,17 @@ re-running the sweep.** The next phase of work has four jobs that assume otherwi
 
 ```julia
 using HeavyRNN
-recs = select_recordings(alpha = 2.0, drive = "auto", gain_index = 15:18)
-X, x0 = read_recording(recs.dataset[1], recs.rec_id[1])      # X is N x T_rec, Float64
+recs = select_recordings(alpha = 2.0, drive = "autonomous", gain_index = 15:18)
+X, x0 = read_recording(recs[1, :])            # X is N x T_rec, Float64
+
+# or straight from the path, which is the point of the layout being readable
+X, x0 = read_recording("autonomous/alpha_2p00/gain_04_gstar-eig/realization_03")
 ```
 
 ```python
 import numpy as np, pandas as pd
 idx = pd.read_csv("data/index.csv")
-r = idx[(idx.alpha == 2.0) & (idx.drive == "auto")].iloc[0]
+r = idx[(idx.alpha == 2.0) & (idx.drive == "autonomous")].iloc[0]
 X = np.load("data/" + r.path)["X"]
 ```
 
@@ -48,6 +93,9 @@ Recording is **off by default, and that is about disk.** At `N = 2000, n_record 
 stride = 1` one recording is **160 MB**. The 144-unit autonomous sweep is 23 GB; a full
 8-alpha Q1 sweep would be 143 GB against ~120 GB free. Turn it on deliberately, for the
 runs whose trajectories you will actually re-measure.
+
+Scratch runs belong somewhere else: `--data-root /tmp/...` keeps a smoke test out of the
+store, and avoids the collision described above.
 
 The knob for file size is `--stride`, and it is the honest one: it shortens `X` itself, so
 what is saved is still exactly what was measured. There is no separate "save a smaller
@@ -80,14 +128,15 @@ storing pre-activations instead.) `compute_svca_spectrum` is typed to
 | gain axis | `gain_index, g, label, u, g_star_eig, g_star_mle` |
 | drive | `drive, sigma, x0_scale` |
 
-`rec_id` is readable and deterministic — `a2_r1_g07_auto` — because these names show up in
-metric tables, error messages and figure captions, where an opaque hash costs more than it
-saves. `dataset` is the run directory that produced the recording, so every recording
-leads back to its `config.json` and `state.json`.
+The same fields are written into each recording's own `config.json`, so a folder copied
+elsewhere still says what it is. `index.csv` duplicates them on purpose: it is what lets a
+study select across thousands of recordings without opening thousands of files.
 
-The index is **tracked in git while the arrays are not**. The arrays are large and
-regenerable from `seed`; the catalogue is small and is the only thing that says what a
-file on disk actually is.
+`rec_id` is readable and deterministic — `autonomous_a2p00_g07_r01` — because these names
+show up in metric tables, error messages and figure captions, where an opaque hash costs
+more than it saves. The path is the address; `rec_id` is the name. `dataset` records which
+run wrote it, so a recording still leads back to that run's `config.json` and `state.json`
+even though the path no longer mentions it.
 
 ## What is not here
 

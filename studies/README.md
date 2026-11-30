@@ -55,7 +55,8 @@ Three sources, in order of preference:
    `rec_id`, or use the denormalized selector columns directly.
 2. **`data/index.csv` + `read_recording`** — when the study needs a metric nobody has
    computed yet. Prefer adding it to `metrics/src/registry.jl` and running the runner over
-   writing a one-off loop.
+   writing a one-off loop. Recordings are addressed by parameter, so a driven/autonomous
+   pair differs only in the first path component.
 3. **Another study's `results/`** — for the re-analyses (s3, s4, s6 and
    `gain_transition` all read finished Q1/Q2 runs and simulate nothing).
 

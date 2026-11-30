@@ -1,0 +1,3 @@
+Autonomous recordings: inputs = nothing, the network runs on its own.
+Filled by a sweep run with --save-trajectories. Layout:
+  alpha_<a>/gain_<ii>_<rung>/realization_<rr>/{trajectory.npz, config.json}

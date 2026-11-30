@@ -59,6 +59,8 @@ function parse_cli(argv = ARGS)
         "--blas-threads";   arg_type = Int;     default = 1; help = "BLAS threads per worker"
         "--save-trajectories"; action = :store_true;
             help = "record every unit's X to data/<run>/rec/ (160 MB per unit at N=2000, n_record=10000)"
+        "--data-root"; arg_type = String; default = nothing
+            help = "write recordings somewhere other than data/ (for scratch runs)"
     end
     return parse_args(argv, s)
 end
@@ -81,6 +83,7 @@ function build_config(a)
                     field === :m_values ? parse_ints(v)   : v
     end
     a["save-trajectories"] && (kw[:save_trajectories] = true)
+    a["data-root"] === nothing || set_data_root!(a["data-root"])
     if a["smoke"]
         # Small enough to finish in seconds, but every code path is exercised: both PR kinds,
         # both SVCA metrics (M >= 64 is present), nesting, repeats, resume, CSV schema.

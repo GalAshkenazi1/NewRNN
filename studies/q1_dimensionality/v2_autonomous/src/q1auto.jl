@@ -438,17 +438,15 @@ function run_unit(cfg::Q1Config, alpha::Float64, r::Int, gi::Int,
     # the recomputed-vs-inline equivalence check meaningful. The knob for file size is
     # cfg.stride, which shortens X itself and so shortens what was measured too.
     if cfg.save_trajectories && !isempty(dataset)
-        rec_id = recording_id(alpha = alpha, realization = r, gain_index = gi,
-                              drive = (cfg.autonomous ? "auto" : "driven"))
-        row = write_recording(dataset, rec_id, X, x0;
-                meta = (alpha = alpha, realization = r, seed = e.seed, rho_W0 = e.rho,
-                        gain_index = gi, g = g, label = label, u = u,
+        row = write_recording(X, x0;
+                meta = (drive = (cfg.autonomous ? "autonomous" : "driven"),
+                        alpha = alpha, realization = r, gain_index = gi, label = label,
+                        dataset = dataset, seed = e.seed, rho_W0 = e.rho,
+                        g = g, u = u,
                         g_star_eig = e.g_eig, g_star_mle = e.g_mle,
                         stride = cfg.stride, warmup_T = cfg.warmup_T,
                         total_T = total_T(cfg),
-                        drive = (cfg.autonomous ? "auto" : "driven"),
-                        sigma = (cfg.autonomous ? 0.0 : cfg.sigma),
-                        x0_scale = cfg.x0_scale,
+                        sigma = (cfg.autonomous ? 0.0 : cfg.sigma), x0_scale = cfg.x0_scale,
                         git_sha = GIT_SHA[]))
         append_index!([row])
     end

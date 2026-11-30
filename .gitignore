@@ -1,19 +1,26 @@
+# ---- studies/research-old: the archived previous phase, 72 GB, none of it tracked ----
+# Moved under studies/ on 2026-11-30. These rules carry the studies/ prefix now; without
+# it they matched nothing and `git add -A` would have staged 14,525 .npz and 72 GB.
 # n_dim research results (large, regenerable)
-research-old/n_dim/results/
-research-old/n_dim/plots/
-research-old/n_dim/archive/
+studies/research-old/n_dim/results/
+studies/research-old/n_dim/plots/
+studies/research-old/n_dim/archive/
 
 # n_dim sweep progress logs (regenerated every run)
-research-old/n_dim/temp/*
-!research-old/n_dim/temp/.gitkeep
+studies/research-old/n_dim/temp/*
+!studies/research-old/n_dim/temp/.gitkeep
 
-research-old/weights_eigen/data
-research-old/weights_eigen/plots
+studies/research-old/weights_eigen/data
+studies/research-old/weights_eigen/plots
 
-research-old/n_dim/metrics/near_zero_mass/plots/*
+# n_dim/archive is the big one: 42 GB of per-seed weight matrices, every one of them
+# regenerable from the (N, alpha, g, seed_value) recorded in its run_config.json.
+studies/research-old/n_dim/archive/
+
+studies/research-old/n_dim/metrics/near_zero_mass/plots/*
 
 # subsampling raw trajectories (tens of GB, regenerable)
-research-old/subsampling/data/*/trajectories/
+studies/research-old/subsampling/data/*/trajectories/
 
 
 # Python bytecode caches
@@ -29,10 +36,10 @@ __pycache__/
 studies/**/results/
 studies/**/results_*/
 
-# Recorded trajectories: the arrays are large and regenerable from the seed in
-# data/index.csv. The INDEX AND THE MANIFESTS ARE TRACKED -- they are the catalogue,
-# and without them a recording on disk cannot be identified.
-data/*/rec/
+# Recorded trajectories. Only the ARRAYS are ignored: they are large and regenerable
+# from the seed. Every recording's config.json and data/index.csv stay tracked, so git
+# records which recordings exist and what each one is, even though it cannot hold them.
+data/**/*.npz
 
 # Metric tables, on the same footing as run outputs: regenerable from data/ by
 # metrics/src/run_metrics.jl. Their manifests stay tracked.
