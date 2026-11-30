@@ -1,0 +1,662 @@
+┌ Info: s1 start rule
+│   units = 54
+│   arms = 2-element Vector{Symbol}: …
+│   tasks = 108
+│   n_gains = 24
+│   lo = 0.7
+│   hi = 3.0
+│   acc_T = 5000
+│   warmup_T = 500
+│   total_runs = 2592
+│   threads = 18
+└   autonomous = true
+┌ Info: curve
+│   task = "1/108"
+│   alpha = 1.85
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 56.63
+┌ Info: curve
+│   task = "2/108"
+│   alpha = 1.0
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 30.58
+┌ Info: curve
+│   task = "3/108"
+│   alpha = 1.5
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 20.37
+┌ Info: curve
+│   task = "4/108"
+│   alpha = 1.95
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 15.5
+┌ Info: curve
+│   task = "5/108"
+│   alpha = 1.85
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 12.42
+┌ Info: curve
+│   task = "6/108"
+│   alpha = 2.0
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 10.26
+┌ Info: curve
+│   task = "7/108"
+│   alpha = 1.8
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 8.72
+┌ Info: curve
+│   task = "8/108"
+│   alpha = 1.0
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 7.58
+┌ Info: curve
+│   task = "9/108"
+│   alpha = 1.75
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 6.7
+┌ Info: curve
+│   task = "10/108"
+│   alpha = 1.9
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 5.98
+┌ Info: curve
+│   task = "11/108"
+│   alpha = 1.8
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 5.42
+┌ Info: curve
+│   task = "12/108"
+│   alpha = 1.5
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 4.97
+┌ Info: curve
+│   task = "13/108"
+│   alpha = 1.9
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 4.61
+┌ Info: curve
+│   task = "14/108"
+│   alpha = 1.25
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 4.24
+┌ Info: curve
+│   task = "15/108"
+│   alpha = 1.25
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 4.06
+┌ Info: curve
+│   task = "16/108"
+│   alpha = 1.95
+│   realization = 4
+│   arm = :fixed
+└   eta_h = 3.83
+┌ Info: curve
+│   task = "17/108"
+│   alpha = 1.75
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 3.64
+┌ Info: curve
+│   task = "18/108"
+│   alpha = 2.0
+│   realization = 1
+│   arm = :fixed
+└   eta_h = 3.43
+┌ Info: curve
+│   task = "19/108"
+│   alpha = 1.8
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 5.28
+┌ Info: curve
+│   task = "20/108"
+│   alpha = 1.25
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 5.11
+┌ Info: curve
+│   task = "21/108"
+│   alpha = 1.0
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 4.86
+┌ Info: curve
+│   task = "22/108"
+│   alpha = 1.85
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 4.59
+┌ Info: curve
+│   task = "23/108"
+│   alpha = 1.0
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 4.36
+┌ Info: curve
+│   task = "24/108"
+│   alpha = 1.95
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 4.14
+┌ Info: curve
+│   task = "25/108"
+│   alpha = 1.85
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 3.94
+┌ Info: curve
+│   task = "26/108"
+│   alpha = 1.9
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 3.77
+┌ Info: curve
+│   task = "27/108"
+│   alpha = 1.5
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 3.61
+┌ Info: curve
+│   task = "28/108"
+│   alpha = 1.25
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 3.46
+┌ Info: curve
+│   task = "29/108"
+│   alpha = 1.8
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 3.31
+┌ Info: curve
+│   task = "30/108"
+│   alpha = 1.9
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 3.16
+┌ Info: curve
+│   task = "31/108"
+│   alpha = 1.75
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 3.02
+┌ Info: curve
+│   task = "32/108"
+│   alpha = 2.0
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 2.91
+┌ Info: curve
+│   task = "33/108"
+│   alpha = 1.95
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 2.82
+┌ Info: curve
+│   task = "34/108"
+│   alpha = 2.0
+│   realization = 1
+│   arm = :fresh
+└   eta_h = 2.73
+┌ Info: curve
+│   task = "35/108"
+│   alpha = 1.75
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 2.67
+┌ Info: curve
+│   task = "36/108"
+│   alpha = 1.5
+│   realization = 4
+│   arm = :fresh
+└   eta_h = 2.57
+┌ Info: curve
+│   task = "37/108"
+│   alpha = 1.8
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 3.07
+┌ Info: curve
+│   task = "38/108"
+│   alpha = 1.25
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 3.08
+┌ Info: curve
+│   task = "39/108"
+│   alpha = 1.0
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 3.04
+┌ Info: curve
+│   task = "40/108"
+│   alpha = 1.85
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 2.94
+┌ Info: curve
+│   task = "41/108"
+│   alpha = 1.85
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.84
+┌ Info: curve
+│   task = "42/108"
+│   alpha = 1.25
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 2.73
+┌ Info: curve
+│   task = "43/108"
+│   alpha = 1.95
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.63
+┌ Info: curve
+│   task = "44/108"
+│   alpha = 1.75
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.55
+┌ Info: curve
+│   task = "45/108"
+│   alpha = 1.9
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.46
+┌ Info: curve
+│   task = "46/108"
+│   alpha = 1.5
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.38
+┌ Info: curve
+│   task = "47/108"
+│   alpha = 1.0
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 2.29
+┌ Info: curve
+│   task = "48/108"
+│   alpha = 2.0
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 2.22
+┌ Info: curve
+│   task = "49/108"
+│   alpha = 1.95
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 2.16
+┌ Info: curve
+│   task = "50/108"
+│   alpha = 2.0
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.08
+┌ Info: curve
+│   task = "51/108"
+│   alpha = 1.8
+│   realization = 2
+│   arm = :fixed
+└   eta_h = 2.01
+┌ Info: curve
+│   task = "52/108"
+│   alpha = 1.5
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 1.97
+┌ Info: curve
+│   task = "53/108"
+│   alpha = 1.9
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 1.92
+┌ Info: curve
+│   task = "54/108"
+│   alpha = 1.75
+│   realization = 5
+│   arm = :fixed
+└   eta_h = 1.85
+┌ Info: curve
+│   task = "55/108"
+│   alpha = 1.8
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 2.08
+┌ Info: curve
+│   task = "56/108"
+│   alpha = 1.0
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 2.08
+┌ Info: curve
+│   task = "57/108"
+│   alpha = 1.85
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 2.04
+┌ Info: curve
+│   task = "58/108"
+│   alpha = 1.9
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.96
+┌ Info: curve
+│   task = "59/108"
+│   alpha = 1.5
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.89
+┌ Info: curve
+│   task = "60/108"
+│   alpha = 1.95
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.83
+┌ Info: curve
+│   task = "61/108"
+│   alpha = 1.25
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.77
+┌ Info: curve
+│   task = "62/108"
+│   alpha = 1.75
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.72
+┌ Info: curve
+│   task = "63/108"
+│   alpha = 2.0
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.66
+┌ Info: curve
+│   task = "64/108"
+│   alpha = 2.0
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.6
+┌ Info: curve
+│   task = "65/108"
+│   alpha = 1.85
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.55
+┌ Info: curve
+│   task = "66/108"
+│   alpha = 1.25
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.49
+┌ Info: curve
+│   task = "67/108"
+│   alpha = 1.95
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.45
+┌ Info: curve
+│   task = "68/108"
+│   alpha = 1.75
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.4
+┌ Info: curve
+│   task = "69/108"
+│   alpha = 1.5
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.34
+┌ Info: curve
+│   task = "70/108"
+│   alpha = 1.9
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.3
+┌ Info: curve
+│   task = "71/108"
+│   alpha = 1.0
+│   realization = 5
+│   arm = :fresh
+└   eta_h = 1.26
+┌ Info: curve
+│   task = "72/108"
+│   alpha = 1.8
+│   realization = 2
+│   arm = :fresh
+└   eta_h = 1.22
+┌ Info: curve
+│   task = "73/108"
+│   alpha = 1.8
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 1.26
+┌ Info: curve
+│   task = "74/108"
+│   alpha = 1.5
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 1.27
+┌ Info: curve
+│   task = "75/108"
+│   alpha = 1.0
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 1.23
+┌ Info: curve
+│   task = "76/108"
+│   alpha = 1.25
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 1.18
+┌ Info: curve
+│   task = "77/108"
+│   alpha = 2.0
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 1.14
+┌ Info: curve
+│   task = "78/108"
+│   alpha = 1.9
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 1.1
+┌ Info: curve
+│   task = "79/108"
+│   alpha = 2.0
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 1.05
+┌ Info: curve
+│   task = "80/108"
+│   alpha = 1.25
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 1.01
+┌ Info: curve
+│   task = "81/108"
+│   alpha = 1.95
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 0.96
+┌ Info: curve
+│   task = "82/108"
+│   alpha = 1.95
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 0.92
+┌ Info: curve
+│   task = "83/108"
+│   alpha = 1.85
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 0.88
+┌ Info: curve
+│   task = "84/108"
+│   alpha = 1.9
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 0.84
+┌ Info: curve
+│   task = "85/108"
+│   alpha = 1.85
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 0.79
+┌ Info: curve
+│   task = "86/108"
+│   alpha = 1.75
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 0.76
+┌ Info: curve
+│   task = "87/108"
+│   alpha = 1.75
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 0.72
+┌ Info: curve
+│   task = "88/108"
+│   alpha = 1.0
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 0.68
+┌ Info: curve
+│   task = "89/108"
+│   alpha = 1.5
+│   realization = 6
+│   arm = :fixed
+└   eta_h = 0.64
+┌ Info: curve
+│   task = "90/108"
+│   alpha = 1.8
+│   realization = 3
+│   arm = :fixed
+└   eta_h = 0.61
+┌ Info: curve
+│   task = "91/108"
+│   alpha = 1.8
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.6
+┌ Info: curve
+│   task = "92/108"
+│   alpha = 1.5
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.57
+┌ Info: curve
+│   task = "93/108"
+│   alpha = 1.95
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.54
+┌ Info: curve
+│   task = "94/108"
+│   alpha = 1.0
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.5
+┌ Info: curve
+│   task = "95/108"
+│   alpha = 1.25
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.46
+┌ Info: curve
+│   task = "96/108"
+│   alpha = 2.0
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.42
+┌ Info: curve
+│   task = "97/108"
+│   alpha = 1.25
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.38
+┌ Info: curve
+│   task = "98/108"
+│   alpha = 1.9
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.35
+┌ Info: curve
+│   task = "99/108"
+│   alpha = 1.9
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.31
+┌ Info: curve
+│   task = "100/108"
+│   alpha = 1.95
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.27
+┌ Info: curve
+│   task = "101/108"
+│   alpha = 2.0
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.24
+┌ Info: curve
+│   task = "102/108"
+│   alpha = 1.75
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.2
+┌ Info: curve
+│   task = "103/108"
+│   alpha = 1.85
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.17
+┌ Info: curve
+│   task = "104/108"
+│   alpha = 1.85
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.13
+┌ Info: curve
+│   task = "105/108"
+│   alpha = 1.75
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.1
+┌ Info: curve
+│   task = "106/108"
+│   alpha = 1.5
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.07
+┌ Info: curve
+│   task = "107/108"
+│   alpha = 1.0
+│   realization = 6
+│   arm = :fresh
+└   eta_h = 0.03
+┌ Info: curve
+│   task = "108/108"
+│   alpha = 1.8
+│   realization = 3
+│   arm = :fresh
+└   eta_h = 0.0
+┌ Info: s1 done
+└   path = "/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s1_start_rule/results/curves.csv"

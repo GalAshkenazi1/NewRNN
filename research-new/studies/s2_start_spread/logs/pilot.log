@@ -1,0 +1,19 @@
+┌ Info: s2 start spread
+│   units = 72
+│   vs = 5-element Vector{Float64}: …
+│   n_starts = 9
+│   total_runs = 3240
+│   acc_T = 5000
+│   warmup_T = 500
+│   threads = 18
+└   autonomous = true
+┌ Info: pilot: saturating all threads
+│   threads = 18
+│   units_used = 18
+└   runs_each = 2
+┌ Info: PILOT
+│   runs = 36
+│   wall_s = 177.1
+│   wall_s_per_run = 4.92
+│   full_grid_runs = 3240
+└   projected_hours = 4.43

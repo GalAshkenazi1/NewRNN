@@ -1,0 +1,122 @@
+========================================================================================================
+STUDY 3   DOES THE REPORTED CHAOS ONSET SURVIVE A RESOLVED-SIGN TEST?
+========================================================================================================
+
+1350 units | 9 alpha x 150 realizations | 8-point probe ladder | run q2v2_mle_20261102T120953
+NO NEW SIMULATION -- read from saved probe curves and units.csv
+
+--------------------------------------------------------------------------------------------------------
+0. CHECKS
+
+   units.csv rows                          : 1350
+   probe curves found on disk              : 1350
+   every unit has a probe curve            : PASS
+   published g*_MLE falls inside the bracket our thr=0 pass picks: 100.0% of 1350  -> PASS
+     (confirms this reanalysis reproduces find_g_mle's own choice, so the other
+      columns differ because of the threshold and not because of the reimplementation)
+
+--------------------------------------------------------------------------------------------------------
+1. THE ANSWER -- WHERE CHAOS ONSET LANDS, AS THE THRESHOLD IS RAISED
+
+   median g*_MLE / g*_eig, over realizations. The published column is recomputed at
+   bracket resolution so that every column is coarse in the same way.
+
+rule   thr=0 (published)  thr=0.0001  thr=0.0003  thr=0.001  thr=0.003  thr=0.01  2*mle_se (ref)
+alpha                                                                                           
+1.00               1.500       1.671       1.727      1.744      1.730     1.713           1.725
+1.25               1.199       1.335       1.386      1.418      1.397     1.382           1.386
+1.50               1.199       1.262       1.284      1.295      1.295     1.295           1.283
+1.75               1.097       1.201       1.214      1.219      1.223     1.228           1.203
+1.80               1.052       1.201       1.210      1.212      1.216     1.222           1.201
+1.85               1.056       1.201       1.199      1.202      1.206     1.206           1.200
+1.90               1.051       1.194       1.191      1.190      1.196     1.203           1.191
+1.95               1.054       1.182       1.185      1.184      1.180     1.184           1.178
+2.00               1.053       1.153       1.171      1.173      1.172     1.173           1.055
+
+   same, as a ratio to the published column -- how far the number moves:
+
+rule   thr=0 (published)  thr=0.0001  thr=0.0003  thr=0.001  thr=0.003  thr=0.01  2*mle_se (ref)
+alpha                                                                                           
+1.00               1.000       1.114       1.151      1.163      1.154     1.143           1.151
+1.25               1.000       1.113       1.156      1.182      1.165     1.153           1.156
+1.50               1.000       1.052       1.070      1.080      1.080     1.080           1.070
+1.75               1.000       1.094       1.106      1.111      1.115     1.119           1.096
+1.80               1.000       1.142       1.151      1.153      1.156     1.162           1.142
+1.85               1.000       1.137       1.136      1.138      1.143     1.143           1.137
+1.90               1.000       1.136       1.133      1.132      1.137     1.144           1.133
+1.95               1.000       1.122       1.124      1.124      1.120     1.124           1.118
+2.00               1.000       1.095       1.112      1.114      1.113     1.114           1.002
+
+   READ THIS ACROSS A ROW. If the constant columns agree with each other over a
+   hundredfold range of thresholds and only the published column sits apart, then the
+   published value is the outlier and the correction is not a tuned knob.
+
+--------------------------------------------------------------------------------------------------------
+2. HOW MANY UNITS ACTUALLY MOVE
+
+            rule  units moved   % moved  median shift  censored  >1 crossing
+      thr=0.0001          747       55%        1.127x         3           69
+      thr=0.0003          951       71%        1.121x        12           15
+       thr=0.001         1044       78%        1.119x        12            7
+       thr=0.003         1079       81%        1.117x        13            6
+        thr=0.01         1146       86%        1.117x        22            2
+  2*mle_se (ref)          696       52%        1.133x        11           20
+
+   'censored' = no probe anywhere on the ladder is resolved-positive, so onset is
+   above the top probe. Those units are EXCLUDED from the medians above rather than
+   imputed, which biases those medians DOWNWARD -- the true correction is at least as
+   large as reported, never smaller.
+
+--------------------------------------------------------------------------------------------------------
+3. WHAT THIS DOES TO THE TWO HEADLINE CLAIMS
+
+   (a) g*_MLE / g*_eig -- 'chaos starts well above the eigenvalue criterion'
+
+       published  thr=1e-3  change
+alpha                             
+1.00      +1.500    +1.744  +0.244
+1.25      +1.199    +1.418  +0.219
+1.50      +1.199    +1.295  +0.096
+1.75      +1.097    +1.219  +0.121
+1.80      +1.052    +1.212  +0.160
+1.85      +1.056    +1.202  +0.146
+1.90      +1.051    +1.190  +0.139
+1.95      +1.054    +1.184  +0.131
+2.00      +1.053    +1.173  +0.120
+
+   (b) g*_MLE / g*_eigenmass -- 'the eigen-mass criterion essentially IS chaos onset'
+       (this claim is the one that depends on the ratio sitting near 1.0)
+
+       published  thr=1e-3  change
+alpha                             
+1.00      +1.055    +1.205  +0.150
+1.25      +0.960    +1.100  +0.140
+1.50      +0.974    +1.073  +0.099
+1.75      +0.990    +1.082  +0.092
+1.80      +0.985    +1.091  +0.106
+1.85      +0.998    +1.105  +0.107
+1.90      +1.004    +1.112  +0.108
+1.95      +1.025    +1.128  +0.102
+2.00      +1.037    +1.150  +0.113
+
+--------------------------------------------------------------------------------------------------------
+4. LIMITS OF THIS STUDY -- READ BEFORE QUOTING ANY NUMBER ABOVE
+
+   * BRACKET RESOLUTION, NOT BISECTED. Every crossing here is interpolated inside one
+     bracket of an 8-point geometric ladder. The published value is bisected to 0.1%.
+     Check 0 shows the two agree on WHICH bracket, so the column-to-column differences
+     are real; the absolute values are coarse and must be re-bisected before quoting.
+
+   * THE PROPER ERROR BAR IS NOT AVAILABLE HERE. se_boot (moving-block bootstrap over
+     per-block means, studies 1 and 2) needs the per-block data, and Q2 saved only the
+     cumulative summary. So this study CANNOT compare se_boot against a constant --
+     that comparison needs re-simulation. What it does establish is the direction and
+     rough size of the correction, so the compute is spent once.
+
+   * mle_se IS NOT AN ERROR BAR. The '2*mle_se' column is the algorithm's own noise
+     floor made visible, not a recommendation. It is the spread of a RUNNING cumulative
+     average, which shrinks with run length whether or not the estimate is good, and
+     collapses to ~1e-10 on a fixed point.
+
+per-unit crossings -> /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s3_threshold/results/crossings.csv
+summary tables     -> /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s3_threshold/results/summary_by_rule.csv

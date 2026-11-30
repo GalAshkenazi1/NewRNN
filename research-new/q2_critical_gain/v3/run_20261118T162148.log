@@ -1,0 +1,307 @@
+========================================================================================
+Q2 v3 — resolved-sign chaos onset
+========================================================================================
+  threads            : 18
+  alphas             : 1.0, 1.25, 1.5, 1.75, 1.8, 1.85, 1.9, 1.95, 2.0
+  N / realizations   : 2000 / 150   (1350 units)
+  acc_T / total_T    : 5000 / 5700
+  record_every       : 125  (= 40 blocks, multiple of reorth_every=5)
+  threshold          : 0.001   (se variant: max(3*se_boot, 0.0001), dual=true)
+  band_frac / maxiter: 0.1 / 26
+  master_seed        : 20261102  (matches the published v2 run)
+  fingerprint        : 8ffa9ba26cc1c33e
+  projected cost     : ~17.5 evals/unit, ~538 thread-h, ~29.9 h wall
+========================================================================================
+┌ Info: progress
+└   unit = "10/1350"
+┌ Info: progress
+└   unit = "20/1350"
+┌ Info: progress
+└   unit = "30/1350"
+┌ Info: progress
+└   unit = "40/1350"
+┌ Info: progress
+└   unit = "50/1350"
+┌ Info: progress
+└   unit = "60/1350"
+┌ Info: progress
+└   unit = "70/1350"
+┌ Info: progress
+└   unit = "80/1350"
+┌ Info: progress
+└   unit = "90/1350"
+┌ Info: progress
+└   unit = "100/1350"
+┌ Info: progress
+└   unit = "110/1350"
+┌ Info: progress
+└   unit = "120/1350"
+┌ Info: progress
+└   unit = "130/1350"
+┌ Info: progress
+└   unit = "140/1350"
+┌ Info: progress
+└   unit = "150/1350"
+┌ Info: progress
+└   unit = "160/1350"
+┌ Info: progress
+└   unit = "170/1350"
+┌ Info: progress
+└   unit = "180/1350"
+┌ Info: progress
+└   unit = "190/1350"
+┌ Info: progress
+└   unit = "200/1350"
+┌ Info: progress
+└   unit = "210/1350"
+┌ Info: progress
+└   unit = "220/1350"
+┌ Info: progress
+└   unit = "230/1350"
+┌ Info: progress
+└   unit = "240/1350"
+┌ Info: progress
+└   unit = "250/1350"
+┌ Info: progress
+└   unit = "260/1350"
+┌ Info: progress
+└   unit = "270/1350"
+┌ Info: progress
+└   unit = "280/1350"
+┌ Info: progress
+└   unit = "290/1350"
+┌ Info: progress
+└   unit = "300/1350"
+┌ Info: progress
+└   unit = "310/1350"
+┌ Info: progress
+└   unit = "320/1350"
+┌ Info: progress
+└   unit = "330/1350"
+┌ Info: progress
+└   unit = "340/1350"
+┌ Info: progress
+└   unit = "350/1350"
+┌ Info: progress
+└   unit = "360/1350"
+┌ Info: progress
+└   unit = "370/1350"
+┌ Info: progress
+└   unit = "380/1350"
+┌ Info: progress
+└   unit = "390/1350"
+┌ Info: progress
+└   unit = "400/1350"
+┌ Info: progress
+└   unit = "410/1350"
+┌ Info: progress
+└   unit = "420/1350"
+┌ Info: progress
+└   unit = "430/1350"
+┌ Info: progress
+└   unit = "440/1350"
+┌ Info: progress
+└   unit = "450/1350"
+┌ Info: progress
+└   unit = "460/1350"
+┌ Info: progress
+└   unit = "470/1350"
+┌ Info: progress
+└   unit = "480/1350"
+┌ Info: progress
+└   unit = "490/1350"
+┌ Info: progress
+└   unit = "500/1350"
+┌ Info: progress
+└   unit = "510/1350"
+┌ Info: progress
+└   unit = "520/1350"
+┌ Info: progress
+└   unit = "530/1350"
+┌ Info: progress
+└   unit = "540/1350"
+┌ Info: progress
+└   unit = "550/1350"
+┌ Info: progress
+└   unit = "560/1350"
+┌ Info: progress
+└   unit = "570/1350"
+┌ Info: progress
+└   unit = "580/1350"
+┌ Info: progress
+└   unit = "590/1350"
+┌ Info: progress
+└   unit = "600/1350"
+┌ Info: progress
+└   unit = "610/1350"
+┌ Info: progress
+└   unit = "620/1350"
+┌ Info: progress
+└   unit = "630/1350"
+┌ Info: progress
+└   unit = "640/1350"
+┌ Info: progress
+└   unit = "650/1350"
+┌ Info: progress
+└   unit = "660/1350"
+┌ Info: progress
+└   unit = "670/1350"
+┌ Info: progress
+└   unit = "680/1350"
+┌ Info: progress
+└   unit = "690/1350"
+┌ Info: progress
+└   unit = "700/1350"
+┌ Info: progress
+└   unit = "710/1350"
+┌ Info: progress
+└   unit = "720/1350"
+┌ Info: progress
+└   unit = "730/1350"
+┌ Info: progress
+└   unit = "740/1350"
+┌ Info: progress
+└   unit = "750/1350"
+┌ Info: progress
+└   unit = "760/1350"
+┌ Info: progress
+└   unit = "770/1350"
+┌ Info: progress
+└   unit = "780/1350"
+┌ Info: progress
+└   unit = "790/1350"
+┌ Info: progress
+└   unit = "800/1350"
+┌ Info: progress
+└   unit = "810/1350"
+┌ Info: progress
+└   unit = "820/1350"
+┌ Info: progress
+└   unit = "830/1350"
+┌ Info: progress
+└   unit = "840/1350"
+┌ Info: progress
+└   unit = "850/1350"
+┌ Info: progress
+└   unit = "860/1350"
+┌ Info: progress
+└   unit = "870/1350"
+┌ Info: progress
+└   unit = "880/1350"
+┌ Info: progress
+└   unit = "890/1350"
+┌ Info: progress
+└   unit = "900/1350"
+┌ Info: progress
+└   unit = "910/1350"
+┌ Info: progress
+└   unit = "920/1350"
+┌ Info: progress
+└   unit = "930/1350"
+┌ Info: progress
+└   unit = "940/1350"
+┌ Info: progress
+└   unit = "950/1350"
+┌ Info: progress
+└   unit = "960/1350"
+┌ Info: progress
+└   unit = "970/1350"
+┌ Info: progress
+└   unit = "980/1350"
+┌ Info: progress
+└   unit = "990/1350"
+┌ Info: progress
+└   unit = "1000/1350"
+┌ Info: progress
+└   unit = "1010/1350"
+┌ Info: progress
+└   unit = "1020/1350"
+┌ Info: progress
+└   unit = "1030/1350"
+┌ Info: progress
+└   unit = "1040/1350"
+┌ Info: progress
+└   unit = "1050/1350"
+┌ Info: progress
+└   unit = "1060/1350"
+┌ Info: progress
+└   unit = "1070/1350"
+┌ Info: progress
+└   unit = "1080/1350"
+┌ Info: progress
+└   unit = "1090/1350"
+┌ Info: progress
+└   unit = "1100/1350"
+┌ Info: progress
+└   unit = "1110/1350"
+┌ Info: progress
+└   unit = "1120/1350"
+┌ Info: progress
+└   unit = "1130/1350"
+┌ Info: progress
+└   unit = "1140/1350"
+┌ Info: progress
+└   unit = "1150/1350"
+┌ Info: progress
+└   unit = "1160/1350"
+┌ Info: progress
+└   unit = "1170/1350"
+┌ Info: progress
+└   unit = "1180/1350"
+┌ Info: progress
+└   unit = "1190/1350"
+┌ Info: progress
+└   unit = "1200/1350"
+┌ Info: progress
+└   unit = "1210/1350"
+┌ Info: progress
+└   unit = "1220/1350"
+┌ Info: progress
+└   unit = "1230/1350"
+┌ Info: progress
+└   unit = "1240/1350"
+┌ Info: progress
+└   unit = "1250/1350"
+┌ Info: progress
+└   unit = "1260/1350"
+┌ Info: progress
+└   unit = "1270/1350"
+┌ Info: progress
+└   unit = "1280/1350"
+┌ Info: progress
+└   unit = "1290/1350"
+┌ Info: progress
+└   unit = "1300/1350"
+┌ Info: progress
+└   unit = "1310/1350"
+┌ Info: progress
+└   unit = "1320/1350"
+┌ Info: progress
+└   unit = "1330/1350"
+┌ Info: progress
+└   unit = "1340/1350"
+┌ Info: progress
+└   unit = "1350/1350"
+┌ Info: sweep finished
+│   outdir = "/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261118T162235"
+└   rows = 1350
+
+MEASURED: 19.1 evals/unit, 83 thread-s/eval, 32.97 h wall for 1350 units
+excluded: 283 of 1350 (21.0%)
+   start_multistable      85
+   non_monotone           4
+   bisect_inconsistent    194
+
+median g*_MLE/g*_eig by alpha (kept units):
+   α=1.9    1.2109   (n=138)
+   α=1.75   1.2518   (n=125)
+   α=1      1.8775   (n=85)
+   α=1.95   1.2000   (n=141)
+   α=1.8    1.2460   (n=125)
+   α=1.25   1.4724   (n=78)
+   α=1.85   1.2283   (n=131)
+   α=2      1.1740   (n=149)
+   α=1.5    1.3376   (n=95)
+
+figures:
+  julia --project=. -e 'include("research-new/q2_critical_gain/v3/src/plots.jl"); generate_run_figures_v3("/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261118T162235"); generate_run_figures_v3("/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261118T162235"; rule=:seboot)'

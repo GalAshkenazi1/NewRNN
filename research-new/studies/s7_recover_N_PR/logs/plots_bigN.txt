@@ -1,0 +1,6 @@
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s7_recover_N_PR/src/../results/bigN/figures/fig1_example.png
+example: {'P_I': np.float64(4796.613374572262), 'P_known': np.float64(4171.46539789396), 'PR_N': 4132.769919382394}
+example fit-II ends (N, PR): [(200, 192.03), (546, 490.09), (1388, 1076.58), (6465, 2753.77), (83833, 4537.07)]
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s7_recover_N_PR/src/../results/bigN/figures/fig2_recovery.png
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s7_recover_N_PR/src/../results/bigN/figures/fig3_vs_K.png
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s7_recover_N_PR/src/../results/bigN/figures/fig4_vs_N.png

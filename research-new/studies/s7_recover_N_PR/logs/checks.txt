@@ -1,0 +1,8 @@
+[pass] PR identity: eigenvalue PR vs K/(1+(K-1)c): rel. diff 0.0e+00
+[pass] subset average: mean of 1/PR vs (1/M)(1+(M-1)c_K), in standard errors: [ 0.09 -1.4  -0.44]
+[pass] ridge: N in {K, 500, 5000, 1e6} with PR(N) = N/(1+(N-1)c): predictions differ by 4.4e-16
+[pass] fit I exact: c recovered to 2.2e-16
+[pass] fit II lands on ridge: starts N0 = K, 1000, 2000 (true), 1e5 end at N = 120, 972, 1921, 90141 -- all with c = c_K
+[pass] Gram route: units x units vs time x time: rel. diff 1.1e-16
+[pass] split halves: independent units, true PR = 400: plain PR 334, split-halves PR 400
+ALL CHECKS PASS

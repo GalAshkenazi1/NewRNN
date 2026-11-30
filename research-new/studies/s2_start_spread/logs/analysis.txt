@@ -1,0 +1,143 @@
+========================================================================================================
+STUDY 2   HOW DOES ALPHA AFFECT THE SPREAD OF THE MLE ACROSS INITIAL CONDITIONS?
+========================================================================================================
+
+3240 runs | 72 networks | v = [np.float64(0.9), np.float64(1.05), np.float64(1.3), np.float64(1.7), np.float64(2.2)] | 3 directions x 3 amplitudes = 9 starts | acc_T [np.int64(5000)] | autonomous
+
+--------------------------------------------------------------------------------------------------------
+0. CHECKS
+
+   networks are Q2's: max |rho - rho_q2| = 0.00e+00  -> PASS
+   below criticality the exponent must equal log(v) exactly: max |diff| = 2.80e-04  -> PASS
+
+--------------------------------------------------------------------------------------------------------
+1. THE CONTROL -- at v = 0.9 every starting state must give the same answer
+
+   median spread across 9 starts : 0.000e+00
+   largest spread over all 72 networks: 0.000e+00
+   cells where the starts disagree on sign : 0
+   -> PASS
+
+   detection-test false positives here: 0/72 control cells, against a threshold (1.94) that assumes 5%.
+   This confirms the null case but does NOT calibrate the test: below criticality
+   var_total is exactly 0, so there is no estimator noise for a false positive to
+   come from. The nearest real null is alpha = 2 above criticality -- if '% detected'
+   there is well above 5%, se_boot is biased low and the detection rates are too
+   generous. sd_start does not depend on that threshold and is the robust number.
+
+--------------------------------------------------------------------------------------------------------
+2. THE ANSWER -- HOW DOES ALPHA AFFECT THE VARIANCE OF THE MLE ACROSS STARTS?
+   sd_start = sqrt(var_total - var_measurement), in the same units as the exponent.
+   Subtracting the measurement variance matters: the 9 exponents would scatter even if
+   the start made no difference, and the error bars themselves depend on alpha, so the
+   raw variance would be biased differently in each row of this table.
+
+   sd_start (start-attributable SD of the exponent), median over networks:
+
+ alpha        v=0.9       v=1.05        v=1.3        v=1.7        v=2.2   above crit
+   1.0      0.00000      0.00000      0.00000      0.00067      0.00068      0.00000
+  1.25      0.00000      0.00000      0.00085      0.00151      0.00174      0.00000
+   1.5      0.00000      0.00000      0.00000      0.00077      0.00131      0.00000
+  1.75      0.00000      0.00000      0.00045      0.00062      0.00091      0.00034
+   1.8      0.00000      0.00000      0.00033      0.00062      0.00014      0.00000
+  1.85      0.00000      0.00000      0.00050      0.00007      0.00000      0.00000
+   1.9      0.00000      0.00000      0.00028      0.00021      0.00009      0.00011
+  1.95      0.00000      0.00002      0.00007      0.00000      0.00017      0.00005
+   2.0      0.00000      0.00001      0.00017      0.00003      0.00000      0.00005
+
+   Summarised above criticality. `var_start` is clipped at zero, so its median is
+   exactly 0 whenever most cells show no detectable effect -- which is itself the
+   finding at high alpha, but makes a median-of-medians ratio meaningless. So the
+   per-alpha summary uses the mean, and the detection rate is reported separately.
+
+ alpha  mean sd_start    median     worst   x alpha=2  var_tot/var_meas  % detected  cells
+   1.0        0.00262   0.00000   0.02736        19.8              0.58         31%     32
+  1.25        0.00406   0.00000   0.03290        30.7              1.00         31%     32
+   1.5        0.00088   0.00000   0.00517         6.6              0.80         19%     32
+  1.75        0.00098   0.00034   0.01076         7.4              1.35         22%     32
+   1.8        0.00039   0.00000   0.00260         3.0              0.97         12%     32
+  1.85        0.00182   0.00000   0.05073        13.7              0.86          9%     32
+   1.9        0.00137   0.00011   0.02816        10.4              1.07         22%     32
+  1.95        0.00043   0.00005   0.00951         3.2              1.04         16%     32
+   2.0        0.00013   0.00005   0.00090         1.0              1.09         16%     32
+
+   '% detected' = cells where var_total/var_meas exceeds 1.94, the 95% point of
+   the chi-squared null in which every start gives the same true exponent. Below that
+   threshold the scatter is consistent with the estimator alone.
+
+   TREND  Spearman(alpha, mean sd_start)  : rho = -0.667, p = 0.0499
+          Spearman(alpha, % detected)      : rho = -0.633, p = 0.0673
+          mean sd_start at alpha=1: 0.00262   at alpha=2: 0.00013   ratio: 19.8x
+          Negative rho = heavier tails give a more start-dependent exponent,
+          which is what would make g*_MLE unreliable at low alpha.
+
+   spread of sd_start ACROSS networks at each alpha (above criticality),
+   so the medians above are not mistaken for tight numbers:
+
+ alpha         min      median         max
+   1.0     0.00000     0.00000     0.02736
+  1.25     0.00000     0.00000     0.03290
+   1.5     0.00000     0.00000     0.00517
+  1.75     0.00000     0.00034     0.01076
+   1.8     0.00000     0.00000     0.00260
+  1.85     0.00000     0.00000     0.05073
+   1.9     0.00000     0.00011     0.02816
+  1.95     0.00000     0.00005     0.00951
+   2.0     0.00000     0.00005     0.00090
+
+--------------------------------------------------------------------------------------------------------
+3. THE LIMITING CASE -- WHERE THE VARIANCE IS SO LARGE THAT g*_MLE STOPS EXISTING
+   When the spread is wide enough that some starts give a chaotic answer and others an
+   orderly one at the SAME network and gain, there is no crossing for a bisection to
+   find. This is the extreme end of the variance reported above, not a separate effect.
+
+ alpha  cells   split   % split   median sd_start   worst spread
+   1.0     32       1        3%           0.00000        0.06737
+  1.25     32       1        3%           0.00000        0.08551
+   1.5     32       0        0%           0.00000        0.01621
+  1.75     32       1        3%           0.00034        0.03228
+   1.8     32       0        0%           0.00000        0.00968
+  1.85     32       0        0%           0.00000        0.11510
+   1.9     32       0        0%           0.00011        0.06387
+  1.95     32       0        0%           0.00005        0.01903
+   2.0     32       0        0%           0.00005        0.00348
+
+   pooled above criticality: 3/288 cells (1%)
+
+--------------------------------------------------------------------------------------------------------
+4. IS IT THE DIRECTION OF THE START, OR ITS SIZE?
+   Amplitude is on the axis because a saturated attractor may only be reachable from a
+   large start -- varying direction alone at a small amplitude would never find it.
+
+ alpha  range across directions   range across amplitudes  max saturated frac
+   1.0                  0.00025                   0.00021              0.0280
+  1.25                  0.00199                   0.00142              0.0365
+   1.5                  0.00093                   0.00115              0.0480
+  1.75                  0.00060                   0.00076              0.0620
+   1.8                  0.00056                   0.00074              0.0780
+  1.85                  0.00062                   0.00089              0.0655
+   1.9                  0.00056                   0.00071              0.0920
+  1.95                  0.00036                   0.00042              0.1050
+   2.0                  0.00027                   0.00030              0.1185
+
+--------------------------------------------------------------------------------------------------------
+5. THE REPORTED g*_MLE, IN THIS LIGHT
+
+ alpha   Q2 median g*_MLE/g*_eig   % cells split above crit
+   1.0                     1.493                         3%
+  1.25                     1.163                         3%
+   1.5                     1.167                         0%
+  1.75                     1.125                         3%
+   1.8                     1.125                         0%
+  1.85                     1.125                         0%
+   1.9                     1.125                         0%
+  1.95                     1.125                         0%
+   2.0                     1.115                         0%
+
+   Where the split fraction is high, the reported g*_MLE for those networks is one
+   draw from a distribution, not a measurement of the network.
+
+per-cell summary -> /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s2_start_spread/results/cells.csv
+figures -> /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s2_start_spread/results/figures/all_runs.png
+            /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s2_start_spread/results/figures/sd_start_vs_alpha.png
+            /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s2_start_spread/results/figures/sign_split_vs_alpha.png

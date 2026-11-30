@@ -1,0 +1,39 @@
+┌ Info: progress
+└   unit = "10/18"
+┌ Info: progress
+└   unit = "18/18"
+┌ Info: sweep finished
+│   outdir = "/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261117T162102"
+└   rows = 18
+========================================================================================
+Q2 v3 — resolved-sign chaos onset
+========================================================================================
+  threads            : 18
+  alphas             : 1.0, 1.25, 1.5, 1.75, 1.8, 1.85, 1.9, 1.95, 2.0
+  N / realizations   : 2000 / 2   (18 units)
+  acc_T / total_T    : 5000 / 5700
+  record_every       : 125  (= 40 blocks, multiple of reorth_every=5)
+  threshold          : 0.001   (se variant: max(3*se_boot, 0.0001), dual=true)
+  band_frac / maxiter: 0.1 / 26
+  master_seed        : 20261102  (matches the published v2 run)
+  fingerprint        : ee03cdd720124ba3
+  projected cost     : ~17.5 evals/unit, ~7 thread-h, ~0.4 h wall
+========================================================================================
+
+MEASURED: 17.0 evals/unit, 87 thread-s/eval, 0.41 h wall for 18 units
+excluded: 3 of 18 (16.7%)
+   bisect_inconsistent    3
+
+median g*_MLE/g*_eig by alpha (kept units):
+   α=1.75   1.3121   (n=2)
+   α=1.5    1.0638   (n=1)
+   α=1.25   1.2273   (n=1)
+   α=2      1.0834   (n=2)
+   α=1.8    1.0755   (n=1)
+   α=1.85   1.1202   (n=2)
+   α=1      1.8262   (n=2)
+   α=1.95   1.1202   (n=2)
+   α=1.9    1.1125   (n=2)
+
+figures:
+  julia --project=. -e 'include("research-new/q2_critical_gain/v3/src/plots.jl"); generate_run_figures_v3("/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261117T162102"); generate_run_figures_v3("/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261117T162102"; rule=:seboot)'

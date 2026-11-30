@@ -1,0 +1,61 @@
+run: /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q1_dimensionality/v1/results/conj/a1-a2
+[check 1] identity PR(eigenvalues) == M/(1+(M-1)cbar): worst rel. diff 2.2e-16  PASS
+[check 2] mean cbar over random subsets / full-network c: M=8: 0.9979, M=32: 0.9997, M=128: 0.9996  PASS
+[check 3] M = N = 2000 is identical across repeats: worst spread 0.0e+00  PASS
+data: 80640 rows; alphas [np.float64(1.0), np.float64(1.5), np.float64(1.75), np.float64(1.8), np.float64(1.85), np.float64(1.9), np.float64(1.95), np.float64(2.0)]; 8 networks; 14 gain steps; M [np.int64(8), np.int64(16), np.int64(32), np.int64(64), np.int64(128), np.int64(256), np.int64(512), np.int64(1024), np.int64(2000)]; 10 subsets per M
+figure: results/figures/hyperbola_alpha_1.png
+figure: results/figures/hyperbola_alpha_1p5.png
+figure: results/figures/hyperbola_alpha_1p75.png
+figure: results/figures/hyperbola_alpha_1p8.png
+figure: results/figures/hyperbola_alpha_1p85.png
+figure: results/figures/hyperbola_alpha_1p9.png
+figure: results/figures/hyperbola_alpha_1p95.png
+figure: results/figures/hyperbola_alpha_2.png
+figure: results/figures/hyperbola_summary.png
+
+Largest network-averaged miss over all gain steps and M (%), by alpha:
+model  corr_one  corr_naive_one  cov_one  cov_two
+alpha                                            
+1.00        1.2             1.1     78.5     59.5
+1.50        3.6             2.6     74.4     50.7
+1.75        4.3             4.4     17.0     19.8
+1.80        5.2             5.2     18.1     15.2
+1.85        5.1             5.1     18.6     25.6
+1.90        3.0             2.9     19.3     14.9
+1.95        4.0             2.1     13.1      8.1
+2.00        1.7             1.8      4.0      1.9
+corr_one : share of (alpha, gain, M) cells with |miss| > 2% : 0.075;  > 5% : 0.002
+cov_one  : share of (alpha, gain, M) cells with |miss| > 2% : 0.785;  > 5% : 0.544
+cov_two  : share of (alpha, gain, M) cells with |miss| > 2% : 0.520;  > 5% : 0.323
+
+Single networks (not averaged), correlation-based one-number: median |miss| by M (%):
+M
+8       0.81
+16      0.89
+32      0.97
+64      0.95
+128     0.86
+256     0.73
+512     0.55
+1024    0.32
+Spread of D between the 10 random subsets (median coefficient of variation) by M:
+M
+8       0.043
+16      0.050
+32      0.053
+64      0.049
+128     0.045
+256     0.036
+512     0.026
+1024    0.017
+
+Two-number fit, a (variance unevenness), median over networks and gain steps, by alpha:
+alpha
+1.00    2.51
+1.50    1.54
+1.75    1.12
+1.80    1.09
+1.85    1.11
+1.90    1.10
+1.95    1.09
+2.00    1.01

@@ -1,0 +1,139 @@
+54 networks, 5400 recordings; silent units in any network: 0
+PR(N)/N ranges 0.0015 .. 0.827
+
+1. Formula II's misfit is the same at every point of the ridge (and equals formula I's)
+   largest relative difference between the four misfits, over all recordings: 6.2e-11
+
+2. The subset fit returns the recorded units' own c (from PR(K) alone)
+   K= 25: median 1.23%   90th pct 4.24%
+   K= 50: median 0.78%   90th pct 3.09%
+   K=100: median 0.50%   90th pct 2.51%
+   K=200: median 0.33%   90th pct 1.68%
+   K=400: median 0.23%   90th pct 1.32%
+
+3. Formula II's N estimate vs the truth (start N0 = 5K)
+   K= 25: N_hat/N0 median 0.85 [10-90%: 0.84-0.94]   N_hat/N_true median 0.02 [0.00-0.11]   corr(log N_hat, log N) = -0.47
+   K= 50: N_hat/N0 median 0.85 [10-90%: 0.83-0.96]   N_hat/N_true median 0.04 [0.01-0.22]   corr(log N_hat, log N) = -0.49
+   K=100: N_hat/N0 median 0.86 [10-90%: 0.82-0.98]   N_hat/N_true median 0.08 [0.01-0.45]   corr(log N_hat, log N) = -0.51
+   K=200: N_hat/N0 median 0.88 [10-90%: 0.82-0.99]   N_hat/N_true median 0.17 [0.03-0.92]   corr(log N_hat, log N) = -0.52
+   K=400: N_hat/N0 median 0.90 [10-90%: 0.82-0.99]   N_hat/N_true median 0.33 [0.05-1.89]   corr(log N_hat, log N) = -0.53
+
+4. Formula I overestimates PR(N) by about p/(1-p), p = PR(N)/N  (K = 400 where possible)
+                         PR_N      p     errI   theory
+alpha N     g_ratio                                   
+2.0   8000  1.2        11.805  0.001    0.662    0.148
+      1000  1.2         2.727  0.003    1.520    0.273
+1.5   1000  1.2         3.694  0.004    0.505    0.371
+2.0   4000  1.2        32.132  0.008    0.480    0.810
+1.5   2000  2.0        16.133  0.008    0.163    0.813
+2.0   2000  1.2        17.022  0.009    0.967    0.858
+1.5   32000 1.2       306.688  0.010    2.128    0.968
+1.0   8000  2.0        81.483  0.010    0.814    1.029
+1.5   4000  1.2        41.530  0.010    1.981    1.049
+            2.0        54.366  0.014    1.635    1.378
+      8000  2.0       152.672  0.019    2.023    1.946
+      32000 2.0       611.594  0.019    1.782    1.948
+2.0   16000 1.2       326.244  0.020    2.098    2.081
+      32000 1.2       796.400  0.025    2.874    2.552
+1.0   4000  2.0       105.864  0.026    3.166    2.719
+1.5   1000  2.0        31.127  0.031    2.269    3.213
+      16000 1.2       502.591  0.031    5.336    3.243
+1.0   1000  2.0        33.776  0.034    3.651    3.496
+1.5   2000  1.2        70.142  0.035    4.593    3.635
+      16000 2.0       666.938  0.042    3.897    4.350
+1.0   32000 2.0      1900.721  0.059    5.128    6.315
+      16000 2.0       986.001  0.062    6.302    6.567
+1.5   8000  1.2       689.115  0.086    6.006    9.426
+1.0   2000  1.2       188.361  0.094   10.453   10.397
+1.5   2000  0.9       219.521  0.110   14.680   12.329
+2.0   32000 2.0      4132.770  0.129   14.878   14.830
+1.5   4000  0.9       525.973  0.131   17.477   15.140
+      8000  0.9      1055.631  0.132   17.857   15.201
+1.0   4000  1.2       554.219  0.139   13.556   16.084
+1.5   1000  0.9       144.339  0.144   21.250   16.869
+      16000 0.9      2537.722  0.159   19.209   18.851
+2.0   16000 2.0      2603.828  0.163   19.555   19.437
+      32000 0.9      5362.891  0.168   20.193   20.133
+1.0   32000 1.2      5820.305  0.182   26.201   22.232
+1.5   32000 0.9      5885.193  0.184   24.515   22.536
+2.0   8000  2.0      1487.703  0.186   22.783   22.845
+      2000  2.0       380.735  0.190   23.629   23.513
+      4000  2.0       805.980  0.201   25.039   25.234
+      1000  2.0       208.313  0.208   26.465   26.313
+      16000 0.9      3611.964  0.226   28.892   29.157
+1.0   32000 0.9      7492.327  0.234   32.016   30.571
+2.0   8000  0.9      2214.532  0.277   37.786   38.277
+      4000  0.9      1265.185  0.316   46.246   46.262
+1.0   1000  1.2       337.348  0.337   58.546   50.909
+      16000 1.2      5545.805  0.347   55.084   53.049
+            0.9      5665.298  0.354   58.259   54.818
+2.0   2000  0.9       760.947  0.380   61.529   61.414
+      1000  0.9       412.145  0.412   69.558   70.110
+1.0   2000  2.0       967.763  0.484   89.587   93.754
+      8000  1.2      4050.890  0.506  119.631  102.577
+      2000  0.9      1084.192  0.542  133.214  118.386
+      8000  0.9      4348.935  0.544  123.173  119.114
+      4000  0.9      2224.528  0.556  134.418  125.292
+      1000  0.9       827.322  0.827  514.043  479.111
+   PR/N in [0, 0.01): 7 networks, formula I overestimate median 0.7%, range 0.2..2.1%
+   PR/N in [0.01, 0.05): 13 networks, formula I overestimate median 2.3%, range 0.8..5.3%
+   PR/N in [0.05, 0.2): 17 networks, formula I overestimate median 17.9%, range 5.1..26.2%
+   PR/N in [0.2, 1): 17 networks, formula I overestimate median 58.5%, range 25.0..514.0%
+
+5. PR(N) estimate with N given: |error| by K (all networks, all recordings)
+   K= 25: median |err|  10.0%   90th pct   40.0%   median signed  +3.3%
+   K= 50: median |err|   6.3%   90th pct   28.8%   median signed  +1.6%
+   K=100: median |err|   4.5%   90th pct   19.3%   median signed  +0.6%
+   K=200: median |err|   2.6%   90th pct   13.2%   median signed  +0.3%
+   K=400: median |err|   1.6%   90th pct    9.0%   median signed  +0.2%
+   ... split by alpha (K = 200):
+   alpha=1.0: median |err|   5.3%   90th pct   15.9%
+   alpha=1.5: median |err|   3.8%   90th pct   14.7%
+   alpha=2.0: median |err|   0.9%   90th pct    4.0%
+   ... split by gain (K = 200):
+   g=0.9: median |err|   2.0%   90th pct   14.8%
+   g=1.2: median |err|   4.1%   90th pct   13.6%
+   g=2.0: median |err|   1.7%   90th pct    9.9%
+
+6. Is the recorded c an unbiased guess of the network's c? median c_K/c_N - 1 by K
+   K= 25: median -3.9%  mean +2.9%
+   K= 50: median -1.9%  mean +0.2%
+   K=100: median -0.9%  mean -0.1%
+   K=200: median -0.4%  mean -0.4%
+   K=400: median -0.2%  mean -0.4%
+
+7. By network size N (K = 200): PR(N)/N, recording-length effect, and both N-known estimates
+   N=  1000: PR/N median 0.144 [0.003-0.827]   split/plain PR(N) median 1.02 [max 1.09]   formula I / truth median 1.14   N known: |err| vs plain 2.7% (90th 9.2%)   plain est / split truth median 0.97 [min 0.77]   split est |err| 2.8% (90th 9.2%, signed median +0.3%)
+   N=  2000: PR/N median 0.110 [0.008-0.542]   split/plain PR(N) median 1.02 [max 1.12]   formula I / truth median 1.22   N known: |err| vs plain 3.7% (90th 15.0%)   plain est / split truth median 0.97 [min 0.75]   split est |err| 3.9% (90th 15.8%, signed median +0.3%)
+   N=  4000: PR/N median 0.131 [0.008-0.556]   split/plain PR(N) median 1.06 [max 1.29]   formula I / truth median 1.13   N known: |err| vs plain 3.2% (90th 14.7%)   plain est / split truth median 0.94 [min 0.53]   split est |err| 3.5% (90th 14.5%, signed median +0.1%)
+   N=  8000: PR/N median 0.132 [0.001-0.544]   split/plain PR(N) median 1.12 [max 1.77]   formula I / truth median 1.22   N known: |err| vs plain 2.4% (90th 13.6%)   plain est / split truth median 0.86 [min 0.51]   split est |err| 3.2% (90th 14.5%, signed median +0.7%)
+   N= 16000: PR/N median 0.159 [0.020-0.354]   split/plain PR(N) median 1.34 [max 2.31]   formula I / truth median 1.19   N known: |err| vs plain 2.6% (90th 14.0%)   plain est / split truth median 0.75 [min 0.35]   split est |err| 2.9% (90th 20.3%, signed median +0.7%)
+   N= 32000: PR/N median 0.129 [0.010-0.234]   split/plain PR(N) median 1.70 [max 3.99]   formula I / truth median 1.14   N known: |err| vs plain 1.7% (90th 9.9%)   plain est / split truth median 0.59 [min 0.21]   split est |err| 3.2% (90th 24.3%, signed median +0.3%)
+
+8. Networks where the recording length matters most (split/plain PR(N) > 1.3)
+ alpha     N  g_ratio    PR_N  PR_N_split  split_over_plain
+   1.0 32000      0.9 7492.33    29882.43              3.99
+   1.5 32000      0.9 5885.19    14300.70              2.43
+   1.0 32000      1.2 5820.30    13924.76              2.39
+   1.0 16000      0.9 5665.30    13069.45              2.31
+   1.0 16000      1.2 5545.80    12448.97              2.24
+   2.0 32000      0.9 5362.89    11562.11              2.16
+   1.0  8000      0.9 4348.93     7697.48              1.77
+   2.0 32000      2.0 4132.77     7039.78              1.70
+   1.0  8000      1.2 4050.89     6808.62              1.68
+   2.0 16000      0.9 3611.96     5652.46              1.56
+   2.0 16000      2.0 2603.83     3516.07              1.35
+   1.5 16000      0.9 2537.72     3400.89              1.34
+
+9. Split-halves N-known estimate by K, all N (|error| vs split-halves truth)
+   K= 25: median |err|  12.1%   90th   54.6%   signed median  +4.1%
+   K= 50: median |err|   7.4%   90th   38.3%   signed median  +1.8%
+   K=100: median |err|   5.2%   90th   24.6%   signed median  +1.0%
+   K=200: median |err|   3.2%   90th   16.5%   signed median  +0.4%
+   K=400: median |err|   1.9%   90th   11.7%   signed median  +0.2%
+plain PR(N) vs split/(1 + split/T): median -0.01%, worst +1.45%, over 54 networks
+ alpha     N  g_ratio   PR_N  PR_N_split     e
+   1.5  1000      2.0  31.13       31.68 -1.45
+   2.0 32000      1.2 796.40      878.44 -1.38
+   2.0 16000      1.2 326.24      341.99 -1.34
+   2.0  2000      1.2  17.02       17.17 -0.72

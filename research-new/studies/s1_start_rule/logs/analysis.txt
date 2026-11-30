@@ -1,0 +1,81 @@
+========================================================================================================
+STUDY 1   DID MOVING THE INITIAL CONDITION ALONG THE GAIN AXIS CREATE THE DOUBLE CROSSING?
+========================================================================================================
+
+2592 runs | 54 networks | 24-24 gains per curve | v = 0.70..3.00 | acc_T [np.int64(5000)] | autonomous | resolved at 3.0 x error
+
+--------------------------------------------------------------------------------------------------------
+0. CHECKS
+
+   networks are Q2's: max |rho - rho_q2| = 0.00e+00  -> PASS
+   deep subcritical equals log(v): max |diff| = 2.33e-04 over 216 points  -> PASS
+   'fixed' arm uses 1 start per curve : PASS (max distinct = 1)
+   'fresh' arm uses a new start per gain: PASS (min distinct = 24)
+
+--------------------------------------------------------------------------------------------------------
+1. THE ANSWER -- do the curves bend back?
+   'bends'      = has at least one downward step bigger than its own error bars
+   'non-mono'   = crosses zero more than once (this is what breaks find_g_mle)
+
+             |                  FIXED start |         FRESH start per gain |      Q2
+ alpha  nets |   bends  non-mono  med drops |   bends  non-mono  med drops | non-mono
+   1.0     6 |   100%        0%         4.0 |   100%        0%         5.0 |     33%
+  1.25     6 |    67%       33%         1.0 |    67%       17%         1.0 |     27%
+   1.5     6 |    83%        0%         2.0 |    83%        0%         1.0 |     22%
+  1.75     6 |    67%        0%         1.0 |    50%        0%         0.5 |     18%
+   1.8     6 |    33%        0%         0.0 |    33%        0%         0.0 |     17%
+  1.85     6 |    17%        0%         0.0 |    17%        0%         0.0 |     13%
+   1.9     6 |    17%        0%         0.0 |    17%        0%         0.0 |     11%
+  1.95     6 |     0%        0%         0.0 |     0%        0%         0.0 |      7%
+   2.0     6 |     0%        0%         0.0 |     0%        0%         0.0 |      5%
+
+   pooled over all 9 alphas:
+     FIXED start : bends    43%   non-monotone     4%   (2/54)
+     FRESH start : bends    41%   non-monotone     2%   (1/54)
+     Q2 bisection (fresh start per probe, 1350 nets): non-monotone    17%
+
+   paired, same network measured both ways (54 networks):
+     bends with FRESH only (the artifact)      : 0
+     bends with FIXED only                     : 1
+     bends both ways (real, not the start rule): 22
+     bends neither way                         : 31
+
+   HOW TO READ THIS. If FRESH bends at roughly Q2's rate while FIXED stays flat, the
+   double crossing was the moving initial condition: a measurement artifact, fixed by
+   seeding the start in q2.jl, and not a property of heavy-tailed networks. If FIXED
+   bends too, the bend is real and the start rule was not the cause.
+
+--------------------------------------------------------------------------------------------------------
+2. HOW BIG ARE THE DOWNWARD STEPS?   (deepest single drop on the curve)
+
+ alpha      fixed      fresh   fresh/fixed   typical error bar
+   1.0     0.1488     0.1413           0.9            1.38e-04
+  1.25     0.0094     0.0098           1.0            1.30e-03
+   1.5     0.0224     0.0159           0.7            6.65e-04
+  1.75     0.0044     0.0024           0.6            6.87e-04
+   1.8     0.0000     0.0000           inf            7.02e-04
+  1.85     0.0000     0.0000           inf            7.38e-04
+   1.9     0.0000     0.0000           inf            5.19e-04
+  1.95     0.0000     0.0000           inf            3.74e-04
+   2.0     0.0000     0.0000           inf            2.72e-04
+
+   For reference the dips on the old curves were ~0.083 deep at alpha=1.
+
+--------------------------------------------------------------------------------------------------------
+3. WHAT THIS DOES TO g*_MLE ITSELF
+   v* = where the exponent first crosses zero, i.e. what a bisection would return.
+
+ alpha   v* fixed   v* fresh    |diff|   Q2 g*_MLE/g*_eig
+   1.0      2.121      2.128     0.007              1.493
+  1.25      1.275      1.310     0.034              1.163
+   1.5      1.442      1.373     0.069              1.167
+  1.75      1.261      1.267     0.007              1.125
+   1.8      1.219      1.241     0.021              1.125
+  1.85      1.208      1.211     0.002              1.125
+   1.9      1.201      1.190     0.011              1.125
+  1.95      1.165      1.177     0.012              1.125
+   2.0      1.183      1.169     0.014              1.115
+
+per-curve summary -> /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s1_start_rule/results/curve_summary.csv
+figures -> /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s1_start_rule/results/figures/curves_by_alpha.png
+            /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s1_start_rule/results/figures/bend_rate_by_arm.png

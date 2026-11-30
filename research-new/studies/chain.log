@@ -1,0 +1,7 @@
+[2026-11-16T15:49:38+02:00] waiting for study 1 (pid 64184)
+[2026-11-16T19:07:38+02:00] study 1 exited; rows: 2593
+[2026-11-16T19:07:40+02:00] study 1 analysis exit=0
+[2026-11-16T19:07:40+02:00] study 2 pilot
+[2026-11-16T19:10:43+02:00] study 2 run
+[2026-11-16T23:26:05+02:00] study 2 exit=0; rows: 3241
+[2026-11-16T23:26:06+02:00] study 2 analysis exit=0

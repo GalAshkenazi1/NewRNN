@@ -92,7 +92,7 @@ dynamical systems — record which one produced a given result.
   `running = (steps, vals)` with `vals[j]` the top-`n_running` running estimate at `steps[j]`.
 """
 function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union{Quenched,Annealed};
-                                    inputs::Union{AbstractMatrix, AbstractVector, Nothing} = nothing,
+                                    inputs::Union{AbstractMatrix, AbstractVector, Function, Nothing} = nothing,
                                     k::Int = rnn.N,
                                     dt::Float64 = 0.1,
                                     align_T::Int = 0,
@@ -137,6 +137,11 @@ function extract_lyapunov_spectrum(rnn::RNN, T::Int, warmup_T::Int, wmode::Union
         # Get input
         curr_input = if inputs === nothing
             _zero_input
+        elseif inputs isa Function
+            # Same contract `run_simulation!` has always had (simulate.jl:128): a closure called
+            # with the step index, returning an N-vector. Lets a driven Lyapunov run use
+            # `make_white_noise_input` directly instead of materializing an N x T matrix.
+            inputs(t)
         elseif inputs isa AbstractVector
             inputs
         else

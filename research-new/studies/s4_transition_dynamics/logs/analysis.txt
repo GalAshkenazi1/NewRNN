@@ -1,0 +1,48 @@
+========================================================================================
+STUDY 4 — verification
+========================================================================================
+run: research-new/q2_critical_gain/v3/results/q2v3_20261118T162235
+
+6. COVERAGE: 1350 units, 1350 probe files, 1067 kept (283 excluded)   -> PASS
+   kept per α: 1:85, 1.25:78, 1.5:95, 1.75:125, 1.8:125, 1.85:131, 1.9:138, 1.95:141, 2:149
+
+2. COMMON LADDER GRID: worst RELATIVE |probe_gains/g*_eig − ladder| over 1350 units = 4.950e-12   (want < 1e-10)   -> PASS
+   the derivative method is only valid while this holds; a denser ladder invalidates it.
+   the ~5e-12 floor is v3's gkey() rounding gains to 12 significant digits, not a data flaw
+
+1. ANALYTIC BRANCH λ = ln(g̃) BELOW THE INSTABILITY (all 1350 units)
+   g̃=0.6   ln(g̃)=-0.510826   measured λ -0.511244 … -0.510367   max|dev| 4.583e-04
+   g̃=0.8   ln(g̃)=-0.223144   measured λ -0.223562 … -0.222685   max|dev| 4.583e-04
+   g̃=0.95  ln(g̃)=-0.051293   measured λ -0.051712 … -0.050835   max|dev| 4.583e-04
+   g̃=1.05  ln(g̃)=+0.048790   measured λ -0.126298 … +0.002980   max|dev| 1.751e-01
+   g̃=1.2   ln(g̃)=+0.182322   measured λ -0.466984 … +0.024640   max|dev| 6.493e-01
+   g̃=1.5   ln(g̃)=+0.405465   measured λ -1.107646 … +0.079534   max|dev| 1.513e+00
+   g̃=2     ln(g̃)=+0.693147   measured λ -1.793524 … +0.153224   max|dev| 2.487e+00
+   g̃=2.6   ln(g̃)=+0.955511   measured λ -1.849478 … +0.249469   max|dev| 2.805e+00
+   below g̃=1: max|dev| 4.583e-04 (want < 1e-3);  at g̃=1.05: 1.751e-01 (want > 0.1)   -> PASS
+
+3. DEDUP: dropped 1698 retest rows (all_variant ≥ 1); units with a duplicate or unsorted gain afterwards: 0   -> PASS
+
+4. DERIVATIVE GUARD: narrowest ladder interval = 0.1001 in ln(g̃), floor = 0.01   -> PASS
+
+5. CONSISTENCY WITH FINDINGS.md: median dλ/dln g at onset = 40.175 (α=1, want 40.2±0.5) and 0.0600 (α=2, want 0.060±0.002); ratio 669.2× (reported ~700×)   -> PASS
+
+========================================================================================
+ALL CHECKS PASSED  (6/6)
+========================================================================================
+
+
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261118T162235/figures_transition_dynamics/crossing_derivatives.pdf
+wrote crossing_derivatives_by_alpha.csv and crossing_slopes_per_unit.csv to /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s4_transition_dynamics/results and /home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v3/results/q2v3_20261118T162235/figures_transition_dynamics
+
+onset slope dλ/dln g: α=1 40.175, α=2 0.0600, ratio 669.2×
+ alpha  n_kept  n_tolerance_limited  onset_gt_median  band_pct_of_gstar_median  dl_dlng_onset_median
+  1.00      85                   52           1.8775                    0.0562               40.1748
+  1.25      78                   24           1.4724                    1.9261                0.2866
+  1.50      95                   19           1.3376                    8.2077                0.1470
+  1.75     125                    6           1.2518                   14.2136                0.0994
+  1.80     125                    5           1.2460                   16.0720                0.0778
+  1.85     131                    4           1.2283                   15.4571                0.0694
+  1.90     138                    0           1.2109                   16.0720                0.0658
+  1.95     141                    0           1.2000                   15.3962                0.0629
+  2.00     149                    0           1.1740                   14.8376                0.0600

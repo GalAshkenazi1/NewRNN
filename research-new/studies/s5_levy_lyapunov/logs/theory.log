@@ -1,0 +1,36 @@
+{"alpha": 2.0, "g": 0.3, "sigma": 1.2886055962699727e-10, "med_abs_h_pred": 1.230301778900805e-10, "lam": -0.8573992140459633, "th": 1.0, "lam_annealed": null, "lam_iid": -0.8573992140459633}
+{"alpha": 2.0, "g": 0.5, "sigma": 2.9727838007621275e-10, "med_abs_h_pred": 2.838278220234335e-10, "lam": -0.34657359027997264, "th": 1.0, "lam_annealed": null, "lam_iid": -0.34657359027997264}
+{"alpha": 2.0, "g": 0.75, "sigma": 0.1824321942337346, "med_abs_h_pred": 0.1741779282537879, "lam": 0.001081378440698119, "th": 1.0, "lam_annealed": null, "lam_iid": 0.001081378440698119}
+{"alpha": 2.0, "g": 1.0, "sigma": 0.5566038985645649, "med_abs_h_pred": 0.5314199849273653, "lam": 0.049325441529292406, "th": 1.0, "lam_annealed": null, "lam_iid": 0.049325441529292406}
+{"alpha": 2.0, "g": 1.5, "sigma": 1.1233610293301521, "med_abs_h_pred": 1.072533812311002, "lam": 0.17474761810037412, "th": 1.0, "lam_annealed": null, "lam_iid": 0.17474761810037412}
+{"alpha": 2.0, "g": 2.0, "sigma": 1.6504545219703997, "med_abs_h_pred": 1.5757786092600852, "lam": 0.28531915994672613, "th": 1.0, "lam_annealed": null, "lam_iid": 0.28531915994672613}
+{"alpha": 2.0, "g": 3.0, "sigma": 2.6750563119614092, "med_abs_h_pred": 2.554021609709378, "lam": 0.4579980197958444, "th": 1.0, "lam_annealed": null, "lam_iid": 0.4579980197958444}
+/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s5_levy_lyapunov/src/theory.py:39: IntegrationWarning: The maximum number of subdivisions (500) has been achieved.
+  If increasing the limit yields no improvement it is advised to analyze 
+  the integrand in order to determine the difficulties.  If the position of a 
+  local difficulty can be determined (singularity, discontinuity) one will 
+  probably gain from splitting up the interval and calling the integrator 
+  on the subranges.  Perhaps a special-purpose integrator should be used.
+  p1 = quad(lambda q: np.exp(-q**a)*np.cos(q*y), 0, 1, weight='alg', wvar=(-s, 0), limit=500)[0]
+/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s5_levy_lyapunov/src/theory.py:39: IntegrationWarning: The occurrence of roundoff error is detected, which prevents 
+  the requested tolerance from being achieved.  The error may be 
+  underestimated.
+  p1 = quad(lambda q: np.exp(-q**a)*np.cos(q*y), 0, 1, weight='alg', wvar=(-s, 0), limit=500)[0]
+/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s5_levy_lyapunov/src/theory.py:60: IntegrationWarning: The occurrence of roundoff error is detected, which prevents 
+  the requested tolerance from being achieved.  The error may be 
+  underestimated.
+  return 2 * g**a * C(a) * quad(f, 0, 30, weight='alg', wvar=(e, 0), limit=300)[0]
+{"alpha": 1.5, "g": 0.3, "sigma": 0.00018121398629217497, "med_abs_h_pred": 0.00017585287212428235, "lam": 0.3946310631553766, "th": 0.999999999, "lam_annealed": 0.3946310631553766, "lam_iid": 1.454817364793997}
+{"alpha": 1.5, "g": 0.5, "sigma": 0.04000230516944563, "med_abs_h_pred": 0.0388188594024809, "lam": 0.10239382006799967, "th": 0.999999999, "lam_annealed": 0.10239382006799967, "lam_iid": 0.3330876593314266}
+{"alpha": 1.5, "g": 0.75, "sigma": 0.26636384513062716, "med_abs_h_pred": 0.2584836201371669, "lam": 0.18612937346066166, "th": 0.999999999, "lam_annealed": 0.18612937346066166, "lam_iid": 0.1943224845963573}
+{"alpha": 1.5, "g": 1.0, "sigma": 0.5411142223627643, "med_abs_h_pred": 0.5251056615264064, "lam": 0.27387492056898743, "th": 0.9893478251304348, "lam_annealed": 0.27518737968759166, "lam_iid": 0.16496077412800902}
+{"alpha": 1.5, "g": 1.5, "sigma": 1.0778743042416223, "med_abs_h_pred": 1.0459859973735188, "lam": 0.42128500256523554, "th": 0.9680434773913044, "lam_annealed": 0.42985758678710234, "lam_iid": 0.2079799850067256}
+{"alpha": 1.5, "g": 2.0, "sigma": 1.5990637262675529, "med_abs_h_pred": 1.551756322608135, "lam": 0.5358991389679768, "th": 0.9573913035217392, "lam_annealed": 0.5526037512123575, "lam_iid": 0.27635063322188}
+{"alpha": 1.5, "g": 3.0, "sigma": 2.6215525814047265, "med_abs_h_pred": 2.5439954183313196, "lam": 0.7054726058559274, "th": 0.9467391296521739, "lam_annealed": 0.736336411341812, "lam_iid": 0.40617401537428455}
+{"alpha": 1.0, "g": 0.3, "sigma": 0.011828749422334563, "med_abs_h_pred": 0.011856651301212637, "lam": 0.18092899064175988, "th": 0.7604347826086957, "lam_annealed": null, "lam_iid": 0.6562172704325708}
+{"alpha": 1.0, "g": 0.5, "sigma": 0.09649841800605562, "med_abs_h_pred": 0.09672604030787282, "lam": 0.28576322834200996, "th": 0.7604347826086957, "lam_annealed": null, "lam_iid": 0.5147385577378527}
+{"alpha": 1.0, "g": 0.75, "sigma": 0.2856113529813941, "med_abs_h_pred": 0.2862850584672879, "lam": 0.37184708940189126, "th": 0.7604347826086957, "lam_annealed": null, "lam_iid": 0.3967535101627613}
+{"alpha": 1.0, "g": 1.0, "sigma": 0.5129388606148124, "med_abs_h_pred": 0.5141487905448276, "lam": 0.4377479319557231, "th": 0.7604347826086957, "lam_annealed": null, "lam_iid": 0.3367507457380065}
+{"alpha": 1.0, "g": 1.5, "sigma": 1.002447649867013, "med_abs_h_pred": 1.004812242429553, "lam": 0.5324275257511211, "th": 0.7395652173913043, "lam_annealed": null, "lam_iid": 0.2957235735160871}
+{"alpha": 1.0, "g": 2.0, "sigma": 1.5044454380796068, "med_abs_h_pred": 1.5079941525627043, "lam": 0.6026275121491816, "th": 0.7186956521739131, "lam_annealed": null, "lam_iid": 0.2953357057703925}
+{"alpha": 1.0, "g": 3.0, "sigma": 2.513406271897784, "med_abs_h_pred": 2.519334942365473, "lam": 0.7005510071989807, "th": 0.7186956521739131, "lam_annealed": null, "lam_iid": 0.33216936678252973}

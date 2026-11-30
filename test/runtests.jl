@@ -839,4 +839,176 @@ using HeavyRNN
         @test all(isfinite.(traj))
     end
 
+    @testset "Entropy metrics: MPE, sigma_PE, RQA ENTR" begin
+
+        # ---- permutation entropy against analytic targets (m=3, so log(3!) = log 6) ----
+        Tpe  = 3000
+        ramp = reshape(collect(1.0:Tpe), 1, Tpe)                               # one pattern only
+        per3 = reshape(Float64[(t % 3) + 1 for t in 1:Tpe], 1, Tpe)            # three patterns
+        sq2  = reshape(Float64[isodd(t) ? 0.0 : 1.0 for t in 1:Tpe], 1, Tpe)   # two, via ties
+
+        @test compute_multiscale_permutation_entropy(ramp; scales=1:1).mpe[1] == 0.0
+        @test compute_multiscale_permutation_entropy(per3; scales=1:1).mpe[1] ≈ log(3)/log(6) atol=1e-3
+        # The square wave's windows are (a,b,a) and (b,a,b): BOTH contain an exact tie, so this
+        # pins the tie rule itself (strict <, ties break by time order), not just the encoder.
+        r_sq = compute_multiscale_permutation_entropy(sq2; scales=1:1)
+        @test r_sq.mpe[1] ≈ log(2)/log(6) atol=1e-3
+        @test r_sq.n_tied_windows[1] == r_sq.n_windows[1]                      # every window tied
+
+        Random.seed!(7)
+        @test compute_multiscale_permutation_entropy(randn(1, 20_000); scales=1:1).mpe[1] > 0.995
+
+        # Coarse-graining of iid is still iid, so scale 5 must also saturate. This is where an
+        # off-by-one in the block means shows up.
+        Random.seed!(8)
+        mpe_cg = compute_multiscale_permutation_entropy(randn(20, 20_000); scales=[1, 5]).mpe
+        @test all(mpe_cg .> 0.995)
+
+        # ---- monotone-transform invariance, AT SCALE 1 ONLY ----
+        # PE is a pure ordinal statistic, so a strictly monotonic map cannot change it -- exactly.
+        # It must NOT be asserted at s > 1: coarse-graining takes block means and
+        # mean(tanh(x)) != tanh(mean(x)), so higher scales legitimately differ.
+        Random.seed!(11)
+        Xmono = randn(40, 4000)
+        @test compute_multiscale_permutation_entropy(Xmono; scales=1:1).mpe[1] ===
+              compute_multiscale_permutation_entropy(tanh.(Xmono); scales=1:1).mpe[1]
+
+        # ---- c4, the sd bias factor ----
+        @test HeavyRNN._c4(2) ≈ sqrt(2/pi) atol=1e-12
+        @test HeavyRNN._c4(8) ≈ 0.9650304 atol=1e-6
+        @test HeavyRNN._c4(2000) ≈ 0.9998750 atol=1e-6
+        @test isnan(HeavyRNN._c4(1))
+
+        # ---- sigma_PE on a two-point PE distribution ----
+        # Half the rows are noise (PE ~ 1) and half are ramps (PE = 0), so the per-neuron PE
+        # distribution is two-point on {0,1} at p = 1/2: population sd exactly 0.5, and the
+        # Bessel-corrected sample sd exactly 0.5*sqrt(M/(M-1)).
+        for M in (8, 64)
+            X2 = Matrix{Float64}(undef, M, 6000)
+            Random.seed!(3)
+            for i in 1:M
+                X2[i, :] = isodd(i) ? randn(6000) : collect(1.0:6000)
+            end
+            d2 = compute_pe_diversity(X2; scales=1:1)
+            @test d2.pe_sd[1]   ≈ 0.5 * sqrt(M / (M - 1)) atol=1e-3
+            @test d2.mean_pe[1] ≈ 0.5 atol=1e-3
+            # c4 assumes Gaussian samples; on a two-point distribution it OVER-corrects. The test
+            # records that honestly -- the two estimators must differ, and in this direction.
+            @test d2.pe_sd_c4[1] > d2.pe_sd[1]
+        end
+
+        # Identical rows carry identical PE, so the spread is zero.
+        Random.seed!(5)
+        @test abs(compute_pe_diversity(repeat(randn(1, 4000), 12, 1); scales=1:1).pe_sd[1]) < 1e-12
+
+        # ---- RQA: the analytic white-noise value ----
+        # Off-diagonal recurrences are ~Bernoulli(q), so diagonal lengths conditioned on l >= 2 are
+        # geometric and ENTR = -ln(1-q) - q*ln(q)/(1-q). This is the test that matters most: an
+        # implementation that took the entropy of the RECURRENCE-POINT distribution instead of the
+        # LINE-LENGTH distribution would pass the regime-ordering tests below but fail this one.
+        q = 0.05
+        entr_analytic = -log(1 - q) - q * log(q) / (1 - q)
+        @test entr_analytic ≈ 0.20896 atol=1e-5
+        Random.seed!(21)
+        Xnoise  = randn(20, 3000)
+        rq_nois = compute_rqa_entropy(Xnoise; rr_target=q, max_points=3000)
+        @test rq_nois.entr ≈ entr_analytic rtol=0.05
+        @test rq_nois.rr   ≈ q            rtol=0.01
+
+        # ---- RQA: regimes are told apart by det and l_max, NOT by entr ----
+        # A periodic signal gives HIGH entr (its diagonals sit at offsets P, 2P, ... with lengths
+        # T_r - kP, all different -- a finite-window border effect), so asserting entr ~ 0 for it
+        # would be wrong. det and l_max are the discriminators.
+        P = 50
+        Xper = [sin(2pi * (t / P) + 2pi * i / 17) for i in 1:20, t in 1:1500]
+        rq_per = compute_rqa_entropy(Xper; rr_target=q, max_points=1500)
+        @test rq_per.det ≈ 1.0 atol=1e-3                 # nearly every recurrence point on a long line
+        @test rq_per.l_max > 1400                        # ~ T_r - P
+        @test rq_per.entr > rq_nois.entr                 # higher than noise, not lower
+
+        Random.seed!(44)
+        rnn_ch = RNN(200, 2.5, make_symmetric_stable_sampler(1.8), tanh)
+        randn!(rnn_ch.state)
+        run_simulation!(rnn_ch, 500, Quenched())
+        tr_ch, rec_ch = create_full_trajectory_recorder(rnn_ch.state, 1500)
+        run_simulation!(rnn_ch, 1500, Quenched(); recorder=rec_ch)
+        rq_cha = compute_rqa_entropy(tr_ch; rr_target=q, max_points=1500)
+        @test rq_cha.entr > 3 * rq_nois.entr             # coherent chaos spreads line lengths
+        @test rq_nois.det < rq_cha.det < rq_per.det      # noise < chaos < periodic
+        @test rq_nois.l_max < rq_cha.l_max < rq_per.l_max
+
+        # ---- RQA: the per-dimension normalisation (d^2/M), the core M-comparability fix ----
+        # Replicating a block of rows leaves the mean squared per-neuron difference unchanged, so
+        # under a pinned eps the recurrence structure -- and hence ENTR -- must be IDENTICAL across
+        # M. Under raw d^2 it would not be.
+        Random.seed!(55)
+        blk  = randn(8, 1500)
+        eps8 = rqa_epsilon(blk; rr_target=q, max_points=1500)
+        @test isfinite(eps8) && eps8 > 0
+        base_entr = compute_rqa_entropy(blk; eps=eps8, max_points=1500).entr
+        for rep in (2, 4, 8)
+            rr_rep = compute_rqa_entropy(repeat(blk, rep, 1); eps=eps8, max_points=1500)
+            @test rr_rep.entr ≈ base_entr atol=1e-10
+            @test rr_rep.rr   ≈ q         rtol=0.02
+        end
+
+        # Recurrence-rate matching is scale-free; a pinned eps deliberately is not.
+        @test compute_rqa_entropy(Xnoise; rr_target=q, max_points=3000).entr ≈
+              compute_rqa_entropy(Xnoise .* 10; rr_target=q, max_points=3000).entr
+
+        # The Theiler window only ever removes near-diagonal pairs, so lines are monotone in it.
+        n_th = [compute_rqa_entropy(Xnoise; rr_target=q, max_points=3000, theiler=t).n_lines
+                for t in (0, 1, 10)]
+        @test n_th[1] >= n_th[2] >= n_th[3]
+
+        # ---- shared pre-steps: collapse, silent neurons, views, argument errors ----
+        res_dead = compute_entropy_metrics(zeros(10, 2000); max_points=1000)
+        @test res_dead.collapsed
+        @test res_dead.n_dropped == 10
+        @test all(isnan, res_dead.mpe) && isnan(res_dead.rqa_entr)
+
+        Random.seed!(13)
+        Xmix = randn(12, 2000)
+        Xmix[4, :] .= 0.0                                  # one dead neuron among live ones
+        res_mix = compute_entropy_metrics(Xmix; max_points=1000)
+        @test !res_mix.collapsed
+        @test res_mix.n_dropped == 1
+        @test res_mix.n_active  == 11
+
+        # The D(M) driver passes a row-prefix VIEW, so this must work on one.
+        Random.seed!(17)
+        Xview = randn(80, 4000)                            # 4000 keeps every scale above the floor
+        res_v = compute_entropy_metrics(@view(Xview[1:50, :]); max_points=1000)
+        @test res_v.n_active == 50
+        @test all(res_v.scale_ok)
+        @test all(isfinite, res_v.mpe) && isfinite(res_v.rqa_entr)
+
+        # A single neuron has a well-defined PE but no spread across neurons.
+        res_one = compute_multiscale_permutation_entropy(randn(1, 3000); scales=1:1)
+        @test !res_one.collapsed && isfinite(res_one.mpe[1])
+        @test compute_pe_diversity(randn(1, 3000); scales=1:1).collapsed
+
+        # Scale guards: a scale that leaves too few windows is a caller error, not a NaN.
+        @test_throws ArgumentError compute_multiscale_permutation_entropy(randn(4, 300); scales=[200])
+        @test_throws ArgumentError compute_multiscale_permutation_entropy(randn(4, 3000); m=1)
+        @test_throws ArgumentError compute_multiscale_permutation_entropy(randn(4, 3000); tau=0)
+        @test_throws ArgumentError compute_rqa_entropy(randn(4, 500); rr_target=0.0)
+
+        # Under-sampled but not impossible: suppressed to NaN and flagged, per PR-1's logic.
+        res_marg = compute_multiscale_permutation_entropy(randn(4, 3000); scales=[1, 10])
+        @test res_marg.scale_ok == [true, false]
+        @test isfinite(res_marg.mpe[1]) && isnan(res_marg.mpe[2])
+
+        # ---- driver agrees with the standalone entry points ----
+        Random.seed!(23)
+        Xd  = randn(30, 2000)
+        epd = rqa_epsilon(Xd; rr_target=q, max_points=1000)
+        drv = compute_entropy_metrics(Xd; eps=epd, max_points=1000)
+        # isequal, not ==: scales past the sample-size floor are NaN by design and NaN != NaN.
+        @test isequal(drv.mpe,      compute_multiscale_permutation_entropy(Xd).mpe)
+        @test isequal(drv.pe_sd_c4, compute_pe_diversity(Xd).pe_sd_c4)
+        @test drv.rqa_entr == compute_rqa_entropy(Xd; eps=epd, max_points=1000).entr
+        @test length(drv.mpe_mf) == length(drv.scales)
+    end
+
 end

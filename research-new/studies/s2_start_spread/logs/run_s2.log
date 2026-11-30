@@ -1,0 +1,371 @@
+┌ Info: s2 start spread
+│   units = 72
+│   vs = 5-element Vector{Float64}: …
+│   n_starts = 9
+│   total_runs = 3240
+│   acc_T = 5000
+│   warmup_T = 500
+│   threads = 18
+└   autonomous = true
+┌ Info: unit
+│   task = "1/72"
+│   alpha = 1.5
+│   realization = 5
+└   eta_h = 66.4
+┌ Info: unit
+│   task = "2/72"
+│   alpha = 1.25
+│   realization = 1
+└   eta_h = 34.53
+┌ Info: unit
+│   task = "3/72"
+│   alpha = 1.85
+│   realization = 1
+└   eta_h = 23.22
+┌ Info: unit
+│   task = "4/72"
+│   alpha = 1.25
+│   realization = 5
+└   eta_h = 17.52
+┌ Info: unit
+│   task = "5/72"
+│   alpha = 1.95
+│   realization = 1
+└   eta_h = 13.9
+┌ Info: unit
+│   task = "6/72"
+│   alpha = 1.0
+│   realization = 1
+└   eta_h = 11.46
+┌ Info: unit
+│   task = "7/72"
+│   alpha = 1.8
+│   realization = 5
+└   eta_h = 9.84
+┌ Info: unit
+│   task = "8/72"
+│   alpha = 2.0
+│   realization = 5
+└   eta_h = 8.48
+┌ Info: unit
+│   task = "9/72"
+│   alpha = 1.95
+│   realization = 5
+└   eta_h = 7.45
+┌ Info: unit
+│   task = "10/72"
+│   alpha = 2.0
+│   realization = 1
+└   eta_h = 6.67
+┌ Info: unit
+│   task = "11/72"
+│   alpha = 1.75
+│   realization = 5
+└   eta_h = 5.97
+┌ Info: unit
+│   task = "12/72"
+│   alpha = 1.75
+│   realization = 1
+└   eta_h = 5.46
+┌ Info: unit
+│   task = "13/72"
+│   alpha = 1.8
+│   realization = 1
+└   eta_h = 4.97
+┌ Info: unit
+│   task = "14/72"
+│   alpha = 1.85
+│   realization = 5
+└   eta_h = 4.57
+┌ Info: unit
+│   task = "15/72"
+│   alpha = 1.9
+│   realization = 5
+└   eta_h = 4.23
+┌ Info: unit
+│   task = "16/72"
+│   alpha = 1.9
+│   realization = 1
+└   eta_h = 3.89
+┌ Info: unit
+│   task = "17/72"
+│   alpha = 1.0
+│   realization = 5
+└   eta_h = 3.66
+┌ Info: unit
+│   task = "18/72"
+│   alpha = 1.5
+│   realization = 1
+└   eta_h = 3.44
+┌ Info: unit
+│   task = "19/72"
+│   alpha = 1.5
+│   realization = 6
+└   eta_h = 5.42
+┌ Info: unit
+│   task = "20/72"
+│   alpha = 1.95
+│   realization = 6
+└   eta_h = 5.09
+┌ Info: unit
+│   task = "21/72"
+│   alpha = 1.25
+│   realization = 2
+└   eta_h = 4.86
+┌ Info: unit
+│   task = "22/72"
+│   alpha = 2.0
+│   realization = 6
+└   eta_h = 4.66
+┌ Info: unit
+│   task = "23/72"
+│   alpha = 1.8
+│   realization = 6
+└   eta_h = 4.4
+┌ Info: unit
+│   task = "24/72"
+│   alpha = 1.25
+│   realization = 6
+└   eta_h = 4.16
+┌ Info: unit
+│   task = "25/72"
+│   alpha = 1.8
+│   realization = 2
+└   eta_h = 3.93
+┌ Info: unit
+│   task = "26/72"
+│   alpha = 1.9
+│   realization = 2
+└   eta_h = 3.73
+┌ Info: unit
+│   task = "27/72"
+│   alpha = 1.95
+│   realization = 2
+└   eta_h = 3.52
+┌ Info: unit
+│   task = "28/72"
+│   alpha = 1.0
+│   realization = 2
+└   eta_h = 3.34
+┌ Info: unit
+│   task = "29/72"
+│   alpha = 2.0
+│   realization = 2
+└   eta_h = 3.16
+┌ Info: unit
+│   task = "30/72"
+│   alpha = 1.85
+│   realization = 2
+└   eta_h = 2.99
+┌ Info: unit
+│   task = "31/72"
+│   alpha = 1.9
+│   realization = 6
+└   eta_h = 2.89
+┌ Info: unit
+│   task = "32/72"
+│   alpha = 1.75
+│   realization = 6
+└   eta_h = 2.74
+┌ Info: unit
+│   task = "33/72"
+│   alpha = 1.0
+│   realization = 6
+└   eta_h = 2.61
+┌ Info: unit
+│   task = "34/72"
+│   alpha = 1.85
+│   realization = 6
+└   eta_h = 2.47
+┌ Info: unit
+│   task = "35/72"
+│   alpha = 1.75
+│   realization = 2
+└   eta_h = 2.37
+┌ Info: unit
+│   task = "36/72"
+│   alpha = 1.5
+│   realization = 2
+└   eta_h = 2.26
+┌ Info: unit
+│   task = "37/72"
+│   alpha = 1.5
+│   realization = 7
+└   eta_h = 2.84
+┌ Info: unit
+│   task = "38/72"
+│   alpha = 1.95
+│   realization = 7
+└   eta_h = 2.76
+┌ Info: unit
+│   task = "39/72"
+│   alpha = 1.25
+│   realization = 3
+└   eta_h = 2.61
+┌ Info: unit
+│   task = "40/72"
+│   alpha = 1.25
+│   realization = 7
+└   eta_h = 2.48
+┌ Info: unit
+│   task = "41/72"
+│   alpha = 1.8
+│   realization = 7
+└   eta_h = 2.35
+┌ Info: unit
+│   task = "42/72"
+│   alpha = 1.9
+│   realization = 7
+└   eta_h = 2.25
+┌ Info: unit
+│   task = "43/72"
+│   alpha = 2.0
+│   realization = 7
+└   eta_h = 2.13
+┌ Info: unit
+│   task = "44/72"
+│   alpha = 1.95
+│   realization = 3
+└   eta_h = 2.01
+┌ Info: unit
+│   task = "45/72"
+│   alpha = 1.8
+│   realization = 3
+└   eta_h = 1.9
+┌ Info: unit
+│   task = "46/72"
+│   alpha = 2.0
+│   realization = 3
+└   eta_h = 1.79
+┌ Info: unit
+│   task = "47/72"
+│   alpha = 1.0
+│   realization = 7
+└   eta_h = 1.71
+┌ Info: unit
+│   task = "48/72"
+│   alpha = 1.0
+│   realization = 3
+└   eta_h = 1.6
+┌ Info: unit
+│   task = "49/72"
+│   alpha = 1.85
+│   realization = 3
+└   eta_h = 1.51
+┌ Info: unit
+│   task = "50/72"
+│   alpha = 1.9
+│   realization = 3
+└   eta_h = 1.42
+┌ Info: unit
+│   task = "51/72"
+│   alpha = 1.5
+│   realization = 3
+└   eta_h = 1.35
+┌ Info: unit
+│   task = "52/72"
+│   alpha = 1.75
+│   realization = 3
+└   eta_h = 1.26
+┌ Info: unit
+│   task = "53/72"
+│   alpha = 1.85
+│   realization = 7
+└   eta_h = 1.18
+┌ Info: unit
+│   task = "54/72"
+│   alpha = 1.75
+│   realization = 7
+└   eta_h = 1.1
+┌ Info: unit
+│   task = "55/72"
+│   alpha = 1.5
+│   realization = 8
+└   eta_h = 1.25
+┌ Info: unit
+│   task = "56/72"
+│   alpha = 2.0
+│   realization = 8
+└   eta_h = 1.18
+┌ Info: unit
+│   task = "57/72"
+│   alpha = 1.25
+│   realization = 8
+└   eta_h = 1.09
+┌ Info: unit
+│   task = "58/72"
+│   alpha = 1.25
+│   realization = 4
+└   eta_h = 1.0
+┌ Info: unit
+│   task = "59/72"
+│   alpha = 1.95
+│   realization = 4
+└   eta_h = 0.92
+┌ Info: unit
+│   task = "60/72"
+│   alpha = 1.9
+│   realization = 8
+└   eta_h = 0.84
+┌ Info: unit
+│   task = "61/72"
+│   alpha = 2.0
+│   realization = 4
+└   eta_h = 0.75
+┌ Info: unit
+│   task = "62/72"
+│   alpha = 1.0
+│   realization = 4
+└   eta_h = 0.67
+┌ Info: unit
+│   task = "63/72"
+│   alpha = 1.95
+│   realization = 8
+└   eta_h = 0.6
+┌ Info: unit
+│   task = "64/72"
+│   alpha = 1.75
+│   realization = 8
+└   eta_h = 0.53
+┌ Info: unit
+│   task = "65/72"
+│   alpha = 1.85
+│   realization = 4
+└   eta_h = 0.45
+┌ Info: unit
+│   task = "66/72"
+│   alpha = 1.8
+│   realization = 4
+└   eta_h = 0.38
+┌ Info: unit
+│   task = "67/72"
+│   alpha = 1.8
+│   realization = 8
+└   eta_h = 0.31
+┌ Info: unit
+│   task = "68/72"
+│   alpha = 1.0
+│   realization = 8
+└   eta_h = 0.25
+┌ Info: unit
+│   task = "69/72"
+│   alpha = 1.9
+│   realization = 4
+└   eta_h = 0.18
+┌ Info: unit
+│   task = "70/72"
+│   alpha = 1.85
+│   realization = 8
+└   eta_h = 0.12
+┌ Info: unit
+│   task = "71/72"
+│   alpha = 1.5
+│   realization = 4
+└   eta_h = 0.06
+┌ Info: unit
+│   task = "72/72"
+│   alpha = 1.75
+│   realization = 4
+└   eta_h = 0.0
+┌ Info: s2 done
+└   path = "/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/studies/s2_start_spread/results/runs.csv"

@@ -25,3 +25,8 @@ __pycache__/
 
 # Run outputs (regenerable)
 research-new/**/results/
+
+# Q2 v3 alternate result roots. The rule above only matches a directory literally
+# named "results", so these three siblings were being staged -- 4350 probe .npz,
+# 105 MB of regenerable output.
+research-new/**/results_*/
