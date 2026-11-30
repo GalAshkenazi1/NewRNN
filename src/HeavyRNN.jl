@@ -80,6 +80,9 @@ include("analysis/svca.jl")
 include("analysis/entropy.jl")
 
 # Parallel parameter sweep utilities
+# Recorded trajectories: the store, the index, and selection by value.
+include("record.jl")
+
 include("sweeps.jl")
 
 # Plotting utilities

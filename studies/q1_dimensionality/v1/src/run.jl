@@ -1,0 +1,142 @@
+#!/usr/bin/env julia
+# run.jl — CLI for the Q1 D(M) study.
+#
+#   # smoke test: whole path in seconds, tiny N
+#   julia --project=. -t 4 studies/q1_dimensionality/v1/src/run.jl --smoke
+#
+#   # pilot: measure tau at the landmark gains, then report the stride/T it implies
+#   julia --project=. -t 18 studies/q1_dimensionality/v1/src/run.jl --pilot
+#
+#   # the demo sweep
+#   julia --project=. -t 18 studies/q1_dimensionality/v1/src/run.jl --sweep \
+#       --stride 10 --n-record 20000
+#
+#   # resume / inspect
+#   julia --project=. -t 18 studies/q1_dimensionality/v1/src/run.jl --sweep --resume DIR
+#   julia --project=. studies/q1_dimensionality/v1/src/run.jl --dry-run
+#
+# Output: studies/q1_dimensionality/v1/results/q1_<timestamp>/ (gitignored).
+# Only metric rows are written -- no trajectories.
+
+using ArgParse
+
+include(joinpath(@__DIR__, "q1.jl"))
+include(joinpath(@__DIR__, "pilot.jl"))
+
+parse_floats(s) = [parse(Float64, strip(x)) for x in split(s, ",") if !isempty(strip(x))]
+parse_ints(s)   = [parse(Int,     strip(x)) for x in split(s, ",") if !isempty(strip(x))]
+
+function parse_cli(argv = ARGS)
+    s = ArgParseSettings(prog = "run.jl",
+        description = "Q1: dimensionality D(M) vs observed fraction, across the critical window.")
+    @add_arg_table! s begin
+        "--sweep";          action = :store_true; help = "run the D(M) sweep"
+        "--pilot";          action = :store_true; help = "measure tau at the landmark gains"
+        "--smoke";          action = :store_true; help = "tiny end-to-end run (seconds)"
+        "--dry-run";        action = :store_true; help = "print the resolved config and a ladder, then exit"
+        "--resume";         arg_type = String;  default = nothing; help = "resume a run directory"
+        # grid
+        "--alphas";         arg_type = String;  default = nothing; help = "comma-separated"
+        "--N";              arg_type = Int;     default = nothing
+        "--n-realizations"; arg_type = Int;     default = nothing
+        "--n-repeats";      arg_type = Int;     default = nothing; help = "index permutations per realization"
+        "--m-values";       arg_type = String;  default = nothing; help = "comma-separated, ascending"
+        # drive / sampling
+        "--sigma";          arg_type = Float64; default = nothing
+        "--warmup-T";       arg_type = Int;     default = nothing
+        "--stride";         arg_type = Int;     default = nothing
+        "--n-record";       arg_type = Int;     default = nothing
+        # metrics
+        "--pr-n-pairs";     arg_type = Int;     default = nothing
+        "--pr-gap";         arg_type = Int;     default = nothing
+        "--slope-k-max";    arg_type = Int;     default = nothing; help = "FIXED fit range (SVCA-4)"
+        "--svca-block-len"; arg_type = Int;     default = nothing
+        "--svca-split-rounds"; arg_type = Int;  default = nothing
+        # plumbing
+        "--q2-run-dir";     arg_type = String;  default = nothing
+        "--master-seed";    arg_type = Int;     default = nothing
+        "--tag";            arg_type = String;  default = "q1"
+        "--blas-threads";   arg_type = Int;     default = 1; help = "BLAS threads per worker"
+        "--save-trajectories"; action = :store_true;
+            help = "record every unit's X to data/<run>/rec/ (160 MB per unit at N=2000, n_record=10000)"
+    end
+    return parse_args(argv, s)
+end
+
+const FLAG_TO_FIELD = Dict(
+    "alphas" => :alphas, "N" => :N, "n-realizations" => :n_realizations,
+    "n-repeats" => :n_repeats, "m-values" => :m_values,
+    "sigma" => :sigma, "warmup-T" => :warmup_T, "stride" => :stride, "n-record" => :n_record,
+    "pr-n-pairs" => :pr_n_pairs, "pr-gap" => :pr_gap, "slope-k-max" => :slope_k_max,
+    "svca-block-len" => :svca_block_len, "svca-split-rounds" => :svca_n_split_rounds,
+    "q2-run-dir" => :q2_run_dir, "master-seed" => :master_seed,
+)
+
+function build_config(a)
+    kw = Dict{Symbol,Any}()
+    for (flag, field) in FLAG_TO_FIELD
+        v = a[flag]
+        v === nothing && continue
+        kw[field] = field === :alphas   ? parse_floats(v) :
+                    field === :m_values ? parse_ints(v)   : v
+    end
+    a["save-trajectories"] && (kw[:save_trajectories] = true)
+    if a["smoke"]
+        # Small enough to finish in seconds, but every code path is exercised: both PR kinds,
+        # both SVCA metrics (M >= 64 is present), nesting, repeats, resume, CSV schema.
+        merge!(kw, Dict{Symbol,Any}(
+            :N => 200, :alphas => [1.5, 2.0], :n_realizations => 2, :n_repeats => 2,
+            :m_values => [8, 32, 64, 200], :warmup_T => 200, :stride => 2, :n_record => 1500,
+            :pr_n_pairs => 2, :pr_gap => 20, :svca_block_len => 20, :tau_n_probe => 16,
+            :allow_n_mismatch => true))
+    end
+    return Q1Config(; kw...)
+end
+
+function main(argv = ARGS)
+    a = parse_cli(argv)
+    BLAS.set_num_threads(a["blas-threads"])
+    cfg = build_config(a)
+    validate(cfg)
+
+    println("alphas: ", cfg.alphas, "   N=", cfg.N, "   realizations=", cfg.n_realizations)
+    println("gains/realization: ", n_gains(cfg), "   units: ",
+            length(cfg.alphas) * cfg.n_realizations * n_gains(cfg))
+    println("M: ", cfg.m_values, "   repeats: ", cfg.n_repeats,
+            "   metric evals/unit: ", cfg.n_repeats * length(cfg.m_values))
+    println("drive: sigma=", cfg.sigma, "   warmup=", cfg.warmup_T,
+            "   stride=", cfg.stride, "   recorded=", cfg.n_record,
+            "   total_T=", total_T(cfg))
+    println("SVCA: fixed k range 1..", cfg.slope_k_max, " at every M (floors: ev>=",
+            cfg.m_floor_explained, ", slope>=", cfg.m_floor_slope, ")")
+    println("threads=", Threads.nthreads(), "  BLAS=", BLAS.get_num_threads(),
+            "  buffers=", round(2 * cfg.N * cfg.n_record * 8 / 2^30; digits = 2),
+            " GiB/worker")
+
+    if a["dry-run"]
+        lm = load_landmarks(cfg)
+        a0, r0 = first(cfg.alphas), 1
+        if haskey(lm, (a0, r0))
+            e = lm[(a0, r0)]
+            gs, us, rg, lab = gain_ladder(cfg, e.g_eig, e.g_mle)
+            println("\nexample ladder (alpha=$a0, r=$r0, ratio=",
+                    round(e.g_mle / e.g_eig; digits = 3), "):")
+            for i in eachindex(gs)
+                println("  ", rpad(lab[i], 12), " g=", rpad(round(gs[i]; digits = 5), 10),
+                        " u=", round(us[i]; digits = 3))
+            end
+        end
+        println("\n--dry-run: nothing computed.")
+        return
+    end
+
+    if a["pilot"]
+        run_pilot(cfg)
+    elseif a["sweep"] || a["smoke"]
+        run_sweep(cfg; tag = a["smoke"] ? "smoke" : a["tag"], resume_dir = a["resume"])
+    else
+        println("\nnothing to do: pass --sweep, --pilot, --smoke or --dry-run.")
+    end
+end
+
+abspath(PROGRAM_FILE) == abspath(@__FILE__) && main()

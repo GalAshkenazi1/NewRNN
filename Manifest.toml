@@ -2,7 +2,7 @@
 
 julia_version = "1.12.6"
 manifest_format = "2.0"
-project_hash = "7dadcd5414586a874aac3bc8e0dc440f1d8428b7"
+project_hash = "52d2e1852854b61d368c6ba47350a7279f805075"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -508,7 +508,7 @@ uuid = "076d061b-32b6-4027-95e0-9a2c6f6d7e74"
 version = "0.2.0"
 
 [[deps.HeavyRNN]]
-deps = ["ArgParse", "CSV", "DataFrames", "Dates", "ForwardDiff", "JSON", "LinearAlgebra", "NPZ", "Plots", "Random", "Statistics", "Tables"]
+deps = ["ArgParse", "CSV", "CUDA", "DataFrames", "Dates", "ForwardDiff", "JSON", "LinearAlgebra", "NPZ", "Plots", "Printf", "Random", "SHA", "Statistics", "Tables"]
 path = "."
 uuid = "12345678-1234-5678-1234-567812345678"
 version = "0.1.0"

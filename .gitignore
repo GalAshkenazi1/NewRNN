@@ -23,10 +23,17 @@ __pycache__/
 .claude/
 .vscode/
 
-# Run outputs (regenerable)
-research-new/**/results/
+# Run outputs (regenerable). Two rules, because the first matches only a directory
+# literally named "results" -- Q2 v3 keeps siblings called results_alpha_fill/,
+# results_alpha_fill2/ and results_combined/ holding 4350 probe .npz, 105 MB.
+studies/**/results/
+studies/**/results_*/
 
-# Q2 v3 alternate result roots. The rule above only matches a directory literally
-# named "results", so these three siblings were being staged -- 4350 probe .npz,
-# 105 MB of regenerable output.
-research-new/**/results_*/
+# Recorded trajectories: the arrays are large and regenerable from the seed in
+# data/index.csv. The INDEX AND THE MANIFESTS ARE TRACKED -- they are the catalogue,
+# and without them a recording on disk cannot be identified.
+data/*/rec/
+
+# Metric tables, on the same footing as run outputs: regenerable from data/ by
+# metrics/src/run_metrics.jl. Their manifests stay tracked.
+metrics/*/values.csv
