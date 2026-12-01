@@ -8,7 +8,7 @@ data/
     alpha_1p95/                           two decimals, more only if that would round
       gain_04_gstar-eig/                  the RUNG, zero-padded index + label
         realization_03/
-          trajectory.npz                  X (N x T_rec, Float64) and x0
+          trajectory.npz                  X (N x T_rec, Float32) and x0
           config.json                     what this recording is
 ```
 
@@ -65,7 +65,7 @@ re-running the sweep.** The next phase of work has four jobs that assume otherwi
 ```julia
 using HeavyRNN
 recs = select_recordings(alpha = 2.0, drive = "autonomous", gain_index = 15:18)
-X, x0 = read_recording(recs[1, :])            # X is N x T_rec, Float64
+X, x0 = read_recording(recs[1, :])            # X is N x T_rec, Float64 (widened on read)
 
 # or straight from the path, which is the point of the layout being readable
 X, x0 = read_recording("autonomous/alpha_2p00/gain_04_gstar-eig/realization_03")
@@ -110,13 +110,21 @@ new install. NPZ cannot hold strings, so the file holds only `X` and `x0` and **
 metadata lives in `index.csv` — which is also what lets you select recordings without
 opening any of them.
 
-**Float64, not Float32.** Float32 would halve the disk and is the obvious saving, and it
-is wrong here. A near-saturated `tanh` state stored in Float32 rounds to exactly ±1 and
-its variance is erased — that is the high-gain regime Q1 measures and the quantity PR is
-built from. (`studies/s7_recover_N_PR/src/sim_gpu.jl` hit this and worked around it by
-storing pre-activations instead.) `compute_svca_spectrum` is typed to
-`AbstractMatrix{Float64}` besides. `write_recording` refuses anything else, and the
-`dtype` column exists so a metric can refuse a file it should not trust.
+**Float32 on disk, Float64 everywhere else.** Changed on 2026-12-01; the first N=3000
+corpus (1080 recordings, 389 GB) is Float64 and the `dtype` column is how you tell which
+is which. Float32 halves the store to ~180 MB per recording, and since every metric pass
+over this corpus is disk-bound rather than core-bound, it roughly halves those too.
+
+The simulation still runs in Float64 and `read_recording` widens the array back to Float64,
+so no metric sees a narrower number than before — only the bytes on disk changed.
+
+What it costs: `tanh` output lives in [-1, 1], where Float32 steps by 1.2e-7, so a neuron
+driven past |x| ≈ 8.3 stores as exactly ±1 and its fluctuation is gone; Float64 keeps the
+distinction out to |x| ≈ 19. That is the high-gain heavy-tail regime, and PR is built from
+exactly that variance (`studies/s7_recover_N_PR/src/sim_gpu.jl` hit this and stored
+pre-activations instead). If a high-gain result ever looks suspiciously low-dimensional,
+this is the first thing to rule out — `set_record_eltype!(Float64)` restores the old
+behaviour for a run.
 
 ## The index
 

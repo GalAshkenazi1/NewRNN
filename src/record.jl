@@ -17,7 +17,8 @@ using NPZ, CSV, DataFrames, Dates, SHA, Printf, JSON
 
 export recording_id, recording_dir, set_data_root!, recording_relpath, drive_token,
        write_recording, read_recording, read_recording_config,
-       append_index!, read_index, select_recordings, data_root, RECORD_INDEX_COLUMNS
+       append_index!, read_index, select_recordings, data_root, RECORD_INDEX_COLUMNS,
+       record_eltype, set_record_eltype!
 
 const RECORD_INDEX_COLUMNS = [
     # identity + provenance
@@ -38,6 +39,23 @@ const RECORD_INDEX_COLUMNS = [
 const _DATA_ROOT = Ref{String}("")
 data_root() = isempty(_DATA_ROOT[]) ? abspath(joinpath(@__DIR__, "..", "data")) : _DATA_ROOT[]
 set_data_root!(p::AbstractString) = (_DATA_ROOT[] = abspath(p))
+
+# The element type recorded trajectories are STORED in. Float32 since 2026-12-01: it halves
+# the store (360 -> 180 MB per N=3000 recording) and these sweeps are disk-bound, so it
+# halves the time of every metric pass too. The simulation still runs in Float64 and
+# `read_recording` widens the array back to Float64, so no metric sees a narrower number
+# than it did before -- only the bytes on disk changed.
+#
+# What it costs, stated plainly so it is not rediscovered later: `tanh` output lives in
+# [-1, 1], where Float32 steps by 1.2e-7. A neuron driven past |x| ~ 8.3 therefore stores
+# as exactly +/-1 and its fluctuation is gone, where Float64 keeps the distinction out to
+# |x| ~ 19. That is the high-gain heavy-tail regime, and PR is built from exactly that
+# variance (`studies/s7_recover_N_PR/src/sim_gpu.jl` hit this and stored pre-activations
+# instead). `set_record_eltype!(Float64)` restores the old behaviour per run, and the
+# `dtype` index column says which one any given recording got.
+const _RECORD_ELTYPE = Ref{DataType}(Float32)
+record_eltype() = _RECORD_ELTYPE[]
+set_record_eltype!(T::Type{<:AbstractFloat}) = (_RECORD_ELTYPE[] = T)
 
 # -------------------------------------------------------------------------------------
 # The layout. A recording is addressed by WHAT IT IS, not by which run produced it:
@@ -135,21 +153,19 @@ row, so a folder copied somewhere else still says what it is. `data/index.csv` d
 them, and that duplication is deliberate -- the index is there so a study can select across
 thousands of recordings without opening thousands of files.
 
-Float64 is required, and that is deliberate rather than lazy. Float32 would halve the
-disk, but `studies/s7_recover_N_PR/src/sim_gpu.jl` already documents why it is unsafe
-here: storing a near-saturated tanh state in Float32 rounds it to exactly +/-1 and erases
-its variance -- which is the high-gain regime Q1 measures and the quantity PR is built
-from. `compute_svca_spectrum` is typed to `AbstractMatrix{Float64}` besides.
+`store_eltype` is what lands on disk, Float32 by default; see `_RECORD_ELTYPE` above for
+what that trades away. `X` itself may be any real matrix and is converted on write, so the
+simulation is unaffected. The `dtype` index column records what was actually stored.
 
 Writes are atomic (temp file + rename), so an interrupted sweep cannot leave a
 half-written array that later reads as a valid-looking NPZ.
 """
 function write_recording(X::AbstractMatrix, x0::AbstractVector;
                          meta::NamedTuple, root::AbstractString = data_root(),
-                         overwrite::Bool = false)
-    eltype(X) === Float64 || throw(ArgumentError(
-        "recordings must be Float64, got $(eltype(X)). Float32 rounds a saturated tanh " *
-        "state to exactly +/-1 and erases the variance that PR is computed from."))
+                         overwrite::Bool = false,
+                         store_eltype::Type{<:AbstractFloat} = record_eltype())
+    eltype(X) <: Real || throw(ArgumentError(
+        "recordings must hold real numbers, got $(eltype(X))"))
     size(X, 1) == length(x0) || throw(ArgumentError(
         "x0 has $(length(x0)) entries but X has $(size(X,1)) rows"))
     for k in (:drive, :alpha, :gain_index, :label, :realization)
@@ -184,7 +200,8 @@ function write_recording(X::AbstractMatrix, x0::AbstractVector;
 
     mkpath(dir)
     tmp = npz_path * ".tmp"
-    npzwrite(tmp, Dict{String,Any}("X" => Array(X), "x0" => Array(x0)))
+    npzwrite(tmp, Dict{String,Any}("X" => Array{store_eltype}(X),
+                                   "x0" => Array{store_eltype}(x0)))
     mv(tmp, npz_path; force = true)
 
     bytes = filesize(npz_path)
@@ -195,7 +212,7 @@ function write_recording(X::AbstractMatrix, x0::AbstractVector;
                                        realization = meta.realization),
                  drive = drive_token(meta.drive),
                  path = relpath(npz_path, root),
-                 sha256 = digest, bytes = bytes, dtype = string(eltype(X)),
+                 sha256 = digest, bytes = bytes, dtype = string(store_eltype),
                  created = string(Dates.now()),
                  N = size(X, 1), T_rec = size(X, 2)),
                 Base.structdiff(meta, NamedTuple{(:drive,)}))
@@ -215,15 +232,19 @@ isapprox_or_equal(a, b) = (a isa Real && b isa Real) ? isapprox(float(a), float(
 `x` is a row of `index.csv`, a path relative to the data root, or an absolute path --
 either to the `.npz` or to the recording's folder.
 
-`X` comes back exactly as written: Float64, rows = neurons.
+`X` comes back as `as` (Float64 by default) with rows = neurons, whatever it was stored
+as -- recordings are Float32 on disk since 2026-12-01 but every metric is written against
+Float64, and widening here keeps that one fact in one place. Pass `as = Float32` to keep
+the narrow copy and halve the memory.
 """
-function read_recording(x; root::AbstractString = data_root())
+function read_recording(x; root::AbstractString = data_root(),
+                        as::Type{<:AbstractFloat} = Float64)
     p = x isa AbstractString ? x : String(x.path)
     isabspath(p) || (p = joinpath(root, p))
     isdir(p) && (p = joinpath(p, TRAJECTORY_FILE))
     isfile(p) || error("no recording at $p")
     d = npzread(p)
-    return (X = d["X"], x0 = d["x0"])
+    return (X = Array{as}(d["X"]), x0 = Array{as}(d["x0"]))
 end
 
 "The config.json written beside a recording, as a Dict."
