@@ -73,11 +73,13 @@ include("simulate.jl")
 # Analysis modules (src/analysis/): Lyapunov spectrum + MLE + Kaplan-Yorke + slow-mode mass;
 # participation ratio + T_eff + split-block PR; temporal diagnostics; SVCA spectrum + metrics;
 # permutation entropy + multiscale (plain and refined-composite) PE over an N×T activity matrix.
+# Scale-dependent dimensionality: sdPR and the correlation dimension, both as metric(r).
 include("analysis/lyapunov.jl")
 include("analysis/participation.jl")
 include("analysis/diagnostics.jl")
 include("analysis/svca.jl")
 include("analysis/entropy.jl")
+include("analysis/sdPR.jl")
 
 # Parallel parameter sweep utilities
 # Recorded trajectories: the store, the index, and selection by value.
@@ -127,6 +129,7 @@ export compute_svca_spectrum, svca_explained_var, svca_log_log_fit
 export permutation_entropy, pattern_probs, entropy_from_probs
 export coarse_grain, mpe_s, rcmpe_s, multiscale_pe_matrix
 export zscore_rows, embed_multichannel, choose_eps, recurrence_matrix, rqa_entr
+export compute_sdPR, compute_correlation_dim, scale_bounds
 
 # Recorders
 export create_subsampler, create_macro_tracker, create_active_fraction_tracker
@@ -139,6 +142,6 @@ export threaded_gain_sweep, run_scaling_experiment
 # Visualization
 export plot_network_activity, plot_mle_transition, plot_lyapunov_spectrum
 export plot_critical_slowing_down, plot_trajectory_divergence
-export plot_network_norm
+export plot_network_norm, plot_scale_curve
 
 end

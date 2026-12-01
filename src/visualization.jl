@@ -135,3 +135,26 @@ function plot_trajectory_divergence(distances::Vector{Float64})
         yscale = :log10,
         legend = false)
 end
+
+"""
+    plot_scale_curve(r, D; ylabel, r_min=NaN, r_max=NaN, title="") -> Plot
+
+Plot a scale-dependent metric against `r` on a log scale, with its two scale limits.
+
+The limits are drawn because a scale-dependent curve read without them invites the mistake
+Recanatesi et al. warn about: the left end bending is undersampling and the right end falling
+to zero is the cloud becoming a point, and neither of those is a dimension. `scale_bounds`
+supplies both.
+"""
+function plot_scale_curve(r, D; ylabel::AbstractString, r_min::Float64 = NaN,
+                          r_max::Float64 = NaN, title::AbstractString = "")
+    p = plot(r, D;
+        xscale = :log10, xlabel = "scale r", ylabel = ylabel,
+        title = isempty(title) ? ylabel : title,
+        lw = 2, marker = :circle, ms = 2.5, label = ylabel, legend = :best)
+    isfinite(r_min) && r_min > 0 && vline!(p, [r_min]; linestyle = :dash, color = :gray,
+                                           label = "r_min")
+    isfinite(r_max) && r_max > 0 && vline!(p, [r_max]; linestyle = :dash, color = :red,
+                                           label = "r_max (diameter)")
+    return p
+end

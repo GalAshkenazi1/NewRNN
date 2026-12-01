@@ -155,6 +155,45 @@ register!(Metric(:entropy_all, :trajectory, (m = 3, tau = 1, rr_target = 0.05, m
     "All three entropy families in one pass, with silent neurons dropped once. Agrees " *
     "exactly with the three above; use it when computing all of them."))
 
+# ---- scale-dependent dimensionality (Recanatesi et al. 2022) ------------------------
+#
+# These two return a CURVE, not a number, and the radii that curve is sampled at are
+# derived from the data -- a ball of a fixed radius means nothing across recordings whose
+# diameters differ by 40x. So the stored quantity is the curve on a log grid of `n_r`
+# points spanning that recording's OWN limits, plus `r_min` and `r_max`, which makes the
+# absolute radii recoverable as r_k = r_min * (r_max/r_min)^((k-1)/(n_r-1)). This is the
+# normalized scale axis the paper itself uses for neural data (Figure 4, "equalized
+# log-scale"), and it is what makes index k comparable from one recording to the next.
+#
+# Read `r_max/r_min` before reading the curve. On a high-dimensional cloud the distances
+# concentrate, so the range over which sdPR is even defined shrinks as M grows: measured on
+# this corpus it is 0.18 decades at M = 64 and 0.05 at M = 1024. A "scale-dependent"
+# quantity measured over a twentieth of a decade is one number with error bars, not a curve.
+
+register!(Metric(:sdpr, :trajectory, (n_r = 16, n_centers = 100, n_min = 0),
+    (X, p, ctx) -> begin
+        r = compute_sdPR(X, p.n_r, p.n_centers; n_min = p.n_min,
+                         rng = metric_rng(ctx, :sdpr))
+        (d_pr = r.d_PR, d_pr_sem = r.d_PR_sem, n_points = r.n_points,
+         r_min = r.r_min, r_max = r.r_max, n_min = r.n_min, collapsed = r.collapsed)
+    end,
+    "Scale-dependent participation ratio: PR of the local covariance in a ball of radius " *
+    "r, averaged over n_centers points, on a log grid between this recording's own " *
+    "r_min and r_max. n_min defaults to M+1 (the rank condition) -- below that PR is " *
+    "capped by the ball occupancy and measures the sampling, not the geometry."))
+
+register!(Metric(:corr_dim, :trajectory, (n_r = 32, n_min_pairs = 300, theiler = 50),
+    (X, p, ctx) -> begin
+        r = compute_correlation_dim(X, p.n_r; n_min_pairs = p.n_min_pairs,
+                                    theiler = p.theiler, rng = metric_rng(ctx, :corr_dim))
+        (d_corr = r.D_corr, c_int = r.C, r_min = r.r_min, r_max = r.r_max,
+         collapsed = r.collapsed)
+    end,
+    "Scale-dependent correlation dimension, dlog C(r)/dlog r, on a log grid between " *
+    "r_min and r_max. theiler = 50 drops pairs closer than 50 steps in time: consecutive " *
+    "samples are close because time is continuous, not because the attractor is dense " *
+    "there, and counting them flattens the curve. Set theiler = 0 to match the paper."))
+
 # =====================================================================================
 # Tier :network -- NOT computable from a stored X, and deliberately not registered
 # =====================================================================================

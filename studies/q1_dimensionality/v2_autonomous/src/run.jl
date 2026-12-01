@@ -56,6 +56,9 @@ function parse_cli(argv = ARGS)
         "--slope-k-max";    arg_type = Int;     default = nothing; help = "FIXED fit range (SVCA-4)"
         "--svca-block-len"; arg_type = Int;     default = nothing
         "--svca-split-rounds"; arg_type = Int;  default = nothing
+        "--no-metrics";     action = :store_true;
+            help = "simulate and record only; skip the (M, repeat) ladder (recompute it later \
+                    from the recordings with metrics/src/run_metrics.jl)"
         # plumbing
         "--q2-run-dir";     arg_type = String;  default = nothing
         "--q2-v3-run-dir";  arg_type = String;  default = nothing
@@ -94,6 +97,7 @@ function build_config(a)
     a["driven"] && a["autonomous"] &&
         error("--autonomous and --driven are mutually exclusive")
     a["save-trajectories"] && (kw[:save_trajectories] = true)
+    a["no-metrics"]         && (kw[:compute_metrics] = false)
     a["data-root"] === nothing || set_data_root!(a["data-root"])
     a["driven"]     && (kw[:autonomous] = false)
     a["autonomous"] && (kw[:autonomous] = true)
@@ -118,8 +122,10 @@ function main(argv = ARGS)
     println("alphas: ", cfg.alphas, "   N=", cfg.N, "   realizations=", cfg.n_realizations)
     println("gains/realization: ", n_gains(cfg), "   units: ",
             length(cfg.alphas) * cfg.n_realizations * n_gains(cfg))
-    println("M: ", cfg.m_values, "   repeats: ", cfg.n_repeats,
-            "   metric evals/unit: ", cfg.n_repeats * length(cfg.m_values))
+    println(cfg.compute_metrics ?
+            "M: $(cfg.m_values)   repeats: $(cfg.n_repeats)   metric evals/unit: " *
+            string(cfg.n_repeats * length(cfg.m_values)) :
+            "metrics: NONE (--no-metrics) -- recording only, ladder deferred to run_metrics.jl")
     println(cfg.autonomous ?
             "drive: NONE (autonomous), x0_scale=$(cfg.x0_scale)" :
             "drive: white noise sigma=$(cfg.sigma)")

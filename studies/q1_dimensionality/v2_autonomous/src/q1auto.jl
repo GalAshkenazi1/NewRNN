@@ -141,6 +141,14 @@ Base.@kwdef struct Q1Config
                                       # drift with M even when the PR is flat.
     m_floor_explained::Int = 32
     m_floor_slope::Int     = 64
+    # Set false (--no-metrics) for a COLLECTION run: simulate, record, and skip the
+    # (M, repeat) ladder entirely. Everything it computes is a pure function of the saved X,
+    # so metrics/src/run_metrics.jl reproduces it later from the files -- at N=3000 the ladder
+    # is most of the per-unit cost, and paying it during a recording sweep buys numbers we can
+    # regenerate. The cheap per-unit DIAGNOSTICS (saturation, drift_var_ratio, min_var, T_eff)
+    # are NOT skipped: they are three passes over X, and drift_var_ratio is the only record of
+    # whether a rung was still decaying when the window closed.
+    compute_metrics::Bool = true
 
     # --- reproducibility / output ---
     master_seed::Int    = Q2_RUN_MASTER_SEED
@@ -234,12 +242,25 @@ function load_landmarks(cfg::Q1Config)
     df = CSV.read(joinpath(cfg.q2_run_dir, "units.csv"), DataFrame)
     v3 = load_v3_mle(cfg)
     lm = Dict{Tuple{Float64,Int},NamedTuple}()
+    n_skip = 0
     for row in eachrow(df)
+        # A Q2 unit whose onset is NOT a single resolved gain is dropped here rather than
+        # carried as NaN. Q2 excludes ~30-45% of units at low alpha (start_multistable,
+        # bisect_inconsistent) -- that is its normal yield, not a failure -- and gain_ladder
+        # throws on a non-finite or non-ordered pair, so keeping them would abort the sweep
+        # one unit at a time instead of being handled once, here.
+        excl = hasproperty(df, :excluded) && (row.excluded === true || row.excluded == 1)
+        g_eig, g_mle = Float64(row.g_star_eig), Float64(row.g_star_mle)
+        if excl || !(isfinite(g_eig) && isfinite(g_mle) && g_mle > g_eig)
+            n_skip += 1
+            continue
+        end
         key = (Float64(row.alpha), Int(row.realization))
         lm[key] = (; seed = Int(row.seed), rho = Float64(row.rho_W0),
-                   g_eig = Float64(row.g_star_eig), g_mle = Float64(row.g_star_mle),
+                   g_eig = g_eig, g_mle = g_mle,
                    g_mle_v3 = get(v3, key, NaN))
     end
+    n_skip > 0 && @info "landmarks" usable = length(lm) skipped = n_skip
     return lm
 end
 
@@ -438,7 +459,11 @@ function run_unit(cfg::Q1Config, alpha::Float64, r::Int, gi::Int,
     # the recomputed-vs-inline equivalence check meaningful. The knob for file size is
     # cfg.stride, which shortens X itself and so shortens what was measured too.
     if cfg.save_trajectories && !isempty(dataset)
-        row = write_recording(X, x0;
+        # x0 is the AUTONOMOUS start vector and is only the real initial state when
+        # cfg.autonomous; the driven branch above calls reset_state!(rnn), i.e. x = 0
+        # (src/simulate.jl:13). Recording x0 unconditionally would stamp every driven
+        # recording with a starting state that was never used. v1 writes zeros(cfg.N).
+        row = write_recording(X, cfg.autonomous ? x0 : zeros(cfg.N);
                 meta = (drive = (cfg.autonomous ? "autonomous" : "driven"),
                         alpha = alpha, realization = r, gain_index = gi, label = label,
                         dataset = dataset, seed = e.seed, rho_W0 = e.rho,
@@ -446,7 +471,8 @@ function run_unit(cfg::Q1Config, alpha::Float64, r::Int, gi::Int,
                         g_star_eig = e.g_eig, g_star_mle = e.g_mle,
                         stride = cfg.stride, warmup_T = cfg.warmup_T,
                         total_T = total_T(cfg),
-                        sigma = (cfg.autonomous ? 0.0 : cfg.sigma), x0_scale = cfg.x0_scale,
+                        sigma = (cfg.autonomous ? 0.0 : cfg.sigma),
+                        x0_scale = (cfg.autonomous ? cfg.x0_scale : 0.0),
                         git_sha = GIT_SHA[]))
         append_index!([row])
     end
@@ -458,7 +484,7 @@ function run_unit(cfg::Q1Config, alpha::Float64, r::Int, gi::Int,
 
     rows = NamedTuple[]
     pr_full = nothing          # M = N: PR is permutation-invariant, so compute it once
-    t_met = @elapsed for rep in 1:cfg.n_repeats
+    t_met = @elapsed for rep in 1:(cfg.compute_metrics ? cfg.n_repeats : 0)
         rng  = MersenneTwister(hash((e.seed, :perm, rep)) % typemax(Int32))
         perm = randperm(rng, cfg.N)
         permute_rows!(Xp, X, perm)
@@ -541,17 +567,32 @@ function run_sweep(cfg::Q1Config; tag::String = "q1auto", resume_dir = nothing)
     end
     state = isfile(state_path) ? JSON.parsefile(state_path) : Dict{String,Any}()
 
-    # Missing landmarks are a hard error: a silently skipped alpha would look like a finished run.
-    missing_lm = [(a, r) for r in 1:cfg.n_realizations for a in cfg.alphas
-                  if !haskey(lm, (a, r))]
-    isempty(missing_lm) ||
-        throw(ArgumentError("Q2 run has no landmarks for $(length(missing_lm)) (alpha, r) pairs, " *
-                            "e.g. $(first(missing_lm)). Wrong q2_run_dir, or alphas/realizations " *
-                            "outside what Q2 measured?"))
+    # `n_realizations` means "the first n realizations WITH A USABLE LANDMARK", not `1:n`.
+    # Q2's usable realizations are not contiguous -- at alpha=1.0, N=3000 they came out
+    # [2, 4, 5, 6] -- so iterating 1:n would demand landmarks Q2 deliberately refused to give.
+    # The index itself is kept as Q2 assigned it, because unit_seed = hash((master_seed, alpha,
+    # realization)) IS the network: renumbering to 1..n would silently change which networks
+    # were simulated while making the output look tidy.
+    sel = Dict{Float64,Vector{Int}}()
+    short = String[]
+    for a in cfg.alphas
+        rs = sort([r for (aa, r) in keys(lm) if aa == a])
+        length(rs) >= cfg.n_realizations ||
+            push!(short, "alpha $a: $(length(rs)) usable, need $(cfg.n_realizations)")
+        sel[a] = rs[1:min(cfg.n_realizations, length(rs))]
+    end
+    isempty(short) || throw(ArgumentError(
+        "not enough usable Q2 landmarks:\n  " * join(short, "\n  ") *
+        "\nMeasure more realizations (resume the Q2 run with a larger --n-realizations; " *
+        "the fingerprint does not cover it, so the top-up is additive), or lower " *
+        "--n-realizations here."))
+    for a in cfg.alphas
+        @info "realizations selected" alpha = a realizations = sel[a]
+    end
 
-    units = [(a, r, gi) for r in 1:cfg.n_realizations
-                        for gi in 1:n_gains(cfg)
-                        for a in cfg.alphas]
+    units = [(a, sel[a][i], gi) for i in 1:cfg.n_realizations
+                                for gi in 1:n_gains(cfg)
+                                for a in cfg.alphas]
     todo = [u for u in units if get(get(state, unit_key(u...), Dict()), "status", "") != "done"]
 
     @info "q1 sweep" outdir units = length(units) todo = length(todo) threads = Threads.nthreads() total_T = total_T(cfg)

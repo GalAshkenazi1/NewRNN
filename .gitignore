@@ -43,4 +43,6 @@ data/**/*.npz
 
 # Metric tables, on the same footing as run outputs: regenerable from data/ by
 # metrics/src/run_metrics.jl. Their manifests stay tracked.
-metrics/*/values.csv
+metrics/**/values.csv
+# `metrics/*/values.csv` alone missed a set nested one level deeper, e.g.
+# metrics/results/sweep_1_12/covPR/values.csv. `**` matches at any depth.
