@@ -4,8 +4,16 @@
 #   julia --project=. -t 16 metrics/src/pca_project.jl --out metrics/results/sweep_1_12/pcs
 #
 # Writes one small .npz per recording plus an index of the explained variance, so the
-# trajectories can be LOOKED at without re-reading 389 GB. Each output is 3 x T_sub Float32
-# (~18 kB at stride 10) against a 360 MB input.
+# trajectories can be LOOKED at without re-reading 389 GB. Each output is 3 x T Float32
+# (180 kB) against a 360 MB input.
+#
+# STRIDE DEFAULTS TO 1, and that is not laziness. Striding a trajectory ALIASES periodic
+# orbits: the first run used stride 10 and 16 of 1080 recordings -- all autonomous, all
+# alpha <= 1.5, all inside the gain window -- are limit cycles whose period divides 10, so
+# every tenth sample landed on the same phase and the subsample came out constant. Their
+# total_var read 1e-27 against a true 19.6, which made a live oscillation look dead. Any
+# fixed stride has this failure mode and no safe value exists, because the periods are a
+# property of the data. 180 kB per recording is the whole cost of not having it.
 #
 # The PCs are each recording's OWN, not a shared basis. Two recordings at different gains
 # live in differently shaped clouds and there is no common frame that flatters both; what
@@ -29,7 +37,7 @@ const REPO = normpath(joinpath(@__DIR__, "..", ".."))
 function parse_args(argv)
     opts = Dict{String,Any}("out" => joinpath(REPO, "metrics/results/sweep_1_12/pcs"),
                             "data-root" => joinpath(REPO, "data"),
-                            "stride" => 10, "n-pc" => 3, "drive" => "", "alphas" => "")
+                            "stride" => 1, "n-pc" => 3, "drive" => "", "alphas" => "")
     i = 1
     while i <= length(argv)
         k = lstrip(argv[i], '-')

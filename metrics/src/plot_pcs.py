@@ -20,13 +20,18 @@ alpha, the realization whose typical total variance across the plotted rungs is 
 one. That is the row you want when the question is "what does alpha = 1.5 look like".
 Use `rank:k` to go back to a fixed position, or `real:<id>` to pin an exact realization.
 
-`median` also skips any realization that is FROZEN at ANY rung of the gain ladder, not
-just at the rungs on display. A network that freezes somewhere is an atypical draw -- one
-outlier eigenvalue that saturates into a fixed point instead of going chaotic -- and the
-row is meant to show what that alpha usually does, so the disqualification is the whole
-ladder. Being dead below g*_eig is not a reason to skip: every autonomous network is.
-If every realization at an alpha freezes somewhere, the one that freezes least wins and
-the suptitle marks it with a *.
+`median` also skips any realization that FAILS TO SUSTAIN ACTIVITY anywhere on the 18-rung
+ladder -- frozen at any rung, or dead at a rung ABOVE its own g*_eig. Both are atypical
+draws that have no business defining the typical case: frozen means one outlier eigenvalue
+saturated into a fixed point instead of going chaotic, and dead above the edge means the
+network never ignited where it should have. The test spans the whole ladder, not just the
+rungs on display, and it is per realization: `g*_eig` is read off that realization's own
+row, since the landmark differs between them.
+
+Dead BELOW g*_eig is not a reason to skip -- every autonomous network is dead there -- and
+neither is dead exactly AT the g*_eig rung, which is the edge and is allowed to be
+marginal. If every realization at an alpha fails somewhere, the one that fails least wins
+and the suptitle marks it with a *.
 
 Read the percentage in each panel title before reading the panel. It is the variance the
 three PCs actually contain, and it is not a detail: on this corpus it runs from 76% at the
@@ -73,6 +78,7 @@ DEFAULT_PCS = os.path.join(REPO, "metrics", "results", "sweep_1_12", "pcs")
 VAR_FLOOR = 1e-8
 
 CLASS_NAME = {0: "dead", 1: "frozen", 2: "live"}
+EIG_LABEL = "g*_eig"   # the rung whose g IS that realization's g*_eig
 DEFAULT_CLASSES = os.path.join(REPO, "metrics", "results", "sweep_1_12",
                                "stateClass", "values.csv")
 
@@ -121,14 +127,19 @@ def load_index(pcs_dir, drive, pick, gains, classes):
         elif mode == "median":
             # Rank by TYPICAL size across the plotted rungs, not by any single rung: one
             # rung is exactly the lottery that made rank:1 misleading.
-            score, n_frozen = {}, {}
+            score, n_bad = {}, {}
             for rid, rs in reals.items():
                 shown = [x for x in rs if int(x["gain_index"]) in gains]
                 v = sorted(float(x["total_var"]) for x in shown)
                 score[rid] = v[len(v) // 2] if v else 0.0
-                n_frozen[rid] = sum(classes.get(x["rec_id"], 2) == 1 for x in rs)
-            clean = [i for i in ids if n_frozen[i] == 0]
-            pool = clean or sorted(ids, key=lambda i: n_frozen[i])[:1]
+                g_eig = next((float(x["g"]) for x in rs if x["label"] == EIG_LABEL), None)
+                n_bad[rid] = sum(
+                    classes.get(x["rec_id"], 2) == 1                      # frozen anywhere
+                    or (classes.get(x["rec_id"], 2) == 0 and g_eig is not None
+                        and float(x["g"]) > g_eig)                        # dead above the edge
+                    for x in rs)
+            clean = [i for i in ids if n_bad[i] == 0]
+            pool = clean or sorted(ids, key=lambda i: n_bad[i])[:1]
             chosen[a] = sorted(pool, key=lambda i: score[i])[(len(pool) - 1) // 2]
             if not clean:
                 compromised.add(a)
