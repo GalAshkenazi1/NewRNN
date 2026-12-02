@@ -78,6 +78,20 @@ DEFAULT_PCS = os.path.join(REPO, "metrics", "results", "sweep_1_12", "pcs")
 VAR_FLOOR = 1e-8
 
 CLASS_NAME = {0: "dead", 1: "frozen", 2: "live"}
+
+# The explained-variance figure is the one number that decides whether a panel means
+# anything, so it is set apart from the rest of the caption rather than buried in it.
+VAR_RED = "#c0241f"
+
+# Named rung sets. "landmarks" is each landmark with its immediate neighbour on either
+# side, which is the narrowest window that shows what the landmark DOES: the rung below,
+# the rung itself, the rung above. The two triplets get their own headers because they
+# are different events -- the origin losing stability, and the attractor becoming chaotic.
+GAIN_SETS = {
+    "ladder": ([1, 4, 10, 14, 18], []),
+    "landmarks": ([3, 4, 5, 9, 10, 11],
+                  [("Stability loss", 0, 3), ("Chaos", 3, 6)]),
+}
 EIG_LABEL = "g*_eig"   # the rung whose g IS that realization's g*_eig
 DEFAULT_CLASSES = os.path.join(REPO, "metrics", "results", "sweep_1_12",
                                "stateClass", "values.csv")
@@ -125,12 +139,14 @@ def load_index(pcs_dir, drive, pick, gains, classes):
                                  % (a, len(ids), k))
             chosen[a] = ids[k - 1]
         elif mode == "median":
-            # Rank by TYPICAL size across the plotted rungs, not by any single rung: one
-            # rung is exactly the lottery that made rank:1 misleading.
+            # Rank by TYPICAL size across the WHOLE ladder, not by any single rung (one
+            # rung is the lottery that made rank:1 misleading) and not by the displayed
+            # rungs either -- otherwise "the typical realization at this alpha" changes
+            # when you change which columns you look at, and two figures of the same
+            # corpus disagree about which network is representative.
             score, n_bad = {}, {}
             for rid, rs in reals.items():
-                shown = [x for x in rs if int(x["gain_index"]) in gains]
-                v = sorted(float(x["total_var"]) for x in shown)
+                v = sorted(float(x["total_var"]) for x in rs)
                 score[rid] = v[len(v) // 2] if v else 0.0
                 g_eig = next((float(x["g"]) for x in rs if x["label"] == EIG_LABEL), None)
                 n_bad[rid] = sum(
@@ -154,10 +170,12 @@ def panel(ax, pcs_dir, row, show_axes_label, classes):
     total_var = float(row["total_var"])
     # The metric table is authoritative; VAR_FLOOR is the fallback and finds only the dead.
     cls = classes.get(row["rec_id"], 0 if total_var < VAR_FLOOR else 2)
-    ax.set_title("%s   r%02d\ng = %.3f   %s"
-                 % (row["label"], int(row["realization"]), float(row["g"]),
-                    CLASS_NAME[cls] if cls != 2 else "%.1f%% var" % (100 * frac)),
-                 fontsize=7)
+    ax.set_title("%s   r%02d\ng = %.3f"
+                 % (row["label"], int(row["realization"]), float(row["g"])),
+                 fontsize=7.5, pad=16)
+    ax.text2D(0.5, 1.02, CLASS_NAME[cls] if cls != 2 else "%.1f%% var" % (100 * frac),
+              transform=ax.transAxes, ha="center", va="bottom", fontsize=9.5,
+              fontweight="bold", color=VAR_RED)
     if cls != 2:
         ax.text2D(0.5, 0.5, "%s\nvar %.0e" % (CLASS_NAME[cls], total_var),
                   ha="center", va="center", transform=ax.transAxes,
@@ -191,12 +209,16 @@ def main():
                     help="which realization per alpha: median (default), rank:k, or real:id")
     ap.add_argument("--classes", default=DEFAULT_CLASSES,
                     help="state_class values.csv; absent = fall back to VAR_FLOOR")
-    ap.add_argument("--gains", default="1,4,10,14,18",
-                    help="comma-separated gain_index values, one column each")
+    ap.add_argument("--gains", default="ladder",
+                    help="a named set (%s) or comma-separated gain_index values"
+                         % ", ".join(GAIN_SETS))
     ap.add_argument("--out", default=None, help="output png (default: <pcs-dir>/figures/)")
     args = ap.parse_args()
 
-    gains = [int(g) for g in args.gains.split(",")]
+    if args.gains in GAIN_SETS:
+        gains, groups = GAIN_SETS[args.gains]
+    else:
+        gains, groups = [int(g) for g in args.gains.split(",")], []
     classes = load_classes(args.classes)
     rows, chosen, compromised = load_index(args.pcs_dir, args.drive, args.pick,
                                            set(gains), classes)
@@ -205,11 +227,14 @@ def main():
         by[float(r["alpha"])][int(r["gain_index"])] = r
     alphas = sorted(by)
 
-    fig = plt.figure(figsize=(2.5 * len(gains), 2.6 * len(alphas)))
+    fig = plt.figure(figsize=(2.6 * len(gains), 2.75 * len(alphas) + 0.6))
+    axes = []
     for i, a in enumerate(alphas):
+        row_axes = []
         for j, gi in enumerate(gains):
             ax = fig.add_subplot(len(alphas), len(gains), i * len(gains) + j + 1,
                                  projection="3d")
+            row_axes.append(ax)
             r = by[a].get(gi)
             if r is None:
                 ax.set_axis_off()
@@ -217,22 +242,42 @@ def main():
             panel(ax, args.pcs_dir, r, (i == len(alphas) - 1 and j == 0), classes)
             if j == 0:
                 ax.text2D(-0.18, 0.5, r"$\alpha$ = %g" % a, transform=ax.transAxes,
-                          rotation=90, va="center", fontsize=10)
+                          rotation=90, va="center", fontsize=11)
+        axes.append(row_axes)
 
-    fig.suptitle("First three PCs of the trajectory — %s, N = 3000   (pick: %s — %s)"
-                 % (args.drive, args.pick,
-                    ", ".join("α=%g→r%d%s" % (a, chosen[a], "*" if a in compromised else "")
-                              for a in alphas)), fontsize=10)
-    fig.text(0.5, 0.005, "color: time, early to late. the %% in each title is the variance "
-                         "these three PCs hold — read it before reading the shape. "
-                         "'dead' = relaxed to x=0; 'frozen' = stopped at a non-zero fixed point. "
-                         "neither has a shape to draw.",
-             ha="center", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0.02, 0.025, 1, 0.955), h_pad=2.2, w_pad=1.2)
+    top = 0.945 if not groups else 0.900
+    fig.text(0.5, 0.985, "First three PCs of the trajectory — %s, N = 3000"
+             % args.drive.upper(), ha="center", va="top", fontsize=17,
+             fontweight="bold", color=INK)
+    fig.text(0.5, 0.958, "pick: %s   (%s)"
+             % (args.pick, ", ".join("α=%g→r%d%s"
+                                     % (a, chosen[a], "*" if a in compromised else "")
+                                     for a in alphas)),
+             ha="center", va="top", fontsize=9, color=INK2)
+    fig.text(0.5, 0.004, "color: time, early to late. the bold red %% is the variance these "
+                         "three PCs hold — read it before reading the shape. "
+                         "'dead' = relaxed to x=0; 'frozen' = stopped at a non-zero fixed "
+                         "point. neither has a shape to draw.",
+             ha="center", fontsize=7.5, color=INK2)
+    fig.tight_layout(rect=(0.02, 0.022, 1, top), h_pad=2.6, w_pad=1.2)
+
+    # Group headers go on AFTER tight_layout, because they are positioned from where the
+    # columns actually ended up rather than from where the grid was asked to put them.
+    for name, c0, c1 in groups:
+        xs = [axes[0][c].get_position() for c in range(c0, c1)]
+        x0, x1 = min(p.x0 for p in xs), max(p.x1 for p in xs)
+        # +0.052 clears the two-line column title and the bold red variance line that sit
+        # between the axes top and here; anchoring to p.y1 alone lands on top of them.
+        y = max(p.y1 for p in xs) + 0.052
+        fig.text((x0 + x1) / 2, y + 0.008, name, ha="center", va="bottom",
+                 fontsize=14, fontweight="bold", color=INK)
+        fig.lines.append(plt.Line2D([x0, x1], [y, y], transform=fig.transFigure,
+                                    color=INK, linewidth=1.4))
 
     out = args.out or os.path.join(args.pcs_dir, "figures",
-                                   "pc3_%s_%s.png" % (args.drive,
-                                                      args.pick.replace(":", "")))
+                                   "pc3_%s_%s_%s.png"
+                                   % (args.drive, args.pick.replace(":", ""),
+                                      args.gains if args.gains in GAIN_SETS else "custom"))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, dpi=170)
     print("wrote", out)
