@@ -72,8 +72,13 @@ def log(*a):
     print(*a, flush=True)
 
 
-def load(set_dir, metric, M):
-    """Rows of (alpha, realization, gain_index, g, drive, pr) joined with the two landmarks."""
+def load(set_dir, metric, M, quantity):
+    """Rows of (alpha, realization, gain_index, g, drive, v) joined with the two landmarks.
+
+    `quantity` is the column of the metric to plot. Every metric in the registry emits
+    several, and which one is THE number is a property of the metric, not of this script:
+    pr_cov emits `pr`, svca emits `slope`, entropy emits one per timescale.
+    """
     idx = {}
     with open(os.path.join(DATA, "index.csv")) as fh:
         for r in csv.DictReader(fh):
@@ -87,7 +92,7 @@ def load(set_dir, metric, M):
                 continue
             if r["quantity"] == "collapsed":
                 collapsed[r["rec_id"]] = float(r["value"]) > 0.5
-            if r["quantity"] != "pr":
+            if r["quantity"] != quantity:
                 continue
             if r["rec_id"] not in idx:
                 n_missing_idx += 1
@@ -97,24 +102,40 @@ def load(set_dir, metric, M):
             rows.append(dict(rec_id=r["rec_id"], alpha=float(r["alpha"]),
                              realization=int(r["realization"]),
                              gain_index=int(r["gain_index"]), g=float(r["g"]),
-                             label=r["label"], drive=r["drive"], pr=v,
+                             label=r["label"], drive=r["drive"], v=v,
                              g_eig=g_eig, g_mle=g_mle))
     # NaN rows are KEPT, flagged. The D(.) figures drop them; the NaN table counts them, and
     # it can only count them because they were not thrown away on the way in.
     for r in rows:
-        r["finite"] = bool(np.isfinite(r["pr"]))
+        r["finite"] = bool(np.isfinite(r["v"]))
         r["collapsed"] = collapsed.get(r["rec_id"], False)
         if not r["finite"]:
             n_collapsed += 1
     if n_missing_idx:
         log("WARNING: %d value rows had no index entry and were dropped" % n_missing_idx)
-    log("loaded %d PR values at M = %d (%d of them NaN)" % (len(rows), M, n_collapsed))
+    log("loaded %d %s values at M = %d (%d of them NaN)"
+    % (len(rows), quantity, M, n_collapsed))
     # a NaN that the metric did not flag as collapsed would be a different problem
     unflagged = [r["rec_id"] for r in rows if not r["finite"] and not r["collapsed"]]
     if unflagged:
-        log("WARNING: %d NaN PR values were NOT flagged collapsed, e.g. %s"
+        log("WARNING: %d NaN values were NOT flagged collapsed, e.g. %s"
             % (len(unflagged), unflagged[0]))
     return rows
+
+
+# What the y axis says. Set by main() from --ylabel, so every figure agrees without
+# threading the string through five signatures.
+YLABEL = "D  (participation ratio)"
+QUANTITY = "pr"
+
+DEFAULT_YLABEL = {
+    "pr": "D  (participation ratio)",
+    "slope": "SVCA spectrum slope",
+    "r2": "SVCA power-law fit  R²",
+    "n_reliable": "reliable SVCA components",
+    "rqa_entr": "recurrence entropy",
+    "n_active": "active neurons",
+}
 
 
 def _band(ax, lo, hi, med, color, label):
@@ -143,14 +164,14 @@ def fig_d_of_g(rows, out_dir, metric, M):
                 by_real[r["realization"]].append(r)
             for real, rr in sorted(by_real.items()):
                 rr.sort(key=lambda r: r["g"])
-                ax.plot([r["g"] for r in rr], [r["pr"] for r in rr],
+                ax.plot([r["g"] for r in rr], [r["v"] for r in rr],
                         color=color, lw=0.7, alpha=0.38, zorder=2)
             # median curve, taken rung by rung: the rungs are the same construction in every
             # realization, their raw g values are not, so both axes take the median.
             by_rung = defaultdict(list)
             for r in dsub:
                 by_rung[r["gain_index"]].append(r)
-            pts = sorted((np.median([r["g"] for r in v]), np.median([r["pr"] for r in v]))
+            pts = sorted((np.median([r["g"] for r in v]), np.median([r["v"] for r in v]))
                          for v in by_rung.values())
             if pts:
                 ax.plot([p[0] for p in pts], [p[1] for p in pts], color=color, lw=1.9,
@@ -165,9 +186,10 @@ def fig_d_of_g(rows, out_dir, metric, M):
         ax.set_yscale("log")
         ax.set_title(r"$\alpha$ = %g" % a)
         ax.set_xlabel("gain  g")
-    axes[0].set_ylabel("D  (participation ratio, M = %d)" % M)
+    axes[0].set_ylabel("%s, M = %d" % (YLABEL, M))
     axes[0].legend(fontsize=6.6, loc="upper left", framealpha=0.9)
-    fig.suptitle("D(g) across the gain ladder, N = %d, %s" % (M, metric), y=0.99, fontsize=10.5)
+    fig.suptitle("%s against the gain ladder, N = %d, %s (%s)"
+             % (YLABEL, M, metric, QUANTITY), y=0.99, fontsize=10.5)
     fig.text(0.5, 0.005,
              "thin lines: one realization each. shaded bands: min..max of the landmark across "
              "realizations. autonomous rungs below g*_eig collapse to x = 0 and are absent.",
@@ -194,7 +216,7 @@ def fig_d_of_alpha(rows, out_dir, metric, M, rung_label, fname):
         color = DRIVE_COLOR.get(drive, INK2)
         med, lo, hi, xs = [], [], [], []
         for a in alphas:
-            v = np.array([r["pr"] for r in sel if r["drive"] == drive and r["alpha"] == a])
+            v = np.array([r["v"] for r in sel if r["drive"] == drive and r["alpha"] == a])
             if not v.size:
                 continue
             xs.append(a)
@@ -210,12 +232,13 @@ def fig_d_of_alpha(rows, out_dir, metric, M, rung_label, fname):
     # log y: the autonomous values sit near 1 at both landmark rungs while the driven ones
     # reach the hundreds, and on a linear axis the autonomous curve is a flat line on the
     # floor -- which hides that it is flat in alpha, the thing the figure is for.
-    allv = np.array([r["pr"] for r in sel])
+    allv = np.array([r["v"] for r in sel])
     if allv.max() / max(allv.min(), 1e-12) > 20:
         ax.set_yscale("log")
     ax.set_xlabel(r"stability index  $\alpha$")
-    ax.set_ylabel("D  (participation ratio, M = %d)" % M)
-    ax.set_title("D at the %s rung, N = %d, %s" % (rung_label, M, metric))
+    ax.set_ylabel("%s, M = %d" % (YLABEL, M))
+    ax.set_title("%s at the %s rung, N = %d, %s (%s)"
+             % (YLABEL, rung_label, M, metric, QUANTITY))
     ax.set_xticks(alphas)
     ax.legend(fontsize=7.5)
     note = ("dots: one realization each. band: min..max over realizations.\n"
@@ -282,10 +305,10 @@ def fig_nan_table(rows, out_dir, metric, M):
     axes[0].set_yticks(range(len(rungs)))
     axes[0].set_yticklabels(["%2d  %s" % (gi, lab_of[gi]) for gi in rungs], fontsize=7.5)
     axes[0].set_ylabel("gain rung  (index and label, ordered by median g)")
-    fig.colorbar(im, ax=axes.tolist(), label="recordings with PR = NaN (of 6)",
+    fig.colorbar(im, ax=axes.tolist(), label="recordings with %s = NaN (of 6)" % QUANTITY,
                  fraction=0.035, pad=0.02)
-    fig.suptitle("Where PR has no value: collapsed recordings per (alpha, rung), N = %d, %s"
-                 % (M, metric), fontsize=10.5)
+    fig.suptitle("Where %s has no value: collapsed recordings per (alpha, rung), N = %d, %s"
+                 % (QUANTITY, M, metric), fontsize=10.5)
     fig.text(0.5, 0.012,
              "6 realizations per cell. NaN means mean per-neuron variance < 1e-8 -- the "
              "network is at the fixed point, not low-dimensional.",
@@ -310,13 +333,13 @@ def write_summary(rows, out_dir, metric, M):
         for k in sorted(by, key=lambda k: (k[0], k[1], k[2])):
             v = by[k]
             fin = [r for r in v if r["finite"]]
-            pr = np.array([r["pr"] for r in fin]) if fin else np.array([np.nan])
+            vv = np.array([r["v"] for r in fin]) if fin else np.array([np.nan])
             w.writerow(list(k) + [len(fin), len(v) - len(fin),
                                   "%.6f" % np.median([r["g"] for r in v]),
                                   "%.6f" % np.median([r["g_eig"] for r in v]),
                                   "%.6f" % np.median([r["g_mle"] for r in v]),
-                                  "%.4f" % np.median(pr), "%.4f" % pr.min(),
-                                  "%.4f" % pr.max()])
+                                  "%.4f" % np.median(vv), "%.4f" % vv.min(),
+                                  "%.4f" % vv.max()])
     log("wrote", path)
 
 
@@ -325,6 +348,12 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("set_dir", help="a metric set directory holding values.csv")
     ap.add_argument("--metric", default="pr_cov")
+    ap.add_argument("--quantity", default="pr",
+                    help="which emitted column of the metric to plot (default: pr)")
+    ap.add_argument("--ylabel", default=None,
+                    help="y-axis name (default: derived from --quantity)")
+    ap.add_argument("--out-name", default=None,
+                    help="subdirectory of figures/ to write into (default: figures/)")
     ap.add_argument("--M", type=int, default=None,
                     help="which M to plot (default: the largest present)")
     args = ap.parse_args()
@@ -338,17 +367,22 @@ def main():
         Ms = set()
         with open(vals) as fh:
             for r in csv.DictReader(fh):
-                if r["metric"] == args.metric:
+                if r["metric"] == args.metric and r["quantity"] == args.quantity:
                     Ms.add(int(float(r["M"])))
         if not Ms:
-            raise SystemExit("metric %r is not in %s" % (args.metric, vals))
+            raise SystemExit("metric %r with quantity %r is not in %s"
+                             % (args.metric, args.quantity, vals))
         args.M = max(Ms)
         log("M not given; using the largest present: %d" % args.M)
 
-    out_dir = os.path.join(set_dir, "figures")
+    global YLABEL, QUANTITY
+    QUANTITY = args.quantity
+    YLABEL = args.ylabel or DEFAULT_YLABEL.get(args.quantity, args.quantity)
+
+    out_dir = os.path.join(set_dir, "figures", args.out_name or "")
     os.makedirs(out_dir, exist_ok=True)
 
-    rows = load(set_dir, args.metric, args.M)
+    rows = load(set_dir, args.metric, args.M, args.quantity)
     if not rows:
         raise SystemExit("nothing to plot")
     fig_d_of_g(rows, out_dir, args.metric, args.M)

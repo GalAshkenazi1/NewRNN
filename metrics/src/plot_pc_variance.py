@@ -33,7 +33,54 @@ from collections import defaultdict
 
 import numpy as np
 import matplotlib
-matplotlib.use("Agg")
+
+
+def _pick_backend(interactive, port=8988):
+    """Agg for files; a real interactive backend for --show, so the 3D axes can be dragged.
+
+    Backend choice has to happen BEFORE pyplot is imported, which is why it lives here and
+    not in main(). Each candidate is checked by importing ITS OWN module rather than by
+    calling matplotlib.use(): use() accepts a backend whose dependencies are missing and
+    the failure then surfaces much later, at show(), with the figure already built.
+
+    Native windows are preferred, WebAgg is the fallback. WebAgg is still the real
+    matplotlib figure with the real toolbar -- it is drawn in a browser tab instead of a
+    desktop window, and it needs only tornado, which installs without root.
+    """
+    import importlib
+    if not interactive:
+        matplotlib.use("Agg")
+        return None
+
+    # An X session can be running while DISPLAY is unset in a non-graphical shell (a
+    # Claude Code or ssh terminal, XDG_SESSION_TYPE=tty). The socket is the evidence.
+    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY") \
+            and os.path.exists("/tmp/.X11-unix/X0"):
+        os.environ["DISPLAY"] = ":0"
+        print("DISPLAY was unset; using :0 (an X session is running there)")
+    have_display = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+
+    candidates = (["GTK4Agg", "QtAgg", "TkAgg"] if have_display else []) + ["WebAgg"]
+    for b in candidates:
+        try:
+            importlib.import_module("matplotlib.backends.backend_" + b.lower())
+        except Exception:
+            continue
+        matplotlib.use(b, force=True)
+        if b == "WebAgg":
+            matplotlib.rcParams["webagg.port"] = port
+            matplotlib.rcParams["webagg.port_retries"] = 25
+            matplotlib.rcParams["webagg.open_in_browser"] = have_display
+        return b
+
+    print("no usable interactive backend. one of these fixes it:\n"
+          "  pip install --user --break-system-packages tornado   (no root, browser tab)\n"
+          "  sudo apt install python3-tk                          (native window)")
+    matplotlib.use("Agg")
+    return None
+
+
+BACKEND = _pick_backend("--show" in sys.argv)
 import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D  # noqa: F401  (registers the 3d projection)
 
@@ -62,7 +109,7 @@ DEFAULT_CLASSES = os.path.join(REPO, "metrics", "results", "sweep_1_12",
 LANDMARKS = ("g*_eig", "g*_MLE")
 
 
-def load(pcs_dir, classes_path):
+def load(pcs_dir, classes_path, n_pc=3):
     """Rows with a rung ORDER attached, live recordings only. Returns (rows, order, n_drop)."""
     with open(os.path.join(pcs_dir, "pcs_index.csv")) as fh:
         rows = list(csv.DictReader(fh))
@@ -88,7 +135,7 @@ def load(pcs_dir, classes_path):
             dropped += 1
             continue
         r["rung"] = rank[int(r["gain_index"])]
-        r["var"] = 100 * float(r["pc_var_sum"])
+        r["var"] = 100 * sum(float(r["pc%d_var" % i]) for i in range(1, n_pc + 1))
         r["a"] = float(r["alpha"])
         kept.append(r)
     return kept, [k[1] for k in order], dropped
@@ -102,7 +149,13 @@ def rung_ticks(ax, labels, axis="x", every=2):
                                            rotation=45, ha="right", fontsize=7)
 
 
-def fig_surface(rows, labels, n_drop, out):
+def _finish(fig, out):
+    """Always write the file; the window, when there is one, is opened by main()."""
+    fig.savefig(out, dpi=170)
+    print("wrote", out)
+
+
+def fig_surface(rows, labels, n_drop, out, n_pc=3):
     fig = plt.figure(figsize=(13, 10.5))
     ax = fig.add_axes((0.02, 0.055, 0.96, 0.845), projection="3d")
     alphas = sorted({r["a"] for r in rows})
@@ -118,7 +171,7 @@ def fig_surface(rows, labels, n_drop, out):
 
     ax.set_xlabel("α  (tail index)", labelpad=10)
     ax.set_ylabel("gain rung", labelpad=28)
-    ax.set_zlabel("variance in 3 PCs  (%)", labelpad=8)
+    ax.set_zlabel("variance in %d PCs  (%%)" % n_pc, labelpad=8)
     ax.set_xticks(alphas)
     rung_ticks(ax, labels, "y", every=2)
     ax.set_zlim(0, 100)
@@ -129,20 +182,19 @@ def fig_surface(rows, labels, n_drop, out):
     fig.text(0.5, 0.977, "Dimensionality of the trajectory across the corpus",
              ha="center", va="top", fontsize=19, fontweight="bold", color=INK)
     fig.text(0.5, 0.942,
-             "variance captured by the first three PCs — all %d live recordings, "
-             "every realization, N = 3000" % len(rows),
+             "variance captured by the first %s PCs — all %d live recordings, "
+             "every realization, N = 3000" % ("two" if n_pc == 2 else "three", len(rows)),
              ha="center", va="top", fontsize=11, color=INK2)
-    fig.text(0.5, 0.038, "high = the state is nearly 3-dimensional;   low = the 3-PC "
-                         "picture is a shadow of a high-dimensional cloud",
+    fig.text(0.5, 0.038, "high = the state is nearly %d-dimensional;   low = the %d-PC "
+                         "picture is a shadow of a high-dimensional cloud" % (n_pc, n_pc),
              ha="center", fontsize=9, color=INK2)
     fig.text(0.5, 0.013, "%d dead or frozen recordings are not shown: explained variance "
                          "is a fraction of a total, and they have no total." % n_drop,
              ha="center", fontsize=8.5, color=INK2)
-    fig.savefig(out, dpi=170)
-    print("wrote", out)
+    _finish(fig, out)
 
 
-def fig_by_alpha(rows, labels, n_drop, out):
+def fig_by_alpha(rows, labels, n_drop, out, n_pc=3):
     alphas = sorted({r["a"] for r in rows})
     fig, axs = plt.subplots(len(alphas), 1, figsize=(11, 3.0 * len(alphas)), sharex=True)
     land = [i for i, L in enumerate(labels) if L in LANDMARKS]
@@ -172,7 +224,7 @@ def fig_by_alpha(rows, labels, n_drop, out):
                     markersize=5.5, zorder=4, label=drive)
 
         ax.set_ylim(-3, 103)
-        ax.set_ylabel("variance in 3 PCs (%)")
+        ax.set_ylabel("variance in %d PCs (%%)" % n_pc)
         ax.grid(axis="y", color=GRID, linewidth=0.7)
         ax.set_axisbelow(True)
         for side in ("top", "right"):
@@ -195,7 +247,8 @@ def fig_by_alpha(rows, labels, n_drop, out):
     fig.text(0.5, 0.982, "Dimensionality against gain, one panel per α",
              ha="center", fontsize=18, fontweight="bold", color=INK)
     fig.text(0.5, 0.963,
-             "variance in the first three PCs — every realization shown, N = 3000",
+             "variance in the first %s PCs — every realization shown, N = 3000"
+             % ("two" if n_pc == 2 else "three"),
              ha="center", fontsize=10.5, color=INK2)
     fig.text(0.5, 0.016, "line = median over realizations,  bar = interquartile range,  "
                          "faint marks = the individual realizations.  "
@@ -205,8 +258,7 @@ def fig_by_alpha(rows, labels, n_drop, out):
                          "can carry fewer than six points per drive." % n_drop,
              ha="center", fontsize=8.5, color=INK2)
     fig.tight_layout(rect=(0, 0.027, 1, 0.938))
-    fig.savefig(out, dpi=170)
-    print("wrote", out)
+    _finish(fig, out)
 
 
 def main():
@@ -215,17 +267,35 @@ def main():
     ap.add_argument("--pcs-dir", default=DEFAULT_PCS)
     ap.add_argument("--classes", default=DEFAULT_CLASSES)
     ap.add_argument("--only", choices=["surface", "by-alpha"], default=None)
+    ap.add_argument("--n-pc", type=int, default=3, choices=[2, 3],
+                    help="sum the variance over this many components")
+    ap.add_argument("--show", action="store_true",
+                    help="also open the figures in a window you can drag to rotate")
     ap.add_argument("--out-dir", default=None)
     args = ap.parse_args()
 
-    rows, labels, n_drop = load(args.pcs_dir, args.classes)
-    out_dir = args.out_dir or os.path.join(args.pcs_dir, "figures")
+    rows, labels, n_drop = load(args.pcs_dir, args.classes, args.n_pc)
+    out_dir = args.out_dir or os.path.join(args.pcs_dir, "figures",
+                                           "%dPC" % args.n_pc)
     os.makedirs(out_dir, exist_ok=True)
 
     if args.only != "by-alpha":
-        fig_surface(rows, labels, n_drop, os.path.join(out_dir, "pc_var_surface.png"))
+        fig_surface(rows, labels, n_drop,
+                    os.path.join(out_dir, "pc_var_surface.png"), args.n_pc)
     if args.only != "surface":
-        fig_by_alpha(rows, labels, n_drop, os.path.join(out_dir, "pc_var_by_alpha.png"))
+        fig_by_alpha(rows, labels, n_drop,
+                     os.path.join(out_dir, "pc_var_by_alpha.png"), args.n_pc)
+
+    if args.show and BACKEND:
+        n = len(plt.get_fignums())
+        if BACKEND == "WebAgg":
+            print("\nserving %d figure(s) at http://127.0.0.1:%d/  — open it, then drag to "
+                  "rotate and scroll to zoom.\nCtrl-C here when you are done."
+                  % (n, matplotlib.rcParams["webagg.port"]))
+        else:
+            print("\nopening %d window(s) via %s — drag to rotate, scroll to zoom, close "
+                  "them to exit" % (n, BACKEND))
+        plt.show()
 
 
 if __name__ == "__main__":
