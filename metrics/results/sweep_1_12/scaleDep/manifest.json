@@ -1,0 +1,35 @@
+{
+  "created": "2026-12-01T14:58:36.008",
+  "git_sha": "6e1ce61c9f2fb87a53e1686332a1973ba90bc918",
+  "julia": "1.12.6",
+  "m_grid": [
+    64,
+    256,
+    1024
+  ],
+  "metrics": {
+    "corr_dim": {
+      "doc": "Scale-dependent correlation dimension, dlog C(r)/dlog r, on a log grid between r_min and r_max. theiler = 50 drops pairs closer than 50 steps in time: consecutive samples are close because time is continuous, not because the attractor is dense there, and counting them flattens the curve. Set theiler = 0 to match the paper.",
+      "params": {
+        "n_min_pairs": "300",
+        "n_r": "32",
+        "theiler": "50"
+      },
+      "requires": "trajectory"
+    },
+    "sdpr": {
+      "doc": "Scale-dependent participation ratio: PR of the local covariance in a ball of radius r, averaged over n_centers points, on a log grid between this recording's own r_min and r_max. n_min defaults to M+1 (the rank condition) -- below that PR is capped by the ball occupancy and measures the sampling, not the geometry.",
+      "params": {
+        "n_centers": "100",
+        "n_min": "0",
+        "n_r": "16"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 1080,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {},
+  "threads": 16
+}

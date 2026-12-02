@@ -46,3 +46,9 @@ data/**/*.npz
 metrics/**/values.csv
 # `metrics/*/values.csv` alone missed a set nested one level deeper, e.g.
 # metrics/results/sweep_1_12/covPR/values.csv. `**` matches at any depth.
+
+# Per-recording PC scores: 1080 files, 195 MB, and every one is regenerable from the
+# trajectory by metrics/src/pca_project.jl in 8 minutes. Same rule as the trajectories
+# themselves -- the arrays stay out, the index that says what they are stays in, so
+# pcs_index.csv and manifest.json are tracked and the scores are not.
+metrics/**/scores/*.npz

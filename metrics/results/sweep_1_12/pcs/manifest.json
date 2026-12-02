@@ -1,0 +1,8 @@
+{
+  "created": "2026-12-02T11:34:20.093",
+  "data_root": "/home/gal-ashkenazi/code/RNN Research/NewRNN/data",
+  "n_pc": 3,
+  "n_recordings": 1080,
+  "note": "per-recording PCs; scores are k x T_sub Float32",
+  "stride": 1
+}

@@ -1,0 +1,23 @@
+{
+  "created": "2026-12-01T11:03:28.701",
+  "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+  "julia": "1.12.6",
+  "m_grid": [
+    3000
+  ],
+  "metrics": {
+    "pr_pear": {
+      "doc": "Participation ratio of the correlation matrix: variance unevenness divided out.",
+      "params": {
+        "kind": "pear",
+        "var_tol": "1.0e-8"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 1080,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {},
+  "threads": 16
+}

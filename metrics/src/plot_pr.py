@@ -150,7 +150,7 @@ def fig_d_of_g(rows, out_dir, metric, M):
     rows = [r for r in rows if r["finite"]]
     alphas = sorted({r["alpha"] for r in rows})
     drives = sorted({r["drive"] for r in rows})
-    fig, axes = plt.subplots(1, len(alphas), figsize=(3.05 * len(alphas), 3.5),
+    fig, axes = plt.subplots(1, len(alphas), figsize=(3.05 * len(alphas), 3.9),
                              sharey=True)
     axes = np.atleast_1d(axes)
 
@@ -187,14 +187,19 @@ def fig_d_of_g(rows, out_dir, metric, M):
         ax.set_title(r"$\alpha$ = %g" % a)
         ax.set_xlabel("gain  g")
     axes[0].set_ylabel("%s, M = %d" % (YLABEL, M))
-    axes[0].legend(fontsize=6.6, loc="upper left", framealpha=0.9)
+    # Figure-level, under the title: inside the first panel it covered the curves, and
+    # which corner is free depends on the metric -- PR climbs to the right, entropy
+    # saturates along the top, so no fixed `loc` is safe across all of them.
+    handles, labels_ = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", bbox_to_anchor=(0.5, 0.945),
+               ncol=len(handles), frameon=False, fontsize=8.5, columnspacing=2.0)
     fig.suptitle("%s against the gain ladder, N = %d, %s (%s)"
              % (YLABEL, M, metric, QUANTITY), y=0.99, fontsize=10.5)
     fig.text(0.5, 0.005,
              "thin lines: one realization each. shaded bands: min..max of the landmark across "
              "realizations. autonomous rungs below g*_eig collapse to x = 0 and are absent.",
              ha="center", fontsize=7, color=INK2)
-    fig.tight_layout(rect=(0, 0.035, 1, 0.955))
+    fig.tight_layout(rect=(0, 0.035, 1, 0.885))
     path = os.path.join(out_dir, "d_vs_g_per_alpha.png")
     fig.savefig(path, dpi=190)
     plt.close(fig)

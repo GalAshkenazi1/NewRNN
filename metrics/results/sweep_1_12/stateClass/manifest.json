@@ -1,0 +1,24 @@
+{
+  "created": "2026-12-02T11:09:41.263",
+  "git_sha": "8b8f33246200fe0df7aac08969cca2adafd63c98",
+  "julia": "1.12.6",
+  "m_grid": [
+    3000
+  ],
+  "metrics": {
+    "state_class": {
+      "doc": "dead / frozen / live as class_code 0 / 1 / 2, with the energies the call was made on",
+      "params": {
+        "frozen_ratio": "0.001",
+        "tail": "0.1",
+        "var_tol": "1.0e-8"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 1080,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {},
+  "threads": 16
+}
