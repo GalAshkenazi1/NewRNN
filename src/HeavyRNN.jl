@@ -80,6 +80,7 @@ include("analysis/diagnostics.jl")
 include("analysis/svca.jl")
 include("analysis/entropy.jl")
 include("analysis/sdPR.jl")
+include("analysis/state_class.jl")
 
 # Parallel parameter sweep utilities
 # Recorded trajectories: the store, the index, and selection by value.
@@ -130,6 +131,7 @@ export permutation_entropy, pattern_probs, entropy_from_probs
 export coarse_grain, mpe_s, rcmpe_s, multiscale_pe_matrix
 export zscore_rows, embed_multichannel, choose_eps, recurrence_matrix, rqa_entr
 export compute_sdPR, compute_correlation_dim, scale_bounds
+export classify_state
 
 # Recorders
 export create_subsampler, create_macro_tracker, create_active_fraction_tracker

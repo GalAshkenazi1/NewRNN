@@ -75,6 +75,20 @@ end
 # Tier :trajectory -- computable from a stored X
 # =====================================================================================
 
+# What kind of state, not how big it is. Separates a network that relaxed to x = 0 from one
+# that climbed to a saturated fixed point -- a distinction every variance threshold erases.
+# Cheap (two reductions over X), so it is worth having on every recording.
+register!(Metric(:state_class, :trajectory, (var_tol = 1e-8, frozen_ratio = 1e-3, tail = 0.1),
+    (X, p, ctx) -> begin
+        r = classify_state(X; var_tol = p.var_tol, frozen_ratio = p.frozen_ratio,
+                           tail = p.tail)
+        (class_code = r.class_code, mean_energy = r.mean_energy,
+         var_energy = r.var_energy, motion_ratio = r.motion_ratio,
+         n_offset = r.n_offset, max_abs_mean = r.max_abs_mean,
+         drift_ratio = r.drift_ratio, frac_saturated = r.frac_saturated)
+    end,
+    "dead / frozen / live as class_code 0 / 1 / 2, with the energies the call was made on"))
+
 register!(Metric(:pr_cov, :trajectory, (kind = :cov, var_tol = 1e-8),
     (X, p, ctx) -> compute_participation_ratio(X; kind = p.kind, var_tol = p.var_tol),
     "Participation ratio of the covariance. Scales with how unevenly variance is spread " *

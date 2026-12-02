@@ -6,23 +6,39 @@ No trajectory is opened here and nothing is simulated.
 
     python3 metrics/src/plot_pcs.py                         # alpha x gain grid, autonomous
     python3 metrics/src/plot_pcs.py --drive driven
-    python3 metrics/src/plot_pcs.py --gains 4,10,14 --rank 2
+    python3 metrics/src/plot_pcs.py --gains 4,10,14 --pick rank:2
 
 Realizations are NOT numbered 1..6. They are the Q2 unit numbers that survived its
 consistency rules, so alpha=1 carries {2,4,5,6,10,13} and alpha=1.25 carries {3,10,11,12,
-13,14}. A single realization id therefore does not exist at every alpha -- `--rank k`
-takes the k-th realization PRESENT at each alpha instead, which is what makes the grid
-have a row for every alpha. Each row is then a different network, which is fine: the grid
-compares shapes across alpha and gain, not one network across conditions.
+13,14}. A single realization id therefore does not exist at every alpha, so each row picks
+its own network and the suptitle names which.
+
+WHICH network a row shows is not cosmetic. `--pick rank:1`, the obvious choice, put
+alpha=1.5's weakest realization next to alpha=1.25's strongest and made the alpha ordering
+look inverted; the medians over all six are monotone. So the default is `median`: per
+alpha, the realization whose typical total variance across the plotted rungs is the middle
+one. That is the row you want when the question is "what does alpha = 1.5 look like".
+Use `rank:k` to go back to a fixed position, or `real:<id>` to pin an exact realization.
+
+`median` also skips any realization that is FROZEN at ANY rung of the gain ladder, not
+just at the rungs on display. A network that freezes somewhere is an atypical draw -- one
+outlier eigenvalue that saturates into a fixed point instead of going chaotic -- and the
+row is meant to show what that alpha usually does, so the disqualification is the whole
+ladder. Being dead below g*_eig is not a reason to skip: every autonomous network is.
+If every realization at an alpha freezes somewhere, the one that freezes least wins and
+the suptitle marks it with a *.
 
 Read the percentage in each panel title before reading the panel. It is the variance the
 three PCs actually contain, and it is not a detail: on this corpus it runs from 76% at the
 g*_MLE rung, where the attractor really is nearly three-dimensional and the picture is the
 thing, down to 1.3% at the most chaotic rung, where the same picture is a shadow of a
-D ~ 750 cloud and its roundness means nothing. A dead recording is left empty rather than drawn: below VAR_FLOOR the trajectory has
-decayed to the origin and the "shape" is denormal dust magnified to fill the axes -- the
-decaying transient at alpha=1.5, g*_eig renders as a confident curve on a 1e-7 axis and
-reports 100% variance, which is true and meaningless.
+D ~ 750 cloud and its roundness means nothing. Two kinds of recording are labelled rather than drawn, and the distinction is the point:
+DEAD relaxed to x = 0, FROZEN climbed to a non-zero fixed point and stopped there. Both
+have almost no variance, so a centered scatter of either is numerical dust magnified to
+fill the axes -- it renders as a confident shape and reports 100% variance, which is true
+and meaningless. The classes come from the `state_class` metric when its table is present
+(see src/analysis/state_class.jl); without it the script falls back to VAR_FLOOR, which
+can only find the dead ones.
 
 Points are colored by time, so a closed loop reads as a loop and a slow drift reads as a
 color gradient across the cloud -- which a monochrome scatter cannot distinguish.
@@ -56,36 +72,85 @@ DEFAULT_PCS = os.path.join(REPO, "metrics", "results", "sweep_1_12", "pcs")
 # threshold is not a judgement call. Same value as the metrics' var_tol.
 VAR_FLOOR = 1e-8
 
+CLASS_NAME = {0: "dead", 1: "frozen", 2: "live"}
+DEFAULT_CLASSES = os.path.join(REPO, "metrics", "results", "sweep_1_12",
+                               "stateClass", "values.csv")
 
-def load_index(pcs_dir, drive, rank):
-    """The `rank`-th realization present at each alpha, one per alpha."""
+
+def load_classes(path):
+    """rec_id -> class_code from the state_class metric table, or {} if it is not there."""
+    if not os.path.exists(path):
+        return {}
+    out = {}
+    with open(path) as fh:
+        for r in csv.DictReader(fh):
+            if r["quantity"] == "class_code":
+                out[r["rec_id"]] = int(float(r["value"]))
+    return out
+
+
+def load_index(pcs_dir, drive, pick, gains, classes):
+    """One realization per alpha, chosen by `pick`.
+
+    Returns (rows, {alpha: realization}, {alphas where every candidate was frozen}).
+    """
     with open(os.path.join(pcs_dir, "pcs_index.csv")) as fh:
         rows = [r for r in csv.DictReader(fh) if r["drive"] == drive]
     if not rows:
         raise SystemExit("no rows for drive=%s" % drive)
-    by_alpha = defaultdict(set)
+
+    by_alpha = defaultdict(lambda: defaultdict(list))
     for r in rows:
-        by_alpha[float(r["alpha"])].add(int(r["realization"]))
-    chosen = {}
+        by_alpha[float(r["alpha"])][int(r["realization"])].append(r)
+
+    mode, _, arg = pick.partition(":")
+    chosen, compromised = {}, set()
     for a, reals in by_alpha.items():
-        rs = sorted(reals)
-        if rank > len(rs):
-            raise SystemExit("alpha %g has only %d realizations; --rank %d is out of range"
-                             % (a, len(rs), rank))
-        chosen[a] = rs[rank - 1]
-    return [r for r in rows if chosen[float(r["alpha"])] == int(r["realization"])], chosen
+        ids = sorted(reals)
+        if mode == "real":
+            want = int(arg)
+            if want not in reals:
+                raise SystemExit("alpha %g has no realization %d (has %s)" % (a, want, ids))
+            chosen[a] = want
+        elif mode == "rank":
+            k = int(arg or 1)
+            if k > len(ids):
+                raise SystemExit("alpha %g has only %d realizations; rank %d is out of range"
+                                 % (a, len(ids), k))
+            chosen[a] = ids[k - 1]
+        elif mode == "median":
+            # Rank by TYPICAL size across the plotted rungs, not by any single rung: one
+            # rung is exactly the lottery that made rank:1 misleading.
+            score, n_frozen = {}, {}
+            for rid, rs in reals.items():
+                shown = [x for x in rs if int(x["gain_index"]) in gains]
+                v = sorted(float(x["total_var"]) for x in shown)
+                score[rid] = v[len(v) // 2] if v else 0.0
+                n_frozen[rid] = sum(classes.get(x["rec_id"], 2) == 1 for x in rs)
+            clean = [i for i in ids if n_frozen[i] == 0]
+            pool = clean or sorted(ids, key=lambda i: n_frozen[i])[:1]
+            chosen[a] = sorted(pool, key=lambda i: score[i])[(len(pool) - 1) // 2]
+            if not clean:
+                compromised.add(a)
+        else:
+            raise SystemExit("--pick must be median, rank:k or real:id (got %r)" % pick)
+    return ([r for r in rows if chosen[float(r["alpha"])] == int(r["realization"])],
+            chosen, compromised)
 
 
-def panel(ax, pcs_dir, row, show_axes_label):
+def panel(ax, pcs_dir, row, show_axes_label, classes):
     frac = float(row["pc_var_sum"])
     total_var = float(row["total_var"])
-    dead = total_var < VAR_FLOOR
+    # The metric table is authoritative; VAR_FLOOR is the fallback and finds only the dead.
+    cls = classes.get(row["rec_id"], 0 if total_var < VAR_FLOOR else 2)
     ax.set_title("%s   r%02d\ng = %.3f   %s"
                  % (row["label"], int(row["realization"]), float(row["g"]),
-                    "dead" if dead else "%.1f%% var" % (100 * frac)), fontsize=7)
-    if dead:
-        ax.text2D(0.5, 0.5, "dead\nvar %.0e" % total_var, ha="center", va="center",
-                  transform=ax.transAxes, color=INK2, fontsize=7)
+                    CLASS_NAME[cls] if cls != 2 else "%.1f%% var" % (100 * frac)),
+                 fontsize=7)
+    if cls != 2:
+        ax.text2D(0.5, 0.5, "%s\nvar %.0e" % (CLASS_NAME[cls], total_var),
+                  ha="center", va="center", transform=ax.transAxes,
+                  color="#8a5a2b" if cls == 1 else INK2, fontsize=7)
         ax.set_axis_off()
         return
     z = np.load(os.path.join(pcs_dir, "scores", row["rec_id"] + ".npz"))
@@ -111,15 +176,19 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pcs-dir", default=DEFAULT_PCS)
     ap.add_argument("--drive", default="autonomous", choices=["autonomous", "driven"])
-    ap.add_argument("--rank", type=int, default=1,
-                    help="use the k-th realization PRESENT at each alpha (ids differ per alpha)")
+    ap.add_argument("--pick", default="median",
+                    help="which realization per alpha: median (default), rank:k, or real:id")
+    ap.add_argument("--classes", default=DEFAULT_CLASSES,
+                    help="state_class values.csv; absent = fall back to VAR_FLOOR")
     ap.add_argument("--gains", default="1,4,10,14,18",
                     help="comma-separated gain_index values, one column each")
     ap.add_argument("--out", default=None, help="output png (default: <pcs-dir>/figures/)")
     args = ap.parse_args()
 
-    rows, chosen = load_index(args.pcs_dir, args.drive, args.rank)
     gains = [int(g) for g in args.gains.split(",")]
+    classes = load_classes(args.classes)
+    rows, chosen, compromised = load_index(args.pcs_dir, args.drive, args.pick,
+                                           set(gains), classes)
     by = defaultdict(dict)
     for r in rows:
         by[float(r["alpha"])][int(r["gain_index"])] = r
@@ -134,22 +203,25 @@ def main():
             if r is None:
                 ax.set_axis_off()
                 continue
-            panel(ax, args.pcs_dir, r, show_axes_label=(i == len(alphas) - 1 and j == 0))
+            panel(ax, args.pcs_dir, r, (i == len(alphas) - 1 and j == 0), classes)
             if j == 0:
                 ax.text2D(-0.18, 0.5, r"$\alpha$ = %g" % a, transform=ax.transAxes,
                           rotation=90, va="center", fontsize=10)
 
-    fig.suptitle("First three PCs of the trajectory — %s, N = 3000   (realization rank %d: %s)"
-                 % (args.drive, args.rank,
-                    ", ".join("α=%g→r%d" % (a, chosen[a]) for a in alphas)), fontsize=10)
+    fig.suptitle("First three PCs of the trajectory — %s, N = 3000   (pick: %s — %s)"
+                 % (args.drive, args.pick,
+                    ", ".join("α=%g→r%d%s" % (a, chosen[a], "*" if a in compromised else "")
+                              for a in alphas)), fontsize=10)
     fig.text(0.5, 0.005, "color: time, early to late. the %% in each title is the variance "
                          "these three PCs hold — read it before reading the shape. "
-                         "'dead' = decayed to the origin, nothing to draw.",
+                         "'dead' = relaxed to x=0; 'frozen' = stopped at a non-zero fixed point. "
+                         "neither has a shape to draw.",
              ha="center", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0.02, 0.025, 1, 0.955), h_pad=2.2, w_pad=1.2)
 
     out = args.out or os.path.join(args.pcs_dir, "figures",
-                                   "pc3_%s_rank%d.png" % (args.drive, args.rank))
+                                   "pc3_%s_%s.png" % (args.drive,
+                                                      args.pick.replace(":", "")))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out, dpi=170)
     print("wrote", out)
