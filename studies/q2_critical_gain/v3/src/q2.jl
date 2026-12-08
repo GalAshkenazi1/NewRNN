@@ -122,6 +122,11 @@ Base.@kwdef struct Q2ConfigV3
 
     # --- bookkeeping ---
     master_seed::Int          = MASTER_SEED
+    # Distinguishes weight families that share a shape-parameter VALUE. `alphas` carries
+    # alpha for Levy but sigma or lambda for the families in src/weight_families.jl, so
+    # lognormal sigma=1.0 and Levy alpha=1.0 would otherwise hash to the same unit seed and
+    # draw off the same RNG stream. 0 leaves every Levy seed and fingerprint bit-identical.
+    seed_salt::Int            = 0
     output_root::String       = V3_OUTPUT_ROOT
     save_probes::Bool         = true
     n_boot::Int               = 2_000
@@ -173,18 +178,25 @@ Hash of every field that changes what is MEASURED. Stored in `state.json`; a res
 directory whose fingerprint differs is refused. v2 had no such guard, so a smoke run there could be
 mistaken for finished work.
 """
-config_fingerprint(cfg::Q2ConfigV3) = string(hash((
-    cfg.N, cfg.alphas, cfg.mle_k, cfg.reorth_every, cfg.warmup_T, cfg.align_T, cfg.mle_acc_T,
-    cfg.n_blocks, cfg.boot_n, cfg.mle_threshold, cfg.se_floor, cfg.se_mult, cfg.dual_rule,
-    cfg.bisect_probe_factors, cfg.bisect_max_extensions, cfg.bisect_maxiter, cfg.bisect_rel_tol,
-    cfg.band_frac, cfg.retest_start_split, cfg.n_retest_starts, cfg.master_seed)); base = 16)
+function config_fingerprint(cfg::Q2ConfigV3)
+    h = hash((
+        cfg.N, cfg.alphas, cfg.mle_k, cfg.reorth_every, cfg.warmup_T, cfg.align_T, cfg.mle_acc_T,
+        cfg.n_blocks, cfg.boot_n, cfg.mle_threshold, cfg.se_floor, cfg.se_mult, cfg.dual_rule,
+        cfg.bisect_probe_factors, cfg.bisect_max_extensions, cfg.bisect_maxiter, cfg.bisect_rel_tol,
+        cfg.band_frac, cfg.retest_start_split, cfg.n_retest_starts, cfg.master_seed))
+    # Folded in only when set, so every fingerprint written before weight families existed --
+    # and therefore every existing run's resumability -- is unchanged.
+    cfg.seed_salt == 0 || (h = hash((h, cfg.seed_salt)))
+    return string(h; base = 16)
+end
 
 # =====================================================================================
 # Networks (copied from v1/v2 so v3 stands alone)
 # =====================================================================================
 
 unit_seed(cfg::Q2ConfigV3, alpha::Real, realization::Integer) =
-    Int(hash((cfg.master_seed, Float64(alpha), Int(realization))) % typemax(Int32))
+    Int((hash((cfg.master_seed, Float64(alpha), Int(realization))) ⊻ UInt(cfg.seed_salt))
+        % typemax(Int32))
 
 spectral_radius(W::AbstractMatrix) = maximum(abs, eigvals(Matrix(W)))
 
@@ -780,9 +792,9 @@ One network, end to end: eigenvalues, then chaos onset under the constant rule a
 1e-10 -- the guard against the `master_seed` trap, which would otherwise swap in 1350 different
 networks with nothing to signal it.
 """
-function run_unit(cfg::Q2ConfigV3, alpha::Float64, r::Int, seed::Integer, rho_ref::Float64)
+function run_unit(cfg::Q2ConfigV3, alpha::Float64, r::Int, seed::Integer, rho_ref::Float64;
+                  rnn = draw_W0(cfg, alpha, seed))
     t_unit = time()
-    rnn = draw_W0(cfg, alpha, seed)
     abs_evs = abs.(eigvals(Matrix(rnn.W)))
     rho = maximum(abs_evs)
 
@@ -878,7 +890,8 @@ field that changes what is measured, and a resume into a directory whose fingerp
 REFUSED. Without it a smoke run at a different `acc_T` or threshold silently passes for finished
 work.
 """
-function run_sweep_v3(cfg::Q2ConfigV3; resume_dir::Union{String,Nothing} = nothing)
+function run_sweep_v3(cfg::Q2ConfigV3; resume_dir::Union{String,Nothing} = nothing,
+                      build_rnn = nothing)
     validate(cfg)
     outdir = resume_dir === nothing ?
              joinpath(cfg.output_root, "q2v3_" * Dates.format(now(), "yyyymmddTHHMMSS")) :
@@ -927,7 +940,11 @@ function run_sweep_v3(cfg::Q2ConfigV3; resume_dir::Union{String,Nothing} = nothi
         try
             seed = unit_seed(cfg, alpha, r)
             ref = get(rho_ref, (Float64(alpha), Int(r)), NaN)
-            row, eig_rows, abs_evs, st, pri, sec = run_unit(cfg, Float64(alpha), Int(r), seed, ref)
+            row, eig_rows, abs_evs, st, pri, sec =
+                build_rnn === nothing ?
+                run_unit(cfg, Float64(alpha), Int(r), seed, ref) :
+                run_unit(cfg, Float64(alpha), Int(r), seed, ref;
+                         rnn = build_rnn(Float64(alpha), seed))
 
             # Every row, retests included, so the raw record is complete. `all_variant` says
             # which start each came from; variant 0 alone reproduces the main path exactly.

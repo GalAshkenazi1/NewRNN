@@ -1,0 +1,11 @@
+{
+  "alphas": "",
+  "created": "2026-12-06T15:36:26.345",
+  "data_root": "/home/gal-ashkenazi/code/RNN Research/NewRNN/data",
+  "drive": "",
+  "families": "lognormal,gauss_plus_spatial,lognormal_plus_spatial",
+  "n_pc": 3,
+  "n_recordings": 648,
+  "note": "per-recording PCs; scores are k x T_sub Float32",
+  "stride": 1
+}

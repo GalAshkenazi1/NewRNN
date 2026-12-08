@@ -139,6 +139,99 @@ using HeavyRNN
         @test_throws ErrorException make_symmetric_stable_sampler(2.5)
     end
 
+    @testset "Signed log-normal sampler" begin
+        N, g = 400, 1.5
+        for sigma in (0.5, 1.0)
+            W = zeros(N, N)
+            Random.seed!(4242)
+            make_signed_lognormal_sampler(sigma)(W, N, g)
+            @test all(isfinite, W)
+            # Unit rms by construction: exp(sigma*z) has rms exp(sigma^2), divided out
+            # analytically. In units of g/sqrt(N) the rms must be 1.
+            @test sqrt(mean(abs2, W)) * sqrt(N) / g ≈ 1.0 rtol = 0.08
+            # Independent signs put the mean at zero -- which is what gives the family a
+            # bulk spectrum instead of one dominant Perron mode.
+            @test abs(mean(W)) * sqrt(N) / g < 0.05
+            @test 0.3 < mean(>(0), W) < 0.7
+        end
+        # Heavier sigma must mean heavier tails, at matched rms.
+        kurt(W) = mean(W .^ 4) / mean(W .^ 2)^2
+        A, B = zeros(300, 300), zeros(300, 300)
+        Random.seed!(7); make_signed_lognormal_sampler(0.5)(A, 300, 1.0)
+        Random.seed!(7); make_signed_lognormal_sampler(1.5)(B, 300, 1.0)
+        @test kurt(B) > kurt(A)
+        @test_throws ErrorException make_signed_lognormal_sampler(0.0)
+
+        # Same seed, same matrix: the landmark sweep and the recording sweep rebuild the
+        # same network from the units.csv seed, and nothing downstream would catch a drift.
+        C, D = zeros(100, 100), zeros(100, 100)
+        Random.seed!(11); make_signed_lognormal_sampler(1.0)(C, 100, 1.0)
+        Random.seed!(11); make_signed_lognormal_sampler(1.0)(D, 100, 1.0)
+        @test C == D
+    end
+
+    @testset "Spatial kernel" begin
+        side = 12
+        K = spatial_kernel(side, 2.0)
+        @test size(K) == (side^2, side^2)
+        @test K == K'                                   # distance is symmetric, so K must be
+        @test all(iszero, diag(K))                      # no self-connection
+        @test sqrt(mean(abs2, K)) ≈ 1.0
+        # Periodic: site 1 is at (0,0), so wrapping left must equal stepping right.
+        @test K[1, side] ≈ K[1, 2]
+        # Open boundaries break that, which is why the torus is the default.
+        Ko = spatial_kernel(side, 2.0; periodic = false)
+        @test Ko[1, side] < Ko[1, 2]
+        @test_throws ErrorException spatial_kernel(side, 0.0)
+
+        # The exact check: K is block-circulant on the torus, so its eigenvalues are the 2D
+        # DFT of its first column. Agreement to machine precision, not a tolerance.
+        col = reshape(K[:, 1], side, side)
+        dft = [sum(col[a + 1, b + 1] * cos(2pi * (p * a + q * b) / side)
+                   for a in 0:side-1, b in 0:side-1) for p in 0:side-1, q in 0:side-1]
+        @test sort(vec(dft)) ≈ sort(eigvals(Symmetric(K))) atol = 1e-9
+    end
+
+    @testset "Spatial sum sampler" begin
+        side = 12; N = side^2
+        K = spatial_kernel(side, 2.0)
+        for c in (0.0, 0.25, 0.75)
+            W = zeros(N, N)
+            Random.seed!(5)
+            make_spatial_sum_sampler(make_gaussian_sampler(), K; c = c)(W, N, 1.0)
+            Wn = W .* sqrt(N)                            # undo g/sqrt(N)
+            @test sqrt(mean(abs2, Wn)) ≈ 1.0 rtol = 0.05
+            # c really is the spatial share of mean-square -- the whole point of mixing at
+            # equal mean-square rather than equal spectral radius.
+            @test mean(abs2, sqrt(c) .* K) / mean(abs2, Wn) ≈ c atol = 0.02
+        end
+        # The sheet geometry has to match N, and nothing else would catch it.
+        @test_throws ErrorException make_spatial_sum_sampler(
+            make_gaussian_sampler(), K; c = 0.5)(zeros(10, 10), 10, 1.0)
+        @test_throws ErrorException make_spatial_sum_sampler(
+            make_gaussian_sampler(), K; c = 1.5)
+    end
+
+    @testset "Weight family dispatch" begin
+        @test is_spatial_family("gauss_plus_spatial")
+        @test !is_spatial_family("lognormal")
+        # levy must salt to 0, or every seed measured before weight families existed moves.
+        @test seed_salt_for("levy") == 0
+        @test seed_salt_for("lognormal") != 0
+        @test seed_salt_for("lognormal") != seed_salt_for("gauss")
+
+        # build_family_rnn("levy", ...) must reproduce the old draw_W0 body exactly.
+        N = 150
+        Random.seed!(3); ref = RNN(N, 1.0, make_symmetric_stable_sampler(1.5), tanh)
+        got = build_family_rnn("levy", N, 1.5, 3)
+        @test got.W == ref.W
+
+        @test_throws ErrorException build_family_rnn("nope", N, 1.0, 1)
+        # side^2 != N is caught before any simulation.
+        @test_throws ErrorException build_family_rnn("gauss_plus_spatial", 100, 0.03, 1;
+                                                     side = 12)
+    end
+
     @testset "Critical gain prediction" begin
         N = 100
         alpha = 2.0  # Gaussian case

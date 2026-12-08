@@ -78,9 +78,21 @@ const Q2_RUN_MASTER_SEED = 20_261_102
 Configuration for a Q1 D(M) sweep. Defaults are the initial demo grid.
 """
 Base.@kwdef struct Q1Config
+    # For `family = "levy"` this is the alpha grid. For every other family it is that
+    # family's single shape parameter -- sigma for `lognormal`, lambda for the spatial sums
+    # -- because the Q2 landmark table is keyed (shape parameter, realization) and these
+    # recordings have to land on the networks those landmarks were measured on.
     alphas::Vector{Float64} = [2.0]   # alpha=2 only: Gaussian weights, the cleanest case
     N::Int                  = 2000
     n_realizations::Int     = 8
+
+    # --- which weight law (src/weight_families.jl) ---
+    # The landmark run's family.json says which one its units.csv describes; passing a
+    # different one here would record networks whose landmarks were never measured.
+    family::String       = "levy"
+    family_side::Int      = 55    # spatial sums only: the sheet is family_side^2 == N
+    family_lambda::Float64 = 1.0  # spatial sums only: the exp(-r/lambda) decay length
+    family_sigma::Float64  = 1.0  # lognormal_plus_spatial only: the tail, held fixed
 
     # --- gain ladder, in units of the realization's own measured landmarks ---
     ordered_factors::Vector{Float64} = [0.70, 0.85, 0.95]   # x g*_eig
@@ -172,7 +184,25 @@ to_dict(cfg::Q1Config) =
 
 function validate(cfg::Q1Config)
     cfg.N > 1 || throw(ArgumentError("N must be > 1"))
-    all(a -> 0 < a <= 2, cfg.alphas) || throw(ArgumentError("alphas must lie in (0, 2]"))
+    cfg.family in FAMILY_NAMES ||
+        throw(ArgumentError("unknown family $(repr(cfg.family)); have: $(join(FAMILY_NAMES, ", "))"))
+    # (0,2] is the stability index's range and binds only the alpha-stable family. For the
+    # others `alphas` carries sigma or lambda, which are merely positive.
+    if cfg.family == "levy"
+        all(a -> 0 < a <= 2, cfg.alphas) || throw(ArgumentError("alphas must lie in (0, 2]"))
+    elseif cfg.family != "gauss"
+        # `gauss` has no shape parameter and carries a 0.0 placeholder axis, so the
+        # positivity rule would reject the control family outright.
+        all(a -> a > 0, cfg.alphas) ||
+            throw(ArgumentError("the $(cfg.family) shape parameter must be > 0"))
+    end
+    if is_spatial_family(cfg.family)
+        all(c -> 0 <= c <= 1, cfg.alphas) ||
+            throw(ArgumentError("the mixing weight c must lie in [0,1], got $(cfg.alphas)"))
+    end
+    !is_spatial_family(cfg.family) || cfg.family_side^2 == cfg.N ||
+        throw(ArgumentError("family $(cfg.family) needs family_side^2 == N, but " *
+                            "$(cfg.family_side)^2 = $(cfg.family_side^2) and N = $(cfg.N)"))
     cfg.n_realizations >= 1 || throw(ArgumentError("n_realizations must be >= 1"))
     cfg.n_repeats >= 1 || throw(ArgumentError("n_repeats must be >= 1"))
     isempty(cfg.m_values) && throw(ArgumentError("m_values must not be empty"))
@@ -219,11 +249,14 @@ function validate(cfg::Q1Config)
     return nothing
 end
 
-# Same body as the Q2 method; dispatch keeps the two configs independent.
-function draw_W0(cfg::Q1Config, alpha::Float64, seed::Integer)
-    Random.seed!(seed)
-    return RNN(cfg.N, 1.0, make_symmetric_stable_sampler(alpha), tanh)
-end
+# Dispatches through the package so the landmark sweep and this one build byte-identical
+# networks from the same seed; `alpha` is the family's shape parameter (alpha / sigma / lambda).
+# The seed comes from the Q2 units.csv row, never from a local hash, which is what guarantees
+# the network recorded here is the network whose landmarks were measured there.
+draw_W0(cfg::Q1Config, alpha::Float64, seed::Integer) =
+    build_family_rnn(cfg.family, cfg.N, alpha, seed;
+                     side = cfg.family_side, lambda = cfg.family_lambda,
+                     sigma = cfg.family_sigma)
 
 # =====================================================================================
 # The measured gain ladder
@@ -465,7 +498,17 @@ function run_unit(cfg::Q1Config, alpha::Float64, r::Int, gi::Int,
         # recording with a starting state that was never used. v1 writes zeros(cfg.N).
         row = write_recording(X, cfg.autonomous ? x0 : zeros(cfg.N);
                 meta = (drive = (cfg.autonomous ? "autonomous" : "driven"),
-                        alpha = alpha, realization = r, gain_index = gi, label = label,
+                        # `alpha` is MISSING off the alpha-stable family: these networks have
+                        # no stability index, and writing sigma or lambda there would let any
+                        # analysis grouping on alpha silently pool lognormal sigma=1.0 with
+                        # Levy alpha=1.0. Missing writes as JSON null and as an empty CSV
+                        # field, so `float(row["alpha"])` raises rather than returning a
+                        # number -- the failure is loud. NOT NaN: NaN is outside the JSON
+                        # spec, and JSON.print refuses it, which leaves an empty config.json
+                        # and no index row at all.
+                        family = cfg.family, family_param = alpha,
+                        alpha = (cfg.family == "levy" ? alpha : missing),
+                        realization = r, gain_index = gi, label = label,
                         dataset = dataset, seed = e.seed, rho_W0 = e.rho,
                         g = g, u = u,
                         g_star_eig = e.g_eig, g_star_mle = e.g_mle,

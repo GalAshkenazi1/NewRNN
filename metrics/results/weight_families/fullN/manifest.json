@@ -1,0 +1,67 @@
+{
+  "created": "2026-12-05T15:49:16.793",
+  "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+  "julia": "1.12.6",
+  "m_grid": [
+    3000
+  ],
+  "metrics": {
+    "entropy_all": {
+      "doc": "All three entropy families in one pass, with silent neurons dropped once. Agrees exactly with the three above; use it when computing all of them.",
+      "params": {
+        "m": "3",
+        "max_points": "2000",
+        "rr_target": "0.05",
+        "tau": "1"
+      },
+      "requires": "trajectory"
+    },
+    "pr_cov": {
+      "doc": "Participation ratio of the covariance. Scales with how unevenly variance is spread across neurons, so it is NOT the same quantity as the correlation PR below -- the gap between them is the per-neuron variance unevenness, and that gap is itself a signal.",
+      "params": {
+        "kind": "cov",
+        "var_tol": "1.0e-8"
+      },
+      "requires": "trajectory"
+    },
+    "pr_pear": {
+      "doc": "Participation ratio of the correlation matrix: variance unevenness divided out.",
+      "params": {
+        "kind": "pear",
+        "var_tol": "1.0e-8"
+      },
+      "requires": "trajectory"
+    },
+    "state_class": {
+      "doc": "dead / frozen / live as class_code 0 / 1 / 2, with the energies the call was made on",
+      "params": {
+        "frozen_ratio": "0.001",
+        "tail": "0.1",
+        "var_tol": "1.0e-8"
+      },
+      "requires": "trajectory"
+    },
+    "svca": {
+      "doc": "Shared-variance dimensionality: components reliable on held-out time, and the log-log slope of the reliable spectrum over a FIXED k range.",
+      "params": {
+        "block_len": "50",
+        "k_max": "32",
+        "k_min": "1",
+        "n_split_rounds": "1",
+        "threshold": "0.9"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 648,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {
+    "family": [
+      "lognormal",
+      "gauss_plus_spatial",
+      "lognormal_plus_spatial"
+    ]
+  },
+  "threads": 16
+}

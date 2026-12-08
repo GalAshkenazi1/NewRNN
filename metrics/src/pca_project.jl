@@ -2,6 +2,13 @@
 # Project every recording onto its own first three principal components.
 #
 #   julia --project=. -t 16 metrics/src/pca_project.jl --out metrics/results/sweep_1_12/pcs
+#   julia --project=. -t 16 metrics/src/pca_project.jl --out <dir> \
+#       --families lognormal,gauss_plus_spatial,lognormal_plus_spatial
+#
+# --families selects by the index's `family` column, the way --alphas selects by `alpha`.
+# The weight-families corpus has no alpha at all -- the column is `missing` there -- so
+# the two selectors are not interchangeable, and `family` is carried into pcs_index.csv
+# so a reader never has to re-join to know which corpus a row came from.
 #
 # Writes one small .npz per recording plus an index of the explained variance, so the
 # trajectories can be LOOKED at without re-reading 389 GB. Each output is 3 x T Float32
@@ -37,7 +44,8 @@ const REPO = normpath(joinpath(@__DIR__, "..", ".."))
 function parse_args(argv)
     opts = Dict{String,Any}("out" => joinpath(REPO, "metrics/results/sweep_1_12/pcs"),
                             "data-root" => joinpath(REPO, "data"),
-                            "stride" => 1, "n-pc" => 3, "drive" => "", "alphas" => "")
+                            "stride" => 1, "n-pc" => 3, "drive" => "", "alphas" => "",
+                            "families" => "")
     i = 1
     while i <= length(argv)
         k = lstrip(argv[i], '-')
@@ -87,7 +95,9 @@ function main()
     idx = CSV.read(joinpath(opts["data-root"], "index.csv"), DataFrame)
     isempty(opts["drive"])  || (idx = idx[idx.drive .== opts["drive"], :])
     isempty(opts["alphas"]) || (as = parse.(Float64, split(opts["alphas"], ","));
-                                idx = idx[in.(idx.alpha, Ref(as)), :])
+                                idx = idx[coalesce.(in.(idx.alpha, Ref(as)), false), :])
+    isempty(opts["families"]) || (fs = split(opts["families"], ",");
+                                  idx = idx[in.(idx.family, Ref(fs)), :])
     n = nrow(idx)
     println("recordings : $n\nout        : $outdir\nstride     : $stride   n_pc: $k\n" *
             "threads    : $(nthreads())")
@@ -104,6 +114,7 @@ function main()
         npzwrite(joinpath(outdir, "scores", string(r.rec_id, ".npz")),
                  Dict("scores" => Float32.(scores), "explained" => explained))
         rows[i] = (rec_id = r.rec_id, drive = r.drive, alpha = r.alpha,
+                   family = r.family, family_param = r.family_param,
                    gain_index = r.gain_index, g = r.g, label = r.label,
                    realization = r.realization, M = size(X, 1), T_sub = size(Xs, 2),
                    stride = stride, total_var = total_var,
@@ -118,6 +129,8 @@ function main()
         JSON.print(io, Dict("created" => string(now()), "n_recordings" => n,
                             "stride" => stride, "n_pc" => k,
                             "data_root" => opts["data-root"],
+                            "drive" => opts["drive"], "alphas" => opts["alphas"],
+                            "families" => opts["families"],
                             "note" => "per-recording PCs; scores are k x T_sub Float32"), 2)
     end
     @printf("wrote %s  (%.1f min)\n", joinpath(outdir, "pcs_index.csv"), (time()-t0)/60)

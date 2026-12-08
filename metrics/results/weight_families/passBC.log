@@ -1,0 +1,408 @@
+### passB (svca, entropy_all) START 2026-12-05T15:49:07+02:00
+┌ Info: progress
+│   done = "10/648"
+└   elapsed_min = 2.5
+┌ Info: progress
+│   done = "20/648"
+└   elapsed_min = 4.8
+┌ Info: progress
+│   done = "30/648"
+└   elapsed_min = 7.5
+┌ Info: progress
+│   done = "40/648"
+└   elapsed_min = 10.0
+┌ Info: progress
+│   done = "50/648"
+└   elapsed_min = 12.8
+┌ Info: progress
+│   done = "60/648"
+└   elapsed_min = 15.2
+┌ Info: progress
+│   done = "70/648"
+└   elapsed_min = 17.6
+┌ Info: progress
+│   done = "80/648"
+└   elapsed_min = 19.9
+┌ Info: progress
+│   done = "90/648"
+└   elapsed_min = 23.0
+┌ Info: progress
+│   done = "100/648"
+└   elapsed_min = 25.8
+┌ Info: progress
+│   done = "110/648"
+└   elapsed_min = 28.2
+┌ Info: progress
+│   done = "120/648"
+└   elapsed_min = 30.4
+┌ Info: progress
+│   done = "130/648"
+└   elapsed_min = 33.1
+┌ Info: progress
+│   done = "140/648"
+└   elapsed_min = 35.8
+┌ Info: progress
+│   done = "150/648"
+└   elapsed_min = 38.6
+┌ Info: progress
+│   done = "160/648"
+└   elapsed_min = 40.6
+┌ Info: progress
+│   done = "170/648"
+└   elapsed_min = 43.7
+┌ Info: progress
+│   done = "180/648"
+└   elapsed_min = 46.2
+┌ Info: progress
+│   done = "190/648"
+└   elapsed_min = 48.7
+┌ Info: progress
+│   done = "200/648"
+└   elapsed_min = 50.5
+┌ Info: progress
+│   done = "210/648"
+└   elapsed_min = 53.8
+┌ Info: progress
+│   done = "220/648"
+└   elapsed_min = 56.1
+┌ Info: progress
+│   done = "230/648"
+└   elapsed_min = 58.6
+┌ Info: progress
+│   done = "240/648"
+└   elapsed_min = 61.5
+┌ Info: progress
+│   done = "250/648"
+└   elapsed_min = 64.2
+┌ Info: progress
+│   done = "260/648"
+└   elapsed_min = 66.8
+┌ Info: progress
+│   done = "270/648"
+└   elapsed_min = 68.5
+┌ Info: progress
+│   done = "280/648"
+└   elapsed_min = 71.5
+┌ Info: progress
+│   done = "290/648"
+└   elapsed_min = 73.6
+┌ Info: progress
+│   done = "300/648"
+└   elapsed_min = 76.6
+┌ Info: progress
+│   done = "310/648"
+└   elapsed_min = 78.6
+┌ Info: progress
+│   done = "320/648"
+└   elapsed_min = 81.9
+┌ Info: progress
+│   done = "330/648"
+└   elapsed_min = 84.3
+┌ Info: progress
+│   done = "340/648"
+└   elapsed_min = 86.8
+┌ Info: progress
+│   done = "350/648"
+└   elapsed_min = 89.0
+┌ Info: progress
+│   done = "360/648"
+└   elapsed_min = 92.0
+┌ Info: progress
+│   done = "370/648"
+└   elapsed_min = 93.9
+┌ Info: progress
+│   done = "380/648"
+└   elapsed_min = 96.5
+┌ Info: progress
+│   done = "390/648"
+└   elapsed_min = 99.3
+┌ Info: progress
+│   done = "400/648"
+└   elapsed_min = 101.8
+┌ Info: progress
+│   done = "410/648"
+└   elapsed_min = 104.7
+┌ Info: progress
+│   done = "420/648"
+└   elapsed_min = 106.8
+┌ Info: progress
+│   done = "430/648"
+└   elapsed_min = 109.6
+┌ Info: progress
+│   done = "440/648"
+└   elapsed_min = 111.6
+┌ Info: progress
+│   done = "450/648"
+└   elapsed_min = 114.2
+┌ Info: progress
+│   done = "460/648"
+└   elapsed_min = 116.5
+┌ Info: progress
+│   done = "470/648"
+└   elapsed_min = 119.5
+┌ Info: progress
+│   done = "480/648"
+└   elapsed_min = 122.1
+┌ Info: progress
+│   done = "490/648"
+└   elapsed_min = 124.9
+┌ Info: progress
+│   done = "500/648"
+└   elapsed_min = 127.0
+┌ Info: progress
+│   done = "510/648"
+└   elapsed_min = 129.6
+┌ Info: progress
+│   done = "520/648"
+└   elapsed_min = 131.5
+┌ Info: progress
+│   done = "530/648"
+└   elapsed_min = 133.8
+┌ Info: progress
+│   done = "540/648"
+└   elapsed_min = 136.6
+┌ Info: progress
+│   done = "550/648"
+└   elapsed_min = 138.8
+┌ Info: progress
+│   done = "560/648"
+└   elapsed_min = 141.3
+┌ Info: progress
+│   done = "570/648"
+└   elapsed_min = 143.7
+┌ Info: progress
+│   done = "580/648"
+└   elapsed_min = 146.1
+┌ Info: progress
+│   done = "590/648"
+└   elapsed_min = 148.8
+┌ Info: progress
+│   done = "600/648"
+└   elapsed_min = 151.2
+┌ Info: progress
+│   done = "610/648"
+└   elapsed_min = 153.9
+┌ Info: progress
+│   done = "620/648"
+└   elapsed_min = 156.7
+┌ Info: progress
+│   done = "630/648"
+└   elapsed_min = 159.2
+┌ Info: progress
+│   done = "640/648"
+└   elapsed_min = 161.2
+recordings : 648
+metrics    : pr_cov, pr_pear, state_class, svca, entropy_all
+M grid     : 3000
+repeats    : 1
+out        : /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/results/weight_families/fullN
+threads    : 16
+resume     : 1960 cells already done
+
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/results/weight_families/fullN/values.csv
+elapsed 163.8 min
+### passB END 2026-12-05T18:33:04+02:00
+### passC (scaleDep) START 2026-12-05T18:33:04+02:00
+┌ Info: progress
+│   done = "10/648"
+└   elapsed_min = 1.1
+┌ Info: progress
+│   done = "20/648"
+└   elapsed_min = 1.3
+┌ Info: progress
+│   done = "30/648"
+└   elapsed_min = 2.3
+┌ Info: progress
+│   done = "40/648"
+└   elapsed_min = 2.4
+┌ Info: progress
+│   done = "50/648"
+└   elapsed_min = 3.4
+┌ Info: progress
+│   done = "60/648"
+└   elapsed_min = 4.2
+┌ Info: progress
+│   done = "70/648"
+└   elapsed_min = 4.6
+┌ Info: progress
+│   done = "80/648"
+└   elapsed_min = 5.5
+┌ Info: progress
+│   done = "90/648"
+└   elapsed_min = 5.7
+┌ Info: progress
+│   done = "100/648"
+└   elapsed_min = 6.5
+┌ Info: progress
+│   done = "110/648"
+└   elapsed_min = 7.0
+┌ Info: progress
+│   done = "120/648"
+└   elapsed_min = 7.8
+┌ Info: progress
+│   done = "130/648"
+└   elapsed_min = 8.5
+┌ Info: progress
+│   done = "140/648"
+└   elapsed_min = 9.1
+┌ Info: progress
+│   done = "150/648"
+└   elapsed_min = 9.7
+┌ Info: progress
+│   done = "160/648"
+└   elapsed_min = 9.8
+┌ Info: progress
+│   done = "170/648"
+└   elapsed_min = 10.8
+┌ Info: progress
+│   done = "180/648"
+└   elapsed_min = 11.7
+┌ Info: progress
+│   done = "190/648"
+└   elapsed_min = 11.8
+┌ Info: progress
+│   done = "200/648"
+└   elapsed_min = 12.6
+┌ Info: progress
+│   done = "210/648"
+└   elapsed_min = 13.6
+┌ Info: progress
+│   done = "220/648"
+└   elapsed_min = 14.2
+┌ Info: progress
+│   done = "230/648"
+└   elapsed_min = 14.9
+┌ Info: progress
+│   done = "240/648"
+└   elapsed_min = 15.6
+┌ Info: progress
+│   done = "250/648"
+└   elapsed_min = 16.0
+┌ Info: progress
+│   done = "260/648"
+└   elapsed_min = 16.8
+┌ Info: progress
+│   done = "270/648"
+└   elapsed_min = 17.3
+┌ Info: progress
+│   done = "280/648"
+└   elapsed_min = 17.9
+┌ Info: progress
+│   done = "290/648"
+└   elapsed_min = 18.8
+┌ Info: progress
+│   done = "300/648"
+└   elapsed_min = 19.2
+┌ Info: progress
+│   done = "310/648"
+└   elapsed_min = 19.9
+┌ Info: progress
+│   done = "320/648"
+└   elapsed_min = 20.4
+┌ Info: progress
+│   done = "330/648"
+└   elapsed_min = 21.1
+┌ Info: progress
+│   done = "340/648"
+└   elapsed_min = 21.8
+┌ Info: progress
+│   done = "350/648"
+└   elapsed_min = 22.2
+┌ Info: progress
+│   done = "360/648"
+└   elapsed_min = 22.8
+┌ Info: progress
+│   done = "370/648"
+└   elapsed_min = 23.6
+┌ Info: progress
+│   done = "380/648"
+└   elapsed_min = 24.3
+┌ Info: progress
+│   done = "390/648"
+└   elapsed_min = 25.1
+┌ Info: progress
+│   done = "400/648"
+└   elapsed_min = 25.3
+┌ Info: progress
+│   done = "410/648"
+└   elapsed_min = 26.3
+┌ Info: progress
+│   done = "420/648"
+└   elapsed_min = 26.9
+┌ Info: progress
+│   done = "430/648"
+└   elapsed_min = 27.6
+┌ Info: progress
+│   done = "440/648"
+└   elapsed_min = 28.2
+┌ Info: progress
+│   done = "450/648"
+└   elapsed_min = 28.8
+┌ Info: progress
+│   done = "460/648"
+└   elapsed_min = 29.6
+┌ Info: progress
+│   done = "470/648"
+└   elapsed_min = 29.7
+┌ Info: progress
+│   done = "480/648"
+└   elapsed_min = 30.4
+┌ Info: progress
+│   done = "490/648"
+└   elapsed_min = 31.0
+┌ Info: progress
+│   done = "500/648"
+└   elapsed_min = 31.8
+┌ Info: progress
+│   done = "510/648"
+└   elapsed_min = 32.2
+┌ Info: progress
+│   done = "520/648"
+└   elapsed_min = 33.2
+┌ Info: progress
+│   done = "530/648"
+└   elapsed_min = 33.4
+┌ Info: progress
+│   done = "540/648"
+└   elapsed_min = 34.2
+┌ Info: progress
+│   done = "550/648"
+└   elapsed_min = 34.8
+┌ Info: progress
+│   done = "560/648"
+└   elapsed_min = 35.2
+┌ Info: progress
+│   done = "570/648"
+└   elapsed_min = 35.9
+┌ Info: progress
+│   done = "580/648"
+└   elapsed_min = 37.0
+┌ Info: progress
+│   done = "590/648"
+└   elapsed_min = 37.9
+┌ Info: progress
+│   done = "600/648"
+└   elapsed_min = 38.0
+┌ Info: progress
+│   done = "610/648"
+└   elapsed_min = 38.8
+┌ Info: progress
+│   done = "620/648"
+└   elapsed_min = 39.4
+┌ Info: progress
+│   done = "630/648"
+└   elapsed_min = 40.1
+┌ Info: progress
+│   done = "640/648"
+└   elapsed_min = 41.0
+recordings : 648
+metrics    : corr_dim, sdpr
+M grid     : 64, 256, 1024
+repeats    : 1
+out        : /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/results/weight_families/scaleDep
+threads    : 16
+
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/results/weight_families/scaleDep/values.csv
+elapsed 42.0 min
+### passC END 2026-12-05T19:15:14+02:00
+ALL METRICS DONE 2026-12-05T19:15:14+02:00

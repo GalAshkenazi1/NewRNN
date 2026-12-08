@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""PR, entropy and scale-dependent PR against gain — one figure per alpha, axes locked.
+"""PR, entropy and scale-dependent PR against gain — one figure per series, axes locked.
 
 READ-ONLY on the metric sets under `metrics/results/sweep_1_12/`.
 
     python3 metrics/src/plot_metric_stack.py
     python3 metrics/src/plot_metric_stack.py --sdpr-M 256
+    python3 metrics/src/plot_metric_stack.py --axis family \
+        --values <fullN>/values.csv --values <scaleDep>/values.csv --out-dir <dir>
+
+The SERIES AXIS is alpha by default and `family` for the weight-families corpus; see
+`series_axis.py`. `--values` says where to look for the three metrics when they do not
+sit in the sweep's covPR/entropy/scaleDep subdirectories -- each panel takes its metric
+from whichever of the given files carries it.
 
 The point of stacking them is to see whether they turn at the SAME gain. Each one answers
 "how many dimensions" in a different way -- PR from the covariance spectrum, permutation
@@ -42,6 +49,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "..", "studies", "common"))
 from paths import REPO  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from series_axis import Axis, add_axis_arg, axis_from_args  # noqa: E402
+
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#dddbd6"
 C_AUTO, C_DRIVEN = "#2b6cb0", "#d97706"      # validated pair; see plot_pc_variance.py
 M_AUTO, M_DRIVEN = "o", "^"
@@ -51,19 +61,29 @@ plt.rcParams.update({"font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9.5
                      "axes.edgecolor": INK2})
 
 ROOT = os.path.join(REPO, "metrics", "results", "sweep_1_12")
+AX = Axis("alpha")          # set by main() from --axis
+NUMWORD = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six"}
 LANDMARKS = ("g*_eig", "g*_MLE")
 R_FLOOR = 1e-6      # below this the sdPR radius range is numerical dust
 
 
-def read_quantity(path, metric, quantity, M, extra_ok=None):
-    """-> {(drive, alpha, gain_index, realization): value}, finite values only."""
+def read_quantity(paths, metric, quantity, M, extra_ok=None):
+    """-> {(drive, series, gain_index, realization): value}, finite values only.
+
+    `paths` is one path or several: the sweep keeps each metric in its own directory while
+    the weight-families run keeps five in one values.csv, so the caller names the files and
+    the metric filter below picks out the rows it wants.
+    """
     out, keep = {}, {}
-    with open(path) as fh:
+    for path in ([paths] if isinstance(paths, str) else paths):
+      with open(path) as fh:
         for r in csv.DictReader(fh):
             if r["metric"] != metric or int(float(r["M"])) != M:
                 continue
-            key = (r["drive"], float(r["alpha"]), int(r["gain_index"]),
-                   int(r["realization"]))
+            a = AX.key(r)
+            if a is None:                   # the other corpus; see series_axis.Axis.key
+                continue
+            key = (r["drive"], a, int(r["gain_index"]), int(r["realization"]))
             if extra_ok is not None and r["quantity"] in extra_ok:
                 keep.setdefault(key, {})[r["quantity"]] = float(r["value"])
             if r["quantity"] != quantity:
@@ -81,10 +101,16 @@ def read_quantity(path, metric, quantity, M, extra_ok=None):
 
 
 def rung_order():
-    """Rungs sorted by median g, with their labels. gain_index does not follow gain."""
+    """Rungs sorted by median g, with their labels. gain_index does not follow gain.
+
+    Only this axis's corpus counts: the two have different landmarks, so pooling their g
+    values could order the rungs as neither corpus actually has them.
+    """
     gs = defaultdict(list)
     with open(os.path.join(REPO, "data", "index.csv")) as fh:
         for r in csv.DictReader(fh):
+            if AX.key(r) is None:
+                continue
             gs[(int(r["gain_index"]), r["label"])].append(float(r["g"]))
     order = sorted(gs, key=lambda k: np.median(gs[k]))
     return {k[0]: i for i, k in enumerate(order)}, [k[1] for k in order]
@@ -136,23 +162,29 @@ def main():
     ap.add_argument("--M", type=int, default=3000, help="M for PR and entropy")
     ap.add_argument("--sdpr-M", type=int, default=1024, help="M for the sdPR panel")
     ap.add_argument("--out-dir", default=None)
+    ap.add_argument("--values", action="append", default=None,
+                    help="a values.csv to read all three metrics from; repeatable. "
+                         "default: <root>/{covPR,entropy,scaleDep}/values.csv")
+    add_axis_arg(ap)
     args = ap.parse_args()
 
+    global AX
+    AX = axis_from_args(args)
     rank, labels = rung_order()
     land = [i for i, L in enumerate(labels) if L in LANDMARKS]
 
+    src = args.values or [os.path.join(args.root, d, "values.csv")
+                          for d in ("covPR", "entropy", "scaleDep")]
     panels = [
         ("D  (covariance PR)",
-         read_quantity(os.path.join(args.root, "covPR", "values.csv"),
-                       "pr_cov", "pr", args.M),
+         read_quantity(src, "pr_cov", "pr", args.M),
          True,  "participation ratio of the covariance spectrum, M = %d" % args.M),
         ("permutation entropy",
-         read_quantity(os.path.join(args.root, "entropy", "values.csv"),
-                       "entropy_all", "mpe_mf_1", args.M),
+         read_quantity(src, "entropy_all", "mpe_mf_1", args.M),
          False, "refined-composite MPE at scale 1, normalised to [0,1], M = %d" % args.M),
         (r"$D_{PR}(r_{min})$",
-         read_quantity(os.path.join(args.root, "scaleDep", "values.csv"),
-                       "sdpr", "d_pr_1", args.sdpr_M, extra_ok={"r_max", "collapsed"}),
+         read_quantity(src, "sdpr", "d_pr_1", args.sdpr_M,
+                       extra_ok={"r_max", "collapsed"}),
          True,  "scale-dependent PR at the smallest measured radius, M = %d"
                 % args.sdpr_M),
     ]
@@ -188,18 +220,19 @@ def main():
         axs[-1].set_xlabel("gain rung  (ordinal: each rung is a different g in every "
                            "network)")
 
-        fig.text(0.5, 0.992, r"Three dimensionality measures against gain — $\alpha$ = %g"
-                 % a, ha="center", va="top", fontsize=18, fontweight="bold", color=INK)
-        fig.text(0.5, 0.967, "N = 3000, every realization shown.  axes are identical "
-                             "across all five α figures.",
+        fig.text(0.5, 0.992, "Three dimensionality measures against gain — %s"
+                 % AX.label(a).replace("\n", " "),
+                 ha="center", va="top", fontsize=18, fontweight="bold", color=INK)
+        fig.text(0.5, 0.967, "N = %d, every realization shown.  axes are identical "
+                             "across all %s %s figures."
+                 % (AX.N(), NUMWORD.get(len(alphas), len(alphas)), AX.word),
                  ha="center", va="top", fontsize=10, color=INK2)
         fig.text(0.5, 0.004, "line = median over realizations, bar = interquartile range.  "
                              "dashed lines mark the two landmarks.  dead, frozen and "
                              "dust cells are absent, so a rung can carry fewer than six "
                              "points.", ha="center", fontsize=8.5, color=INK2)
         fig.tight_layout(rect=(0, 0.016, 1, 0.915))
-        out = os.path.join(out_dir, "stack_alpha_%s.png"
-                           % ("%g" % a).replace(".", "p"))
+        out = os.path.join(out_dir, "stack_%s.png" % AX.slug(a))
         fig.savefig(out, dpi=170)
         plt.close(fig)
         print("wrote", out)

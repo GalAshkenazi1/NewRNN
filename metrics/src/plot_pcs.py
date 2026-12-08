@@ -7,6 +7,18 @@ No trajectory is opened here and nothing is simulated.
     python3 metrics/src/plot_pcs.py                         # alpha x gain grid, autonomous
     python3 metrics/src/plot_pcs.py --drive driven
     python3 metrics/src/plot_pcs.py --gains 4,10,14 --pick rank:2
+    python3 metrics/src/plot_pcs.py --axis family --pcs-dir <dir> --classes <csv>
+    python3 metrics/src/plot_pcs.py --axis quad --pcs-dir <levy> --pcs-dir <families> ...
+
+The SERIES AXIS -- the grid ROWS -- is alpha by default, `family` for the weight-families
+corpus, and `quad` for the four paired networks (the two unstructured bases and their
+spatial twins) which spans BOTH corpora; see `series_axis.py`. Everything below is written
+in terms of alpha because that is the corpus it was written for; read "series" for "alpha"
+throughout.
+
+`--pcs-dir` and `--classes` are repeatable, which is what makes `quad` possible: the two
+corpora were projected and measured in separate runs, into separate directories, and a
+row carries the directory it came from so its scores file can be found.
 
 Realizations are NOT numbered 1..6. They are the Q2 unit numbers that survived its
 consistency rules, so alpha=1 carries {2,4,5,6,10,13} and alpha=1.25 carries {3,10,11,12,
@@ -64,6 +76,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "..", "studies", "common"))
 from paths import REPO  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from series_axis import Axis, add_axis_arg, axis_from_args  # noqa: E402
+
 INK, INK2 = "#0b0b0b", "#52514e"
 plt.rcParams.update({
     "font.size": 8, "axes.titlesize": 8.5, "axes.labelsize": 7.5,
@@ -95,33 +110,51 @@ GAIN_SETS = {
 EIG_LABEL = "g*_eig"   # the rung whose g IS that realization's g*_eig
 DEFAULT_CLASSES = os.path.join(REPO, "metrics", "results", "sweep_1_12",
                                "stateClass", "values.csv")
+AX = Axis("alpha")          # set by main() from --axis
 
 
-def load_classes(path):
-    """rec_id -> class_code from the state_class metric table, or {} if it is not there."""
-    if not os.path.exists(path):
-        return {}
+def load_classes(paths):
+    """rec_id -> class_code, unioned over the state_class tables that exist.
+
+    Several, because an axis may span corpora that were measured in separate runs and so
+    wrote separate tables; rec_ids are unique across them, so the union is unambiguous.
+    A missing file is skipped rather than fatal -- the caller falls back to VAR_FLOOR,
+    which still finds the dead recordings, just not the frozen ones."""
     out = {}
-    with open(path) as fh:
-        for r in csv.DictReader(fh):
-            if r["quantity"] == "class_code":
-                out[r["rec_id"]] = int(float(r["value"]))
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        with open(path) as fh:
+            for r in csv.DictReader(fh):
+                if r["quantity"] == "class_code":
+                    out[r["rec_id"]] = int(float(r["value"]))
     return out
 
 
-def load_index(pcs_dir, drive, pick, gains, classes):
+def load_index(pcs_dirs, drive, pick, gains, classes):
     """One realization per alpha, chosen by `pick`.
 
     Returns (rows, {alpha: realization}, {alphas where every candidate was frozen}).
+
+    Several `pcs_dirs` are read and concatenated, because an axis may span corpora that
+    were projected in separate runs. Each row carries the directory it came from in
+    `_dir`, so `panel` can find its scores file without the caller tracking which is
+    which; the series axis then drops whatever does not belong on it.
     """
-    with open(os.path.join(pcs_dir, "pcs_index.csv")) as fh:
-        rows = [r for r in csv.DictReader(fh) if r["drive"] == drive]
+    rows = []
+    for d in pcs_dirs:
+        with open(os.path.join(d, "pcs_index.csv")) as fh:
+            for r in csv.DictReader(fh):
+                if r["drive"] == drive:
+                    r["_dir"] = d
+                    rows.append(r)
     if not rows:
         raise SystemExit("no rows for drive=%s" % drive)
 
+    rows = [r for r in rows if AX.key(r) is not None]   # drop the other corpus
     by_alpha = defaultdict(lambda: defaultdict(list))
     for r in rows:
-        by_alpha[float(r["alpha"])][int(r["realization"])].append(r)
+        by_alpha[AX.key(r)][int(r["realization"])].append(r)
 
     mode, _, arg = pick.partition(":")
     chosen, compromised = {}, set()
@@ -130,13 +163,14 @@ def load_index(pcs_dir, drive, pick, gains, classes):
         if mode == "real":
             want = int(arg)
             if want not in reals:
-                raise SystemExit("alpha %g has no realization %d (has %s)" % (a, want, ids))
+                raise SystemExit("%s has no realization %d (has %s)"
+                                 % (AX.label(a), want, ids))
             chosen[a] = want
         elif mode == "rank":
             k = int(arg or 1)
             if k > len(ids):
-                raise SystemExit("alpha %g has only %d realizations; rank %d is out of range"
-                                 % (a, len(ids), k))
+                raise SystemExit("%s has only %d realizations; rank %d is out of range"
+                                 % (AX.label(a), len(ids), k))
             chosen[a] = ids[k - 1]
         elif mode == "median":
             # Rank by TYPICAL size across the WHOLE ladder, not by any single rung (one
@@ -161,7 +195,7 @@ def load_index(pcs_dir, drive, pick, gains, classes):
                 compromised.add(a)
         else:
             raise SystemExit("--pick must be median, rank:k or real:id (got %r)" % pick)
-    return ([r for r in rows if chosen[float(r["alpha"])] == int(r["realization"])],
+    return ([r for r in rows if chosen[AX.key(r)] == int(r["realization"])],
             chosen, compromised)
 
 
@@ -171,7 +205,11 @@ def pc_var(row, n_pc):
     return sum(float(row["pc%d_var" % i]) for i in range(1, n_pc + 1))
 
 
-def panel(ax, pcs_dir, row, show_axes_label, classes, n_pc=3):
+def panel(ax, row, show_axes_label, classes, n_pc=3):
+    # On a 3D axes, `text` takes (x, y, z, s) -- there is no 2-coordinate overload, so the
+    # axes-fraction annotations below have to go through text2D. Both are flat labels
+    # placed in axes coordinates; neither belongs in the data space.
+    text = ax.text2D if n_pc == 3 else ax.text
     frac = pc_var(row, n_pc)
     total_var = float(row["total_var"])
     # The metric table is authoritative; VAR_FLOOR is the fallback and finds only the dead.
@@ -179,20 +217,20 @@ def panel(ax, pcs_dir, row, show_axes_label, classes, n_pc=3):
     ax.set_title("%s   r%02d\ng = %.3f"
                  % (row["label"], int(row["realization"]), float(row["g"])),
                  fontsize=7.5, pad=16)
-    ax.text(0.5, 1.02, CLASS_NAME[cls] if cls != 2 else "%.1f%% var" % (100 * frac),
-            transform=ax.transAxes, ha="center", va="bottom", fontsize=9.5,
-            fontweight="bold", color=VAR_RED)
+    text(0.5, 1.02, CLASS_NAME[cls] if cls != 2 else "%.1f%% var" % (100 * frac),
+         transform=ax.transAxes, ha="center", va="bottom", fontsize=9.5,
+         fontweight="bold", color=VAR_RED)
     if cls != 2:
-        ax.text(0.5, 0.5, "%s\nvar %.0e" % (CLASS_NAME[cls], total_var),
-                  ha="center", va="center", transform=ax.transAxes,
-                  color="#8a5a2b" if cls == 1 else INK2, fontsize=7)
+        text(0.5, 0.5, "%s\nvar %.0e" % (CLASS_NAME[cls], total_var),
+             ha="center", va="center", transform=ax.transAxes,
+             color="#8a5a2b" if cls == 1 else INK2, fontsize=7)
         ax.set_axis_off()
         return
-    z = np.load(os.path.join(pcs_dir, "scores", row["rec_id"] + ".npz"))
+    z = np.load(os.path.join(row["_dir"], "scores", row["rec_id"] + ".npz"))
     S = z["scores"][:n_pc]
     if frac <= 0 or not np.isfinite(S).all() or S.std() == 0:
-        ax.text(0.5, 0.5, "no variance", ha="center", va="center",
-                transform=ax.transAxes, color=INK2, fontsize=8)
+        text(0.5, 0.5, "no variance", ha="center", va="center",
+             transform=ax.transAxes, color=INK2, fontsize=8)
         ax.set_axis_off()
         return
     t = np.linspace(0, 1, S.shape[1])
@@ -212,33 +250,48 @@ def panel(ax, pcs_dir, row, show_axes_label, classes, n_pc=3):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--pcs-dir", default=DEFAULT_PCS)
+    ap.add_argument("--pcs-dir", action="append", default=None,
+                    help="a pcs/ directory; repeat to draw an axis that spans corpora")
     ap.add_argument("--drive", default="autonomous", choices=["autonomous", "driven"])
     ap.add_argument("--pick", default="median",
                     help="which realization per alpha: median (default), rank:k, or real:id")
-    ap.add_argument("--classes", default=DEFAULT_CLASSES,
-                    help="state_class values.csv; absent = fall back to VAR_FLOOR")
+    ap.add_argument("--classes", action="append", default=None,
+                    help="state_class values.csv; repeatable, one per corpus. "
+                         "absent = fall back to VAR_FLOOR")
     ap.add_argument("--gains", default="ladder",
                     help="a named set (%s) or comma-separated gain_index values"
                          % ", ".join(GAIN_SETS))
     ap.add_argument("--n-pc", type=int, default=3, choices=[2, 3],
                     help="how many components to show and to sum the variance over")
     ap.add_argument("--out", default=None, help="output png (default: <pcs-dir>/figures/)")
+    ap.add_argument("--out-dir", default=None,
+                    help="write the default-named png here instead of <pcs-dir>/figures/")
+    add_axis_arg(ap)
     args = ap.parse_args()
+
+    global AX
+    AX = axis_from_args(args)
+    pcs_dirs = args.pcs_dir or [DEFAULT_PCS]
+    classes_paths = args.classes or [DEFAULT_CLASSES]
 
     if args.gains in GAIN_SETS:
         gains, groups = GAIN_SETS[args.gains]
     else:
         gains, groups = [int(g) for g in args.gains.split(",")], []
-    classes = load_classes(args.classes)
-    rows, chosen, compromised = load_index(args.pcs_dir, args.drive, args.pick,
+    classes = load_classes(classes_paths)
+    rows, chosen, compromised = load_index(pcs_dirs, args.drive, args.pick,
                                            set(gains), classes)
     by = defaultdict(dict)
     for r in rows:
-        by[float(r["alpha"])][int(r["gain_index"])] = r
+        by[AX.key(r)][int(r["gain_index"])] = r
     alphas = sorted(by)
 
     fig = plt.figure(figsize=(2.6 * len(gains), 2.75 * len(alphas) + 0.6))
+    # Header and footer as a fixed band of INCHES: the grid grows a row per series, and
+    # fractions tuned on the five-alpha figure land on the panels when there are three.
+    H = fig.get_figheight()
+    ftop = lambda inches: 1.0 - inches / H
+    fbot = lambda inches: inches / H
     axes = []
     for i, a in enumerate(alphas):
         row_axes = []
@@ -250,46 +303,57 @@ def main():
             if r is None:
                 ax.set_axis_off()
                 continue
-            panel(ax, args.pcs_dir, r, (i == len(alphas) - 1 and j == 0),
-                  classes, args.n_pc)
+            panel(ax, r, (i == len(alphas) - 1 and j == 0), classes, args.n_pc)
             if j == 0:
                 (ax.text2D if args.n_pc == 3 else ax.text)(
-                    -0.18, 0.5, r"$\alpha$ = %g" % a, transform=ax.transAxes,
-                    rotation=90, va="center", fontsize=11)
+                    -0.18, 0.5, AX.label(a), transform=ax.transAxes,
+                    rotation=90, va="center",
+                    fontsize=11 if AX.kind == "alpha" else 9.5,
+                    # A family name is long and sideways; centering it on the row keeps
+                    # it from running past the grid. An alpha label is three characters
+                    # and is left as it was.
+                    **({} if AX.kind == "alpha" else {"ha": "center"}))
         axes.append(row_axes)
 
-    top = 0.945 if not groups else 0.900
-    fig.text(0.5, 0.985, "First %s PCs of the trajectory — %s, N = 3000"
-             % ("two" if args.n_pc == 2 else "three", args.drive.upper()), ha="center", va="top", fontsize=17,
+    top = ftop(0.78925 if not groups else 1.435)
+    fig.text(0.5, ftop(0.21525), "First %s PCs of the trajectory — %s, N = %s"
+             % ("two" if args.n_pc == 2 else "three", args.drive.upper(), AX.n_text),
+             ha="center", va="top", fontsize=17,
              fontweight="bold", color=INK)
-    fig.text(0.5, 0.958, "pick: %s   (%s)"
-             % (args.pick, ", ".join("α=%g→r%d%s"
-                                     % (a, chosen[a], "*" if a in compromised else "")
-                                     for a in alphas)),
+    fig.text(0.5, ftop(0.6027), "pick: %s   (%s)"
+             % (args.pick, ", ".join(
+                 ("α=%g→r%d%s" % (a, chosen[a], "*" if a in compromised else ""))
+                 if AX.kind == "alpha" else
+                 ("%s→r%d%s" % (AX.tick(a).replace("\n", " "), chosen[a],
+                                "*" if a in compromised else ""))
+                 for a in alphas)),
              ha="center", va="top", fontsize=9, color=INK2)
-    fig.text(0.5, 0.004, "color: time, early to late. the bold red %% is the variance these "
+    fig.text(0.5, fbot(0.0574), "color: time, early to late. the bold red %% is the variance these "
                          + ("two" if args.n_pc == 2 else "three") + " PCs hold — read it "
                          "before reading the shape. "
                          "'dead' = relaxed to x=0; 'frozen' = stopped at a non-zero fixed "
                          "point. neither has a shape to draw.",
              ha="center", fontsize=7.5, color=INK2)
-    fig.tight_layout(rect=(0.02, 0.022, 1, top), h_pad=2.6, w_pad=1.2)
+    fig.tight_layout(rect=(0.02, fbot(0.3157), 1, top), h_pad=2.6, w_pad=1.2)
 
     # Group headers go on AFTER tight_layout, because they are positioned from where the
     # columns actually ended up rather than from where the grid was asked to put them.
     for name, c0, c1 in groups:
         xs = [axes[0][c].get_position() for c in range(c0, c1)]
         x0, x1 = min(p.x0 for p in xs), max(p.x1 for p in xs)
-        # +0.052 clears the two-line column title and the bold red variance line that sit
-        # between the axes top and here; anchoring to p.y1 alone lands on top of them.
-        y = max(p.y1 for p in xs) + 0.052
-        fig.text((x0 + x1) / 2, y + 0.008, name, ha="center", va="bottom",
+        # 0.7462 inches clears the two-line column title and the bold red variance line
+        # that sit between the axes top and here; anchoring to p.y1 alone lands on top of
+        # them. In inches, not a figure fraction: the same gap is needed whatever the
+        # grid's height, and a fraction tuned on five rows lands ON the titles at three.
+        y = max(p.y1 for p in xs) + 0.7462 / H
+        fig.text((x0 + x1) / 2, y + 0.1148 / H, name, ha="center", va="bottom",
                  fontsize=14, fontweight="bold", color=INK)
         fig.lines.append(plt.Line2D([x0, x1], [y, y], transform=fig.transFigure,
                                     color=INK, linewidth=1.4))
 
     sub = "%dPC" % args.n_pc   # figures/2PC/ and figures/3PC/, symmetric
-    out = args.out or os.path.join(args.pcs_dir, "figures", sub,
+    out = args.out or os.path.join(args.out_dir or
+                                   os.path.join(pcs_dirs[-1], "figures", sub),
                                    "pc%d_%s_%s_%s.png" % (args.n_pc,
                                       args.drive, args.pick.replace(":", ""),
                                       args.gains if args.gains in GAIN_SETS else "custom"))

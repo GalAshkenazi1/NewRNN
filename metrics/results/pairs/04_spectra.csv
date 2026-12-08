@@ -1,0 +1,5 @@
+pair,which,series,tag,rho,frac_inside_half,lead_im_over_rho
+gauss,ctrl,levy_2p00,levy_2p00_r01,1.4361147520123485,0.25766666666666665,0.6138431603729807
+gauss,spat,gauss_spatial,gauss_plus_spatial_0p05_r06,1.305969337280649,0.4333884297520661,0.03533247742217328
+lognorm,ctrl,lognormal,lognormal_1p00_r01,1.0150775327904238,0.25752066115702477,0.9681790415273547
+lognorm,spat,lognormal_spatial,lognormal_plus_spatial_0p05_r06,1.320683818907713,0.4456198347107438,0.0

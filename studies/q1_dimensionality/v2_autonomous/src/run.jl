@@ -41,6 +41,12 @@ function parse_cli(argv = ARGS)
         "--n-realizations"; arg_type = Int;     default = nothing
         "--n-repeats";      arg_type = Int;     default = nothing; help = "index permutations per realization"
         "--m-values";       arg_type = String;  default = nothing; help = "comma-separated, ascending"
+        # weight family (src/weight_families.jl). --alphas carries this family's shape
+        # parameter: alpha for levy, sigma for lognormal, lambda for the spatial sums.
+        "--family";         arg_type = String;  default = nothing; help = "levy|gauss|lognormal|gauss_plus_spatial|lognormal_plus_spatial"
+        "--family-side";    arg_type = Int;     default = nothing; help = "spatial sums: sheet side, side^2 must equal N"
+        "--family-lambda";  arg_type = Float64; default = nothing; help = "spatial sums: exp(-r/lambda) decay length"
+        "--family-sigma";   arg_type = Float64; default = nothing; help = "lognormal_plus_spatial: the tail, held fixed"
         # drive / sampling
         "--autonomous";     action = :store_true; help = "no input at all (the default here)"
         "--driven";         action = :store_true; help = "v1's white-noise drive, as a control"
@@ -81,6 +87,8 @@ const FLAG_TO_FIELD = Dict(
     "svca-block-len" => :svca_block_len, "svca-split-rounds" => :svca_n_split_rounds,
     "q2-run-dir" => :q2_run_dir, "q2-v3-run-dir" => :q2_v3_run_dir,
     "master-seed" => :master_seed, "x0-scale" => :x0_scale,
+    "family" => :family, "family-side" => :family_side,
+    "family-lambda" => :family_lambda, "family-sigma" => :family_sigma,
     "extra-chaotic" => :extra_chaotic_factors,
 )
 
@@ -119,6 +127,17 @@ function main(argv = ARGS)
     cfg = build_config(a)
     validate(cfg)
 
+    # The family and what `alphas` means under it, stated before anything runs: a sweep
+    # pointed at the wrong family records networks whose landmarks were never measured, and
+    # nothing downstream would notice.
+    pname = cfg.family == "levy" ? "alpha" : cfg.family == "lognormal" ? "sigma" :
+            cfg.family == "gauss" ? "(none)" : "lambda"
+    print("family: ", cfg.family, "   ", pname, ": ", cfg.alphas)
+    is_spatial_family(cfg.family) &&
+        print("   sheet=", cfg.family_side, "x", cfg.family_side,
+              " lambda=", cfg.family_lambda, "  (alphas above are the mixing weight c)")
+    cfg.family == "lognormal_plus_spatial" && print("   sigma(fixed)=", cfg.family_sigma)
+    println()
     println("alphas: ", cfg.alphas, "   N=", cfg.N, "   realizations=", cfg.n_realizations)
     println("gains/realization: ", n_gains(cfg), "   units: ",
             length(cfg.alphas) * cfg.n_realizations * n_gains(cfg))

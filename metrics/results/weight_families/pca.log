@@ -1,0 +1,23 @@
+┌ Info: progress
+│   done = "100/648"
+└   elapsed_min = 0.6
+┌ Info: progress
+│   done = "200/648"
+└   elapsed_min = 1.0
+┌ Info: progress
+│   done = "300/648"
+└   elapsed_min = 1.6
+┌ Info: progress
+│   done = "400/648"
+└   elapsed_min = 2.1
+┌ Info: progress
+│   done = "500/648"
+└   elapsed_min = 2.7
+┌ Info: progress
+│   done = "600/648"
+└   elapsed_min = 3.2
+recordings : 648
+out        : /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/results/weight_families/pcs
+stride     : 1   n_pc: 3
+threads    : 10
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/results/weight_families/pcs/pcs_index.csv  (3.5 min)

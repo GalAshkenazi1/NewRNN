@@ -5,6 +5,10 @@ READ-ONLY on `metrics/results/sweep_1_12/scaleDep/values.csv`.
 
     python3 metrics/src/plot_scale_dep.py metrics/results/sweep_1_12/scaleDep
     python3 metrics/src/plot_scale_dep.py <set> --metric corr_dim
+    python3 metrics/src/plot_scale_dep.py <set> --axis family --out-dir <dir>
+
+The SERIES AXIS -- the panel ROWS -- is alpha by default and `family` for the
+weight-families corpus; see `series_axis.py`.
 
 These cannot be drawn like the scalar metrics, and the reason is the whole point of them:
 each one returns a CURVE over radius, not a number. A row of the table is D at one radius,
@@ -15,7 +19,7 @@ the grid log-spaced between them:
 
 THE RADII ARE NOT SHARED BETWEEN RECORDINGS. r_min and r_max are properties of the point
 cloud -- the largest nearest-neighbour distance and the diameter -- so two realizations of
-the same (alpha, gain) are measured at different radii and the k-th column of one is not
+the same (series, gain) are measured at different radii and the k-th column of one is not
 comparable to the k-th column of the other. Medians across realizations are therefore taken
 after interpolating every curve onto a common log-radius grid, over the range all of them
 actually cover. Outside that overlap nothing is drawn rather than extrapolated.
@@ -48,6 +52,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "..", "studies", "common"))
 from paths import REPO  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from series_axis import Axis, add_axis_arg, axis_from_args  # noqa: E402
+
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#dddbd6"
 plt.rcParams.update({"font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9,
                      "text.color": INK, "figure.facecolor": "white",
@@ -56,6 +63,8 @@ plt.rcParams.update({"font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9,
 # Below this diameter the point cloud is numerical dust, not a trajectory. Same reasoning
 # as VAR_FLOOR elsewhere: the corpus has nothing between 1e-100 and 1e-3.
 R_FLOOR = 1e-6
+
+AX = Axis("alpha")          # set by main() from --axis
 
 SPEC = {
     "sdpr":     dict(value="d_pr", n_r=16, ylab="$D_{PR}(r)$  (scale-dependent PR)"),
@@ -72,7 +81,7 @@ RUNG_COLOR = {3: "#9ecae1", 4: "#4292c6", 5: "#08519c",
 
 
 def load(set_dir, metric):
-    """-> rows keyed (drive, alpha, M, gain_index) -> list of (r_array, D_array)."""
+    """-> rows keyed (drive, series, M, gain_index) -> list of (r_array, D_array)."""
     spec = SPEC[metric]
     cells = defaultdict(dict)
     meta = {}
@@ -80,9 +89,12 @@ def load(set_dir, metric):
         for r in csv.DictReader(fh):
             if r["metric"] != metric:
                 continue
+            a = AX.key(r)
+            if a is None:               # the other corpus; see series_axis.Axis.key
+                continue
             key = (r["rec_id"], int(float(r["M"])))
             cells[key][r["quantity"]] = float(r["value"])
-            meta[key] = (r["drive"], float(r["alpha"]), int(r["gain_index"]),
+            meta[key] = (r["drive"], a, int(r["gain_index"]),
                          r["label"], int(r["realization"]))
 
     out, n_dust, n_collapsed = defaultdict(list), 0, 0
@@ -162,8 +174,9 @@ def figure(data, metric, drive, out, n_collapsed, n_dust):
                 ax.set_title("M = %d" % M, fontsize=11, fontweight="bold")
             if j == 0:
                 ax.set_ylabel(spec["ylab"])
-                ax.text(0.02, 0.93, r"$\alpha$ = %g" % a, transform=ax.transAxes,
-                        fontsize=12, fontweight="bold", va="top")
+                ax.text(0.02, 0.93, AX.label(a), transform=ax.transAxes,
+                        fontsize=12 if AX.kind == "alpha" else 10,
+                        fontweight="bold", va="top")
             if i == len(alphas) - 1:
                 ax.set_xlabel("radius  r")
 
@@ -178,22 +191,30 @@ def figure(data, metric, drive, out, n_collapsed, n_dust):
         axs[0][0].set_ylim(max(np.percentile(allm, 0.5) * 0.7, 1e-2),
                            np.percentile(allm, 99.5) * 1.5)
 
+    # The header is a fixed band of INCHES, not a fixed fraction of the figure. The
+    # figure grows a row per series, so fractions tuned on the five-alpha figure put the
+    # title, the subtitle and the legend on top of one another on a three-family one.
+    H = fig.get_figheight()
+    top = lambda inches: 1.0 - inches / H
+    bot = lambda inches: inches / H
+
     handles = [plt.Line2D([], [], color=RUNG_COLOR[gi], linewidth=2.1,
                           label=label_of.get(gi, str(gi))) for gi in RUNGS if gi in label_of]
-    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, 0.945),
+    fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.5, top(0.7425)),
                ncol=len(handles), frameon=False, fontsize=10, columnspacing=1.8)
 
-    fig.text(0.5, 0.982, "%s — %s, N = 3000"
-             % (spec["ylab"].split("  ")[-1].strip("()"), drive.upper()),
+    fig.text(0.5, top(0.243), "%s — %s, N = %d"
+             % (spec["ylab"].split("  ")[-1].strip("()"), drive.upper(), AX.N()),
              ha="center", va="top", fontsize=17, fontweight="bold", color=INK)
-    fig.text(0.5, 0.958, "thick = median over realizations on a shared log-r grid, "
-                         "thin = the individual realizations",
+    fig.text(0.5, top(0.567), "thick = median over realizations on a shared log-r grid, "
+                              "thin = the individual realizations",
              ha="center", va="top", fontsize=9.5, color=INK2)
-    fig.text(0.5, 0.004, "columns are the subsample size M; the radius axis is absolute and "
-                         "is NOT shared between recordings — r_min and r_max are properties "
-                         "of each point cloud.   %d collapsed and %d dust cells dropped."
-             % (n_collapsed, n_dust), ha="center", fontsize=8.5, color=INK2)
-    fig.tight_layout(rect=(0, 0.016, 1, 0.925))
+    fig.text(0.5, bot(0.054), "columns are the subsample size M; the radius axis is absolute "
+                         "and is NOT shared between recordings — r_min and r_max are "
+                         "properties of each point cloud.   %d collapsed and %d dust cells "
+                         "dropped." % (n_collapsed, n_dust),
+             ha="center", fontsize=8.5, color=INK2)
+    fig.tight_layout(rect=(0, bot(0.216), 1, top(1.0125)))
     fig.savefig(out, dpi=170)
     print("wrote", out)
 
@@ -204,14 +225,19 @@ def main():
     ap.add_argument("set_dir", nargs="?",
                     default=os.path.join(REPO, "metrics/results/sweep_1_12/scaleDep"))
     ap.add_argument("--metric", choices=sorted(SPEC) + ["both"], default="both")
+    ap.add_argument("--out-dir", default=None,
+                    help="write here instead of <set>/figures/")
+    add_axis_arg(ap)
     args = ap.parse_args()
 
-    out_dir = os.path.join(args.set_dir, "figures")
+    global AX
+    AX = axis_from_args(args)
+    out_dir = args.out_dir or os.path.join(args.set_dir, "figures")
     os.makedirs(out_dir, exist_ok=True)
     for metric in (sorted(SPEC) if args.metric == "both" else [args.metric]):
         data, n_coll, n_dust = load(args.set_dir, metric)
-        print("%s: %d (drive,alpha,M,rung) cells, %d collapsed, %d dust"
-              % (metric, len(data), n_coll, n_dust))
+        print("%s: %d (drive,%s,M,rung) cells, %d collapsed, %d dust"
+              % (metric, len(data), AX.kind, n_coll, n_dust))
         for drive in ("autonomous", "driven"):
             figure(data, metric, drive, os.path.join(out_dir, "%s_%s.png" % (metric, drive)),
                    n_coll, n_dust)

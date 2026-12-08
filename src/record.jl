@@ -18,6 +18,7 @@ using NPZ, CSV, DataFrames, Dates, SHA, Printf, JSON
 export recording_id, recording_dir, set_data_root!, recording_relpath, drive_token,
        write_recording, read_recording, read_recording_config,
        append_index!, read_index, select_recordings, data_root, RECORD_INDEX_COLUMNS,
+       family_token,
        record_eltype, set_record_eltype!
 
 const RECORD_INDEX_COLUMNS = [
@@ -26,7 +27,7 @@ const RECORD_INDEX_COLUMNS = [
     # geometry
     :N, :T_rec, :stride, :warmup_T, :total_T,
     # the network
-    :alpha, :realization, :seed, :rho_W0,
+    :family, :family_param, :alpha, :realization, :seed, :rho_W0,
     # where on the gain axis
     :gain_index, :g, :label, :u, :g_star_eig, :g_star_mle,
     # how it was driven
@@ -60,7 +61,10 @@ set_record_eltype!(T::Type{<:AbstractFloat}) = (_RECORD_ELTYPE[] = T)
 # -------------------------------------------------------------------------------------
 # The layout. A recording is addressed by WHAT IT IS, not by which run produced it:
 #
-#   data/<drive>/alpha_<a>/gain_<ii>_<label>/realization_<rr>/{trajectory.npz, config.json}
+#   data/<drive>/<family>/gain_<ii>_<label>/realization_<rr>/{trajectory.npz, config.json}
+#
+# where <family> is `alpha_<a>` for the symmetric alpha-stable corpus and `<law>_<param>`
+# for the weight families added 2026-12-03 (src/weight_families.jl), e.g. `lognormal_1p00`.
 #
 # Two consequences worth stating, because they are the reason for this shape rather than a
 # flat store:
@@ -104,6 +108,25 @@ drive_token(drive) = begin
 end
 
 alpha_token(alpha::Real)       = "alpha_" * _num_token(alpha)
+
+"""
+    family_token(family, alpha, family_param) -> String
+
+The second path level: which weight law this recording's network was drawn from.
+
+`levy` keeps `alpha_1p00`, unchanged, so the alpha-stable corpus already on disk does not
+move. Every other family is named by its law and its one shape parameter -- sigma for
+`lognormal`, lambda for the spatial sums -- e.g. `lognormal_1p00`.
+
+The family has to be in the PATH and not only in the index: `_IDENTITY_KEYS` deliberately
+omits it because the path is supposed to separate recordings, so two families sharing a
+(drive, rung, realization) would otherwise be read as the same recording.
+"""
+function family_token(family, alpha, family_param)
+    f = lowercase(string(family))
+    f == "levy" && return alpha_token(alpha)
+    return _slug(f) * "_" * _num_token(family_param)
+end
 gain_token(gi::Integer, label) = @sprintf("gain_%02d_%s", gi, _slug(label))
 realization_token(r::Integer)  = @sprintf("realization_%02d", r)
 
@@ -112,8 +135,9 @@ realization_token(r::Integer)  = @sprintf("realization_%02d", r)
 
 The directory one recording lives in. Everything in it belongs to that recording.
 """
-recording_dir(; drive, alpha, gain_index, label, realization, root = data_root()) =
-    joinpath(root, drive_token(drive), alpha_token(alpha),
+recording_dir(; drive, alpha, gain_index, label, realization, root = data_root(),
+              family = "levy", family_param = NaN) =
+    joinpath(root, drive_token(drive), family_token(family, alpha, family_param),
              gain_token(gain_index, label), realization_token(realization))
 
 "The recording's path relative to the data root -- what `index.csv` stores."
@@ -130,9 +154,12 @@ the permutation seeding, where a full path would be unwieldy -- and readable, be
 names appear in error messages and figure captions, where an opaque hash costs more than it
 saves. The path is the address; this is the name.
 """
-recording_id(; drive, alpha, gain_index, realization) =
-    @sprintf("%s_a%s_g%02d_r%02d", drive_token(drive), _num_token(alpha),
-             gain_index, realization)
+function recording_id(; drive, alpha, gain_index, realization,
+                      family = "levy", family_param = NaN)
+    tag = lowercase(string(family)) == "levy" ? "a" * _num_token(alpha) :
+          family_token(family, alpha, family_param)
+    return @sprintf("%s_%s_g%02d_r%02d", drive_token(drive), tag, gain_index, realization)
+end
 
 # Changing any of these means the recording is a different measurement, so finding one of
 # them already on disk with a different value is a collision, not a re-run.
@@ -172,9 +199,15 @@ function write_recording(X::AbstractMatrix, x0::AbstractVector;
         haskey(meta, k) || throw(ArgumentError("meta needs $k to place the recording"))
     end
 
+    # Defaulted rather than required, so every call site that predates weight families
+    # keeps working and keeps writing to exactly the path it wrote to before.
+    family = get(meta, :family, "levy")
+    family_param = get(meta, :family_param, NaN)
+
     dir = recording_dir(; drive = meta.drive, alpha = meta.alpha,
                         gain_index = meta.gain_index, label = meta.label,
-                        realization = meta.realization, root = root)
+                        realization = meta.realization, root = root,
+                        family = family, family_param = family_param)
     cfg_path = joinpath(dir, RECORDING_CONFIG)
     npz_path = joinpath(dir, TRAJECTORY_FILE)
 
@@ -209,7 +242,9 @@ function write_recording(X::AbstractMatrix, x0::AbstractVector;
 
     row = merge((rec_id = recording_id(; drive = meta.drive, alpha = meta.alpha,
                                        gain_index = meta.gain_index,
-                                       realization = meta.realization),
+                                       realization = meta.realization,
+                                       family = family, family_param = family_param),
+                 family = string(family), family_param = family_param,
                  drive = drive_token(meta.drive),
                  path = relpath(npz_path, root),
                  sha256 = digest, bytes = bytes, dtype = string(store_eltype),

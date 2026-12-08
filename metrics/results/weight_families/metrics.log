@@ -1,0 +1,344 @@
+### fullN group START 2026-12-05T15:16:00+02:00
+
+[817566] signal 15: Terminated
+in expression starting at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:252
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_parallel_gc_threadfun at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3640
+unknown function (ip: 0x703e8049cb63) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: 0x703e80529e8b) at /lib/x86_64-linux-gnu/libc.so.6
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268
+jl_safepoint_start_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:203
+ijl_gc_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3433
+maybe_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:351 [inlined]
+ijl_gc_managed_malloc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3825
+jl_alloc_genericmemory_unchecked at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/genericmemory.c:38
+GenericMemory at ./boot.jl:588 [inlined]
+Array at ./boot.jl:647 [inlined]
+Array at ./boot.jl:660 [inlined]
+similar at ./array.jl:377 [inlined]
+similar at ./abstractarray.jl:822 [inlined]
+getindex at ./array.jl:937 [inlined]
+coarse_grain at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:83
+#compute_multiscale_permutation_entropy#66 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:370
+compute_multiscale_permutation_entropy at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:332 [inlined]
+#compute_entropy_metrics#72 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:643
+compute_entropy_metrics at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:625 [inlined]
+#33 at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/registry.jl:164
+unknown function (ip: 0x703ddc7167f3) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:221 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268 [inlined]
+jl_set_gc_and_wait at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:247
+segv_handler at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/signals-unix.c:413 [inlined]
+segv_handler at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/signals-unix.c:399
+unknown function (ip: 0x703e8044532f) at /lib/x86_64-linux-gnu/libc.so.6
+_unsafe_getindex at ./multidimensional.jl:965
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_gc_wait_for_the_world at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:155
+ijl_gc_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3459
+maybe_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:351 [inlined]
+ijl_gc_managed_malloc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3825
+jl_alloc_genericmemory_unchecked at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/genericmemory.c:38
+GenericMemory at ./boot.jl:588 [inlined]
+Array at ./boot.jl:647 [inlined]
+Array at ./boot.jl:660 [inlined]
+similar at ./array.jl:377 [inlined]
+similar at ./abstractarray.jl:822 [inlined]
+getindex at ./array.jl:937 [inlined]
+coarse_grain at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:83
+#compute_pe_diversity#68 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:461
+compute_pe_diversity at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:440 [inlined]
+#compute_entropy_metrics#72 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:644
+compute_entropy_metrics at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:625 [inlined]
+#33 at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/registry.jl:164
+unknown function (ip: 0x703ddc7167f3) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:221 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268
+jl_safepoint_start_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:203
+ijl_gc_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3433
+maybe_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:351 [inlined]
+jl_gc_small_alloc_inner at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:727 [inlined]
+ijl_gc_small_alloc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:776
+reshape at ./reshapedarray.jl:50 [inlined]
+reshape at ./reshapedarray.jl:130 [inlined]
+vec at ./abstractarraymath.jl:41 [inlined]
+coarse_grain at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:86
+#compute_pe_diversity#68 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:461
+compute_pe_diversity at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:440 [inlined]
+#compute_entropy_metrics#72 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:644
+compute_entropy_metrics at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:625 [inlined]
+#33 at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/registry.jl:164
+unknown function (ip: 0x703ddc7167f3) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:221 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268 [inlined]
+jl_set_gc_and_wait at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:247
+segv_handler at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/signals-unix.c:413 [inlined]
+segv_handler at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/signals-unix.c:399
+unknown function (ip: 0x703e8044532f) at /lib/x86_64-linux-gnu/libc.so.6
+coarse_grain at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:82
+unknown function (ip: (nil)) at (unknown file)
+muladd at ./float.jl:500 [inlined]
+macro expansion at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:1067 [inlined]
+macro expansion at ./simdloop.jl:77 [inlined]
+_generic_matmatmul_generic! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:1066
+__generic_matmatmul! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:1024 [inlined]
+_generic_matmatmul! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:1019
+generic_matmatmul! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:1009 [inlined]
+generic_matmatmul_wrapper! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:343 [inlined]
+_mul! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:328 [inlined]
+mul! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:297 [inlined]
+mul! at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:265 [inlined]
+mul at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:118 [inlined]
+* at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/usr/share/julia/stdlib/v1.12/LinearAlgebra/src/matmul.jl:114 [inlined]
+#compute_svca_spectrum#41 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/svca.jl:108
+compute_svca_spectrum at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/svca.jl:67 [inlined]
+#21 at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/registry.jl:121
+unknown function (ip: 0x703ddc709ab8) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:221 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268
+jl_safepoint_start_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:203
+ijl_gc_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3433
+maybe_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:351 [inlined]
+jl_gc_small_alloc_inner at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:727 [inlined]
+jl_gc_small_alloc_noinline at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:785 [inlined]
+jl_gc_alloc_ at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:799
+jl_alloc_genericmemory_unchecked at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/genericmemory.c:41
+GenericMemory at ./boot.jl:588 [inlined]
+new_as_memoryref at ./boot.jl:604 [inlined]
+Array at ./boot.jl:651 [inlined]
+Array at ./boot.jl:661 [inlined]
+Array at ./boot.jl:668 [inlined]
+_npzreadarray at /home/gal-ashkenazi/.julia/packages/NPZ/UCofn/src/NPZ.jl:213
+unknown function (ip: 0x703e101df3e6) at (unknown file)
+npzreadarray at /home/gal-ashkenazi/.julia/packages/NPZ/UCofn/src/NPZ.jl:225
+#npzread##2 at ./none (unknown line)
+iterate at ./generator.jl:48 [inlined]
+grow_to! at ./abstractdict.jl:595
+dict_with_eltype at ./abstractdict.jl:649 [inlined]
+Dict at ./dict.jl:117 [inlined]
+npzread at /home/gal-ashkenazi/.julia/packages/NPZ/UCofn/src/NPZ.jl:292 [inlined]
+npzread at /home/gal-ashkenazi/.julia/packages/NPZ/UCofn/src/NPZ.jl:292 [inlined]
+npzread at /home/gal-ashkenazi/.julia/packages/NPZ/UCofn/src/NPZ.jl:276
+unknown function (ip: 0x703e101d9ec2) at (unknown file)
+#read_recording#114 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/record.jl:281
+read_recording at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/record.jl:275
+unknown function (ip: 0x703e101d612b) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:196 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268
+jl_safepoint_start_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:203
+ijl_gc_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3433
+maybe_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:351 [inlined]
+ijl_gc_managed_malloc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3825
+jl_alloc_genericmemory_unchecked at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/genericmemory.c:38
+GenericMemory at ./boot.jl:588 [inlined]
+Array at ./boot.jl:647 [inlined]
+Array at ./boot.jl:660 [inlined]
+similar at ./array.jl:377 [inlined]
+similar at ./abstractarray.jl:822 [inlined]
+getindex at ./array.jl:937 [inlined]
+coarse_grain at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:83
+#compute_multiscale_permutation_entropy#66 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:370
+compute_multiscale_permutation_entropy at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:332 [inlined]
+#compute_entropy_metrics#72 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:643
+compute_entropy_metrics at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:625 [inlined]
+#33 at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/registry.jl:164
+unknown function (ip: 0x703ddc7167f3) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:221 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268
+jl_safepoint_start_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:203
+ijl_gc_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:3433
+maybe_collect at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:351 [inlined]
+jl_gc_small_alloc_inner at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:727 [inlined]
+ijl_gc_small_alloc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/gc-stock.c:776
+reshape at ./reshapedarray.jl:50 [inlined]
+reshape at ./reshapedarray.jl:133 [inlined]
+reshape at ./reshapedarray.jl:132 [inlined]
+coarse_grain at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:85
+#compute_multiscale_permutation_entropy#66 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:379
+compute_multiscale_permutation_entropy at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:332 [inlined]
+#compute_entropy_metrics#72 at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:643
+compute_entropy_metrics at /home/gal-ashkenazi/code/RNN Research/NewRNN/src/analysis/entropy.jl:625 [inlined]
+#33 at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/registry.jl:164
+unknown function (ip: 0x703ddc7167f3) at (unknown file)
+macro expansion at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:221 [inlined]
+#main##12 at ./threadingconstructs.jl:279
+#main##10 at ./threadingconstructs.jl:246 [inlined]
+#threading_run##0 at ./threadingconstructs.jl:178
+unknown function (ip: 0x703e101c6743) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+start_task at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/task.c:1252
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+jl_safepoint_wait_gc at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:268 [inlined]
+jl_set_gc_and_wait at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/safepoint.c:247
+segv_handler at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/signals-unix.c:413 [inlined]
+segv_handler at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/signals-unix.c:399
+unknown function (ip: 0x703e8044532f) at /lib/x86_64-linux-gnu/libc.so.6
+copyto! at ./abstractarray.jl:1063
+unknown function (ip: (nil)) at (unknown file)
+unknown function (ip: 0x703e80498e2f) at /lib/x86_64-linux-gnu/libc.so.6
+pthread_cond_wait at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+uv_cond_wait at /workspace/srcdir/libuv/src/unix/thread.c:822
+ijl_task_get_next at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/scheduler.c:523
+poptask at ./task.jl:1216
+wait at ./task.jl:1228
+#wait#398 at ./condition.jl:141
+wait at ./condition.jl:136 [inlined]
+_wait at ./task.jl:312
+threading_run at ./threadingconstructs.jl:192
+unknown function (ip: 0x703e101c257c) at (unknown file)
+macro expansion at ./threadingconstructs.jl:216 [inlined]
+main at /home/gal-ashkenazi/code/RNN Research/NewRNN/metrics/src/run_metrics.jl:192
+unknown function (ip: 0x703e101372bf) at (unknown file)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+do_call at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/interpreter.c:123
+eval_value at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/interpreter.c:243
+eval_stmt_value at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/interpreter.c:194 [inlined]
+eval_body at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/interpreter.c:707
+jl_interpret_toplevel_thunk at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/interpreter.c:898
+jl_toplevel_eval_flex at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/toplevel.c:1035
+jl_toplevel_eval_flex at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/toplevel.c:975
+ijl_toplevel_eval at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/toplevel.c:1047
+ijl_toplevel_eval_in at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/toplevel.c:1092
+eval at ./boot.jl:489
+include_string at ./loading.jl:2874
+_include at ./loading.jl:2934
+include at ./Base.jl:306
+exec_options at ./client.jl:317
+_start at ./client.jl:550
+jfptr__start_63319.1 at /home/gal-ashkenazi/.julia/juliaup/julia-1.12.6+0.x64.linux.gnu/lib/julia/sys.so (unknown line)
+jl_apply at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/julia.h:2391 [inlined]
+true_main at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/jlapi.c:971
+jl_repl_entrypoint at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/src/jlapi.c:1139
+main at /cache/build/builder-amdci5-4/julialang/julia-release-1-dot-12/cli/loader_exe.c:58
+unknown function (ip: 0x703e8042a1c9) at /lib/x86_64-linux-gnu/libc.so.6
+__libc_start_main at /lib/x86_64-linux-gnu/libc.so.6 (unknown line)
+unknown function (ip: 0x4010b8) at /workspace/srcdir/glibc-2.17/csu/../sysdeps/x86_64/start.S
+unknown function (ip: (nil)) at (unknown file)
+Allocations: 114391050 (Pool: 114390184; Big: 866); GC: 1649

@@ -11,8 +11,13 @@ READ-ONLY. Every number comes from `<set>/values.csv` plus `data/index.csv`; not
 simulated and no trajectory is opened.
 
     python3 metrics/src/plot_pr.py metrics/results/sweep_1_12/covPR [--metric pr_cov] [--M 3000]
+    python3 metrics/src/plot_pr.py <set> --axis family --out-dir <dir>
 
-Figures land in `<set>/figures/`.
+Figures land in `<set>/figures/`, or in `--out-dir`.
+
+The SERIES AXIS is alpha by default and `family` for the weight-families corpus; see
+`series_axis.py`. Everything else -- the bands, the rungs, the NaN table -- is the same
+figure either way, which is the point: the two corpora are meant to be read side by side.
 
 Why the index join
 ------------------
@@ -49,6 +54,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "..", "studies", "common"))
 from paths import DATA  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from series_axis import Axis, add_axis_arg, axis_from_args  # noqa: E402
+
 # ---- style (matches studies/s6_dm_hyperbola) ----
 INK = "#0b0b0b"
 INK2 = "#52514e"
@@ -66,6 +74,10 @@ plt.rcParams.update({
 
 MLE_RUNG_LABEL = "g*_MLE"       # the rung whose gain IS the landmark (gain_index 10)
 EIG_RUNG_LABEL = "g*_eig"       # likewise (gain_index 4)
+
+# Set by main() from --axis. Module-level for the same reason as YLABEL: five figure
+# functions need it and threading it through five signatures buys nothing.
+AX = Axis("alpha")
 
 
 def log(*a):
@@ -97,9 +109,13 @@ def load(set_dir, metric, M, quantity):
             if r["rec_id"] not in idx:
                 n_missing_idx += 1
                 continue
+            # None = this row belongs to the other corpus (see series_axis.Axis.key).
+            a = AX.key(r)
+            if a is None:
+                continue
             v = float(r["value"])
             g_eig, g_mle = idx[r["rec_id"]]
-            rows.append(dict(rec_id=r["rec_id"], alpha=float(r["alpha"]),
+            rows.append(dict(rec_id=r["rec_id"], alpha=a,
                              realization=int(r["realization"]),
                              gain_index=int(r["gain_index"]), g=float(r["g"]),
                              label=r["label"], drive=r["drive"], v=v,
@@ -146,7 +162,7 @@ def _band(ax, lo, hi, med, color, label):
 
 
 def fig_d_of_g(rows, out_dir, metric, M):
-    """One panel per alpha: PR against gain, every realization drawn, both landmarks marked."""
+    """One panel per series: PR against gain, every realization drawn, both landmarks marked."""
     rows = [r for r in rows if r["finite"]]
     alphas = sorted({r["alpha"] for r in rows})
     drives = sorted({r["drive"] for r in rows})
@@ -184,7 +200,7 @@ def fig_d_of_g(rows, out_dir, metric, M):
             _band(ax, eig.min(), eig.max(), float(np.median(eig)), EIG_COLOR, "g*_eig")
             _band(ax, mle.min(), mle.max(), float(np.median(mle)), MLE_COLOR, "g*_MLE")
         ax.set_yscale("log")
-        ax.set_title(r"$\alpha$ = %g" % a)
+        ax.set_title(AX.label(a).replace("\n", " "))
         ax.set_xlabel("gain  g")
     axes[0].set_ylabel("%s, M = %d" % (YLABEL, M))
     # Figure-level, under the title: inside the first panel it covered the curves, and
@@ -194,20 +210,20 @@ def fig_d_of_g(rows, out_dir, metric, M):
     fig.legend(handles, labels_, loc="upper center", bbox_to_anchor=(0.5, 0.945),
                ncol=len(handles), frameon=False, fontsize=8.5, columnspacing=2.0)
     fig.suptitle("%s against the gain ladder, N = %d, %s (%s)"
-             % (YLABEL, M, metric, QUANTITY), y=0.99, fontsize=10.5)
+             % (YLABEL, AX.N(), metric, QUANTITY), y=0.99, fontsize=10.5)
     fig.text(0.5, 0.005,
              "thin lines: one realization each. shaded bands: min..max of the landmark across "
              "realizations. autonomous rungs below g*_eig collapse to x = 0 and are absent.",
              ha="center", fontsize=7, color=INK2)
     fig.tight_layout(rect=(0, 0.035, 1, 0.885))
-    path = os.path.join(out_dir, "d_vs_g_per_alpha.png")
+    path = os.path.join(out_dir, "d_vs_g_per_%s.png" % AX.kind)
     fig.savefig(path, dpi=190)
     plt.close(fig)
     log("wrote", path)
 
 
 def fig_d_of_alpha(rows, out_dir, metric, M, rung_label, fname):
-    """PR at one named rung against alpha, one line per drive."""
+    """PR at one named rung against the series axis, one line per drive."""
     sel = [r for r in rows if r["label"] == rung_label and r["finite"]]
     n_nan = sum(1 for r in rows if r["label"] == rung_label and not r["finite"])
     if not sel:
@@ -240,11 +256,13 @@ def fig_d_of_alpha(rows, out_dir, metric, M, rung_label, fname):
     allv = np.array([r["v"] for r in sel])
     if allv.max() / max(allv.min(), 1e-12) > 20:
         ax.set_yscale("log")
-    ax.set_xlabel(r"stability index  $\alpha$")
+    ax.set_xlabel(AX.name)
     ax.set_ylabel("%s, M = %d" % (YLABEL, M))
     ax.set_title("%s at the %s rung, N = %d, %s (%s)"
-             % (YLABEL, rung_label, M, metric, QUANTITY))
+             % (YLABEL, rung_label, AX.N(), metric, QUANTITY))
     ax.set_xticks(alphas)
+    if AX.kind != "alpha":      # alpha ticks are already its own numbers; leave them be
+        ax.set_xticklabels([AX.tick(a) for a in alphas], fontsize=8)
     ax.legend(fontsize=7.5)
     note = ("dots: one realization each. band: min..max over realizations.\n"
             "%s is measured per network, so each dot sits at its own gain." % rung_label)
@@ -303,8 +321,9 @@ def fig_nan_table(rows, out_dir, metric, M):
                 ax.text(j, i, str(n), ha="center", va="center", fontsize=7.5,
                         color="white" if C[i, j] > 0.6 * vmax else INK)
         ax.set_xticks(range(len(alphas)))
-        ax.set_xticklabels(["%g" % a for a in alphas])
-        ax.set_xlabel(r"$\alpha$")
+        ax.set_xticklabels([AX.tick(a) for a in alphas],
+                           fontsize=7.5 if AX.kind == "family" else None)
+        ax.set_xlabel(AX.short)
         ax.set_title("%s  (%d NaN of %d)" % (drive, int(C.sum()), int(n_total.sum())))
         ax.grid(False)
     axes[0].set_yticks(range(len(rungs)))
@@ -312,13 +331,13 @@ def fig_nan_table(rows, out_dir, metric, M):
     axes[0].set_ylabel("gain rung  (index and label, ordered by median g)")
     fig.colorbar(im, ax=axes.tolist(), label="recordings with %s = NaN (of 6)" % QUANTITY,
                  fraction=0.035, pad=0.02)
-    fig.suptitle("Where %s has no value: collapsed recordings per (alpha, rung), N = %d, %s"
-                 % (QUANTITY, M, metric), fontsize=10.5)
+    fig.suptitle("Where %s has no value: collapsed recordings per (%s, rung), N = %d, %s"
+                 % (QUANTITY, AX.kind, AX.N(), metric), fontsize=10.5)
     fig.text(0.5, 0.012,
              "6 realizations per cell. NaN means mean per-neuron variance < 1e-8 -- the "
              "network is at the fixed point, not low-dimensional.",
              ha="center", va="bottom", fontsize=7, color=INK2)
-    path = os.path.join(out_dir, "nan_table_alpha_x_gain.png")
+    path = os.path.join(out_dir, "nan_table_%s_x_gain.png" % AX.kind)
     fig.savefig(path, dpi=190, bbox_inches="tight")
     plt.close(fig)
     log("wrote", path)
@@ -332,14 +351,20 @@ def write_summary(rows, out_dir, metric, M):
         by[(r["drive"], r["alpha"], r["gain_index"], r["label"])].append(r)
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["drive", "alpha", "gain_index", "label", "n", "n_nan", "g_median",
+        w.writerow(["drive", AX.kind, "gain_index", "label", "n", "n_nan", "g_median",
                     "g_star_eig_median", "g_star_mle_median",
                     "pr_median", "pr_min", "pr_max"])
         for k in sorted(by, key=lambda k: (k[0], k[1], k[2])):
             v = by[k]
             fin = [r for r in v if r["finite"]]
             vv = np.array([r["v"] for r in fin]) if fin else np.array([np.nan])
-            w.writerow(list(k) + [len(fin), len(v) - len(fin),
+            # The series key is numeric so that sorting and the axes work (see
+            # series_axis); on the family axis it is a position, not a measurement, so
+            # the table writes the family's name instead of the code that stood for it.
+            key = list(k)
+            if AX.kind != "alpha":
+                key[1] = AX.slug(k[1])
+            w.writerow(key + [len(fin), len(v) - len(fin),
                                   "%.6f" % np.median([r["g"] for r in v]),
                                   "%.6f" % np.median([r["g_eig"] for r in v]),
                                   "%.6f" % np.median([r["g_mle"] for r in v]),
@@ -359,6 +384,9 @@ def main():
                     help="y-axis name (default: derived from --quantity)")
     ap.add_argument("--out-name", default=None,
                     help="subdirectory of figures/ to write into (default: figures/)")
+    ap.add_argument("--out-dir", default=None,
+                    help="write here instead of <set>/figures/<out-name>")
+    add_axis_arg(ap)
     ap.add_argument("--M", type=int, default=None,
                     help="which M to plot (default: the largest present)")
     args = ap.parse_args()
@@ -380,11 +408,12 @@ def main():
         args.M = max(Ms)
         log("M not given; using the largest present: %d" % args.M)
 
-    global YLABEL, QUANTITY
+    global YLABEL, QUANTITY, AX
+    AX = axis_from_args(args)
     QUANTITY = args.quantity
     YLABEL = args.ylabel or DEFAULT_YLABEL.get(args.quantity, args.quantity)
 
-    out_dir = os.path.join(set_dir, "figures", args.out_name or "")
+    out_dir = args.out_dir or os.path.join(set_dir, "figures", args.out_name or "")
     os.makedirs(out_dir, exist_ok=True)
 
     rows = load(set_dir, args.metric, args.M, args.quantity)
@@ -392,9 +421,9 @@ def main():
         raise SystemExit("nothing to plot")
     fig_d_of_g(rows, out_dir, args.metric, args.M)
     fig_d_of_alpha(rows, out_dir, args.metric, args.M,
-                   MLE_RUNG_LABEL, "d_vs_alpha_at_gmle.png")
+                   MLE_RUNG_LABEL, "d_vs_%s_at_gmle.png" % AX.kind)
     fig_d_of_alpha(rows, out_dir, args.metric, args.M,
-                   EIG_RUNG_LABEL, "d_vs_alpha_at_geig.png")
+                   EIG_RUNG_LABEL, "d_vs_%s_at_geig.png" % AX.kind)
     fig_nan_table(rows, out_dir, args.metric, args.M)
     write_summary(rows, out_dir, args.metric, args.M)
 
