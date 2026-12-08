@@ -52,3 +52,16 @@ metrics/**/values.csv
 # themselves -- the arrays stay out, the index that says what they are stays in, so
 # pcs_index.csv and manifest.json are tracked and the scores are not.
 metrics/**/scores/*.npz
+
+# EXCEPTION, added 2026-12-08. The rules above ignore every studies/**/results*/ tree,
+# which swept up the LANDMARK tables with the bulk. Those are not regenerable in any
+# practical sense -- units.csv is the output of hours of Lyapunov bisection and it is what
+# defines g*_eig and g*_MLE, i.e. every gain rung in the corpus -- and the Gaussian control
+# run (family `gauss`) exists ONLY there, because it produced no recordings and so has no
+# row in data/index.csv to fall back on. 2.0 MB in total.
+#
+# git cannot re-include a file whose parent directory is excluded, so these were added with
+# `git add -f` and stay tracked from then on. A NEW landmark run needs the same:
+#   find studies -path '*results*' \( -name units.csv -o -name config.json \
+#        -o -name state.json -o -name eigen_curve.csv \) | xargs git add -f
+# The probes/*.npz beside them stay ignored, and are the reason the tree is excluded.
