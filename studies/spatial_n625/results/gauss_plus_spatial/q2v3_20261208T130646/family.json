@@ -1,0 +1,15 @@
+{
+  "degree": null,
+  "exc_frac": null,
+  "family": "gauss_plus_spatial",
+  "lambda": 1.0,
+  "lambda2": null,
+  "param_name": "c",
+  "params": [
+    0.032
+  ],
+  "periodic": true,
+  "seed_salt": 218426560,
+  "side": 25,
+  "sigma_fixed": null
+}

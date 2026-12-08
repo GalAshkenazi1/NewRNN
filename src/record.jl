@@ -164,7 +164,14 @@ end
 # Changing any of these means the recording is a different measurement, so finding one of
 # them already on disk with a different value is a collision, not a re-run.
 const _IDENTITY_KEYS = ["N", "T_rec", "stride", "warmup_T", "total_T", "seed",
-                        "sigma", "x0_scale", "g"]
+                        "sigma", "x0_scale", "g",
+                        # The family fields were absent until 2026-12-08, which left a
+                        # silent hole: the path is keyed on (family, family_param) only, so
+                        # two runs differing in a FIXED knob -- the DoG's surround width,
+                        # the sparse family's mean degree -- landed on the same folder and
+                        # the second was accepted as a re-run of the first.
+                        "family", "family_param", "family_lambda", "family_lambda2",
+                        "family_degree", "family_exc_frac"]
 
 """
     write_recording(X, x0; meta, root = data_root(), overwrite = false) -> NamedTuple

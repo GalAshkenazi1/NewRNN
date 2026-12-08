@@ -34,6 +34,9 @@ function parse_cli(argv)
         "--side";           arg_type = Int;    default = 55
         "--lambda";         arg_type = Float64; default = 1.0
         "--sigma";          arg_type = Float64; default = 1.0
+        "--lambda2";        arg_type = Float64; default = 3.0
+        "--degree";         arg_type = Float64; default = 50.0
+        "--exc-frac";       arg_type = Float64; default = 0.8
         "--master-seed";    arg_type = Int;    default = MASTER_SEED
         "--mle-acc-T";      arg_type = Int;    default = 5_000
         "--output-root";    arg_type = String; default = DEFAULT_OUTPUT_ROOT
@@ -42,6 +45,16 @@ function parse_cli(argv)
     end
     return parse_args(argv, s)
 end
+
+"""
+What the swept parameter IS, per family. One table rather than a ternary chain, which had
+to be edited in several files every time a family was added and already disagreed between
+this script ("c") and the recording runner ("lambda") for the same family.
+"""
+const PARAM_NAME = Dict("gauss" => "none", "lognormal" => "sigma",
+                        "gauss_plus_spatial" => "c", "lognormal_plus_spatial" => "c",
+                        "dog_spatial" => "c", "sparse_dale" => "lambda",
+                        "mult_spatial" => "lambda")
 
 function main(argv = ARGS)
     a = parse_cli(argv)
@@ -55,13 +68,18 @@ function main(argv = ARGS)
              parse.(Float64, split(a["params"], r"[,\s]+"; keepempty = false))
     # c is a share of mean-square. Measured: the sum has no chaos onset above c ~ 0.05, so a
     # value past that costs ~20 min per unit to discover there is nothing to bracket.
-    if is_spatial_family(family)
+    if is_mixing_family(family)
         all(p -> 0 <= p <= 1, params) || error("c must lie in [0,1], got $params")
-        any(p -> p > 0.05, params) &&
+        # The 0.05 ceiling is a property of the EXPONENTIAL kernel, whose uniform mode
+        # dominates (rho 303.9 vs 297.3 for the next one at side 55). A DoG has no uniform
+        # mode and its measured crossing is 0.065 at side 25, so the warning would be
+        # wrong there; gate it on the kernel that actually has the ceiling.
+        family != "dog_spatial" && any(p -> p > 0.05, params) &&
             @warn "c > 0.05: the spatial sum freezes above g*_eig there and no g*_MLE exists" params
     end
 
-    opts = (; side = a["side"], lambda = a["lambda"], sigma = a["sigma"])
+    opts = (; side = a["side"], lambda = a["lambda"], sigma = a["sigma"],
+              lambda2 = a["lambda2"], degree = a["degree"], exc_frac = a["exc-frac"])
     build = make_build_rnn(family, a["N"], opts)       # throws early on side^2 != N
 
     cfg = validate(Q2ConfigV3(; alphas = params, N = a["N"],
@@ -74,12 +92,14 @@ function main(argv = ARGS)
 
     meta = Dict{String,Any}(
         "family"      => family,
-        "param_name"  => family == "gauss" ? "none" :
-                         family == "lognormal" ? "sigma" : "c",
+        "param_name"  => PARAM_NAME[family],
         "params"      => params,
         "side"        => opts.side,
         "lambda"      => opts.lambda,
         "sigma_fixed" => family == "lognormal_plus_spatial" ? opts.sigma : nothing,
+        "lambda2"     => family == "dog_spatial" ? opts.lambda2 : nothing,
+        "degree"      => family == "sparse_dale" ? opts.degree : nothing,
+        "exc_frac"    => family == "sparse_dale" ? opts.exc_frac : nothing,
         "seed_salt"   => cfg.seed_salt,
         "periodic"    => true)
 
@@ -87,8 +107,12 @@ function main(argv = ARGS)
     @printf("family             : %s\n", family)
     @printf("shape parameter    : %s = %s\n", meta["param_name"], string(params))
     family == "lognormal_plus_spatial" && @printf("sigma (held fixed) : %.3f\n", opts.sigma)
-    is_spatial_family(family) && @printf("sheet              : %d x %d periodic, lambda = %.3f\n",
-                                  opts.side, opts.side, opts.lambda)
+    needs_sheet(family) && @printf("sheet              : %d x %d periodic\n",
+                                   opts.side, opts.side)
+    family == "dog_spatial" && @printf("DoG widths         : lambda1 = %.3f, lambda2 = %.3f\n",
+                                       opts.lambda, opts.lambda2)
+    family == "sparse_dale" && @printf("degree / E:I       : %.1f / %.0f:%.0f\n",
+                                       opts.degree, 100*opts.exc_frac, 100*(1-opts.exc_frac))
     @printf("N                  : %d\n", cfg.N)
     @printf("units              : %d params x %d realizations = %d\n",
             length(params), cfg.n_realizations, length(params) * cfg.n_realizations)

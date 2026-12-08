@@ -212,6 +212,84 @@ using HeavyRNN
             make_gaussian_sampler(), K; c = 1.5)
     end
 
+    @testset "DoG kernel" begin
+        side = 12
+        K = dog_kernel(side, 1.0, 3.0)
+        @test size(K) == (side^2, side^2)
+        @test K == K'
+        @test all(iszero, diag(K))
+        @test sqrt(mean(abs2, K)) ≈ 1.0
+        # the point of the family: every row sums to zero, so there is no uniform mode
+        @test maximum(abs, sum(K, dims = 2)) < 1e-10
+        # and the same block-circulant identity the exponential kernel satisfies
+        col = reshape(K[:, 1], side, side)
+        dft = [sum(col[a + 1, b + 1] * cos(2pi * (p * a + q * b) / side)
+                   for a in 0:side-1, b in 0:side-1) for p in 0:side-1, q in 0:side-1]
+        @test sort(vec(dft)) ≈ sort(eigvals(Symmetric(K))) atol = 1e-9
+        # removing the uniform mode must lower rho relative to the plain kernel
+        @test maximum(abs, eigvals(Symmetric(K))) <
+              maximum(abs, eigvals(Symmetric(spatial_kernel(side, 1.0))))
+        @test_throws ErrorException dog_kernel(side, 3.0, 1.0)   # surround must be wider
+    end
+
+    @testset "Kernel cache is keyed on the kernel KIND" begin
+        # the regression: the key used to be (side, lambda), so a DoG at the same
+        # (side, lambda1) was handed the exponential kernel with nothing to notice
+        @test kernel_for(10, 1.0) != dog_kernel_for(10, 1.0, 3.0)
+        @test kernel_for(10, 1.0) === kernel_for(10, 1.0)          # still cached
+        @test dog_kernel_for(10, 1.0, 3.0) === dog_kernel_for(10, 1.0, 3.0)
+        @test dog_kernel_for(10, 1.0, 3.0) != dog_kernel_for(10, 1.0, 5.0)
+    end
+
+    @testset "Sparse Dale sampler" begin
+        side = 12; N = side^2; g = 1.5; degree = 20.0
+        for lam in (0.5, 2.0)
+            Random.seed!(99)
+            W = zeros(N, N)
+            make_sparse_dale_sampler(lam; side = side, degree = degree)(W, N, g)
+            @test all(isfinite, W)
+            # DALE'S LAW: every column is single-signed. Nothing else in the suite checks
+            # this, and it is the entire point of the family.
+            for j in 1:N
+                col = filter(!iszero, view(W, :, j))
+                @test isempty(col) || all(>(0), col) || all(<(0), col)
+            end
+            # degree held fixed across lambda -- the normalisation that keeps "reach" and
+            # "how many" from being swept together
+            @test mean(count(!iszero, view(W, i, :)) for i in 1:N) ≈ degree rtol = 0.08
+            # exact balance: the mean must vanish, or a real outlier appears at N*mean and
+            # the network saturates above g*_eig instead of going chaotic
+            @test abs(mean(W)) * sqrt(N) / g < 0.05
+            @test sqrt(mean(abs2, W)) * sqrt(N) / g ≈ 1.0 rtol = 0.12
+            @test all(iszero, diag(W))                      # no autapses
+        end
+        Random.seed!(7); A = zeros(N, N)
+        make_sparse_dale_sampler(2.0; side = side, degree = degree)(A, N, g)
+        Random.seed!(7); B = zeros(N, N)
+        make_sparse_dale_sampler(2.0; side = side, degree = degree)(B, N, g)
+        @test A == B                                        # same seed, same connectome
+        @test_throws ErrorException make_sparse_dale_sampler(0.0; side = side)
+    end
+
+    @testset "Multiplicative spatial sampler" begin
+        side = 12; N = side^2; g = 1.5
+        Random.seed!(123)
+        W = zeros(N, N)
+        make_mult_spatial_sampler(make_gaussian_sampler(), 2.0; side = side)(W, N, g)
+        @test all(isfinite, W)
+        @test sqrt(mean(abs2, W)) * sqrt(N) / g ≈ 1.0 rtol = 0.1
+        @test abs(mean(W)) * sqrt(N) / g < 0.05
+        # the variance profile really does follow exp(-2r/lambda): compare the mean square
+        # at the two nearest distance shells against the analytic ratio
+        D = torus_distances(side)
+        near = [abs2(W[i, j]) for i in 1:N, j in 1:N if D[i, j] ≈ 1.0]
+        far  = [abs2(W[i, j]) for i in 1:N, j in 1:N if D[i, j] ≈ 2.0]
+        @test mean(near) / mean(far) ≈ exp(2 * (2.0 - 1.0) / 2.0) rtol = 0.25
+        # geometry mismatch throws, as for the sum sampler
+        @test_throws ErrorException make_mult_spatial_sampler(
+            make_gaussian_sampler(), 2.0; side = side)(zeros(10, 10), 10, 1.0)
+    end
+
     @testset "Weight family dispatch" begin
         @test is_spatial_family("gauss_plus_spatial")
         @test !is_spatial_family("lognormal")
@@ -226,6 +304,12 @@ using HeavyRNN
         got = build_family_rnn("levy", N, 1.5, 3)
         @test got.W == ref.W
 
+        @test needs_sheet("dog_spatial") && needs_sheet("sparse_dale") &&
+              needs_sheet("mult_spatial")
+        # the split that a suffix test could not express: these live on a sheet but are
+        # swept over lambda, which is not a mixing weight in [0,1]
+        @test is_mixing_family("dog_spatial")
+        @test !is_mixing_family("sparse_dale") && !is_mixing_family("mult_spatial")
         @test_throws ErrorException build_family_rnn("nope", N, 1.0, 1)
         # side^2 != N is caught before any simulation.
         @test_throws ErrorException build_family_rnn("gauss_plus_spatial", 100, 0.03, 1;

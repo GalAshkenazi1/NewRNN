@@ -93,6 +93,9 @@ Base.@kwdef struct Q1Config
     family_side::Int      = 55    # spatial sums only: the sheet is family_side^2 == N
     family_lambda::Float64 = 1.0  # spatial sums only: the exp(-r/lambda) decay length
     family_sigma::Float64  = 1.0  # lognormal_plus_spatial only: the tail, held fixed
+    family_lambda2::Float64 = 3.0 # dog_spatial only: the surround width, held fixed
+    family_degree::Float64  = 50.0 # sparse_dale only: mean in-degree, held fixed
+    family_exc_frac::Float64 = 0.8 # sparse_dale only: excitatory fraction, held fixed
 
     # --- gain ladder, in units of the realization's own measured landmarks ---
     ordered_factors::Vector{Float64} = [0.70, 0.85, 0.95]   # x g*_eig
@@ -196,11 +199,7 @@ function validate(cfg::Q1Config)
         all(a -> a > 0, cfg.alphas) ||
             throw(ArgumentError("the $(cfg.family) shape parameter must be > 0"))
     end
-    if is_spatial_family(cfg.family)
-        all(c -> 0 <= c <= 1, cfg.alphas) ||
-            throw(ArgumentError("the mixing weight c must lie in [0,1], got $(cfg.alphas)"))
-    end
-    !is_spatial_family(cfg.family) || cfg.family_side^2 == cfg.N ||
+    !needs_sheet(cfg.family) || cfg.family_side^2 == cfg.N ||
         throw(ArgumentError("family $(cfg.family) needs family_side^2 == N, but " *
                             "$(cfg.family_side)^2 = $(cfg.family_side^2) and N = $(cfg.N)"))
     cfg.n_realizations >= 1 || throw(ArgumentError("n_realizations must be >= 1"))
@@ -256,7 +255,8 @@ end
 draw_W0(cfg::Q1Config, alpha::Float64, seed::Integer) =
     build_family_rnn(cfg.family, cfg.N, alpha, seed;
                      side = cfg.family_side, lambda = cfg.family_lambda,
-                     sigma = cfg.family_sigma)
+                     sigma = cfg.family_sigma, lambda2 = cfg.family_lambda2,
+                     degree = cfg.family_degree, exc_frac = cfg.family_exc_frac)
 
 # =====================================================================================
 # The measured gain ladder

@@ -1,0 +1,19 @@
+{
+  "degree": null,
+  "exc_frac": null,
+  "family": "mult_spatial",
+  "lambda": 1.0,
+  "lambda2": null,
+  "param_name": "lambda",
+  "params": [
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0
+  ],
+  "periodic": true,
+  "seed_salt": 1020507754,
+  "side": 25,
+  "sigma_fixed": null
+}

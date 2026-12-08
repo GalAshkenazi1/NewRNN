@@ -47,6 +47,13 @@ metrics/**/values.csv
 # `metrics/*/values.csv` alone missed a set nested one level deeper, e.g.
 # metrics/results/sweep_1_12/covPR/values.csv. `**` matches at any depth.
 
+# ---- the N=625 spatial study (studies/spatial_n625/) ----
+# The two rules above contain a slash, so git anchors them to THIS directory: `data/**/*.npz`
+# matches data/ at the repo root and nothing under studies/. A study that keeps its own data
+# root therefore had its trajectories fully git-addable. These are the unanchored forms.
+**/data/**/*.npz
+**/metrics/**/values.csv
+
 # Per-recording PC scores: 1080 files, 195 MB, and every one is regenerable from the
 # trajectory by metrics/src/pca_project.jl in 8 minutes. Same rule as the trajectories
 # themselves -- the arrays stay out, the index that says what they are stays in, so

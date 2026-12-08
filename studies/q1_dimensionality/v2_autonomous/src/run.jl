@@ -43,10 +43,13 @@ function parse_cli(argv = ARGS)
         "--m-values";       arg_type = String;  default = nothing; help = "comma-separated, ascending"
         # weight family (src/weight_families.jl). --alphas carries this family's shape
         # parameter: alpha for levy, sigma for lognormal, lambda for the spatial sums.
-        "--family";         arg_type = String;  default = nothing; help = "levy|gauss|lognormal|gauss_plus_spatial|lognormal_plus_spatial"
+        "--family";         arg_type = String;  default = nothing; help = "one of FAMILY_NAMES (levy, gauss, lognormal, *_plus_spatial, dog_spatial, sparse_dale, mult_spatial)"
         "--family-side";    arg_type = Int;     default = nothing; help = "spatial sums: sheet side, side^2 must equal N"
         "--family-lambda";  arg_type = Float64; default = nothing; help = "spatial sums: exp(-r/lambda) decay length"
         "--family-sigma";   arg_type = Float64; default = nothing; help = "lognormal_plus_spatial: the tail, held fixed"
+        "--family-lambda2"; arg_type = Float64; default = nothing; help = "dog_spatial: surround width, held fixed"
+        "--family-degree";  arg_type = Float64; default = nothing; help = "sparse_dale: mean in-degree, held fixed"
+        "--family-exc-frac"; arg_type = Float64; default = nothing; help = "sparse_dale: excitatory fraction, held fixed"
         # drive / sampling
         "--autonomous";     action = :store_true; help = "no input at all (the default here)"
         "--driven";         action = :store_true; help = "v1's white-noise drive, as a control"
@@ -88,7 +91,8 @@ const FLAG_TO_FIELD = Dict(
     "q2-run-dir" => :q2_run_dir, "q2-v3-run-dir" => :q2_v3_run_dir,
     "master-seed" => :master_seed, "x0-scale" => :x0_scale,
     "family" => :family, "family-side" => :family_side,
-    "family-lambda" => :family_lambda, "family-sigma" => :family_sigma,
+    "family-lambda" => :family_lambda, "family-sigma" => :family_sigma, "family-lambda2" => :family_lambda2,
+    "family-degree" => :family_degree, "family-exc-frac" => :family_exc_frac,
     "extra-chaotic" => :extra_chaotic_factors,
 )
 
@@ -130,12 +134,22 @@ function main(argv = ARGS)
     # The family and what `alphas` means under it, stated before anything runs: a sweep
     # pointed at the wrong family records networks whose landmarks were never measured, and
     # nothing downstream would notice.
+    # `alphas` carries whatever the family's swept parameter is, and the three cases are
+    # not interchangeable: c is a share of mean-square, lambda is a distance. Saying "c"
+    # over a lambda sweep is how a reader mistakes 2.0 for 200% of the weight budget.
     pname = cfg.family == "levy" ? "alpha" : cfg.family == "lognormal" ? "sigma" :
-            cfg.family == "gauss" ? "(none)" : "lambda"
+            cfg.family == "gauss" ? "(none)" :
+            is_mixing_family(cfg.family) ? "c" : "lambda"
     print("family: ", cfg.family, "   ", pname, ": ", cfg.alphas)
-    is_spatial_family(cfg.family) &&
-        print("   sheet=", cfg.family_side, "x", cfg.family_side,
-              " lambda=", cfg.family_lambda, "  (alphas above are the mixing weight c)")
+    needs_sheet(cfg.family) &&
+        print("   sheet=", cfg.family_side, "x", cfg.family_side)
+    is_mixing_family(cfg.family) &&
+        print("   kernel lambda=", cfg.family_lambda,
+              cfg.family == "dog_spatial" ? "/$(cfg.family_lambda2)" : "")
+    cfg.family == "sparse_dale" &&
+        print("   degree=", cfg.family_degree, "  E:I=",
+              round(Int, 100 * cfg.family_exc_frac), ":",
+              round(Int, 100 * (1 - cfg.family_exc_frac)))
     cfg.family == "lognormal_plus_spatial" && print("   sigma(fixed)=", cfg.family_sigma)
     println()
     println("alphas: ", cfg.alphas, "   N=", cfg.N, "   realizations=", cfg.n_realizations)

@@ -1,0 +1,23 @@
+{
+  "created": "2026-12-08T13:28:02.297",
+  "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+  "julia": "1.12.6",
+  "m_grid": [
+    625
+  ],
+  "metrics": {
+    "pr_cov": {
+      "doc": "Participation ratio of the covariance. Scales with how unevenly variance is spread across neurons, so it is NOT the same quantity as the correlation PR below -- the gap between them is the per-neuron variance unevenness, and that gap is itself a signal.",
+      "params": {
+        "kind": "cov",
+        "var_tol": "1.0e-8"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 1080,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {},
+  "threads": 14
+}

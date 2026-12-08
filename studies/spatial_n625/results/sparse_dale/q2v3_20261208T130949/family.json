@@ -1,0 +1,19 @@
+{
+  "degree": 50.0,
+  "exc_frac": 0.8,
+  "family": "sparse_dale",
+  "lambda": 1.0,
+  "lambda2": null,
+  "param_name": "lambda",
+  "params": [
+    0.5,
+    1.0,
+    2.0,
+    4.0,
+    8.0
+  ],
+  "periodic": true,
+  "seed_salt": 370648798,
+  "side": 25,
+  "sigma_fixed": null
+}

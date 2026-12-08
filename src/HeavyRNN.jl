@@ -125,6 +125,8 @@ export make_gaussian_sampler, make_symmetric_stable_sampler, predict_critical_ga
 export prune!, with_pruned_weights
 export apply_sparsity!, make_bernoulli_gaussian_sampler
 export make_signed_lognormal_sampler, spatial_kernel, make_spatial_sum_sampler
+export dog_kernel, torus_distances, make_sparse_dale_sampler, make_mult_spatial_sampler
+export dog_kernel_for, distances_for, needs_sheet, is_mixing_family
 export FAMILY_NAMES, is_spatial_family, seed_salt_for, kernel_for
 export family_sampler, build_family_rnn
 

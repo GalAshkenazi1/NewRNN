@@ -28,10 +28,12 @@ The `build_rnn` hook `run_sweep_v3` calls in place of `draw_W0`. Validates the s
 once, up front, rather than once per unit inside the thread pool.
 """
 function make_build_rnn(family::AbstractString, N::Int, opts)
-    is_spatial_family(family) && opts.side^2 != N &&
+    needs_sheet(family) && opts.side^2 != N &&
         error("family $family needs side^2 == N, but side=$(opts.side) gives " *
               "$(opts.side^2) and N=$N")
     return (param::Float64, seed::Integer) ->
         build_family_rnn(family, N, param, seed;
-                         side = opts.side, lambda = opts.lambda, sigma = opts.sigma)
+                         side = opts.side, lambda = opts.lambda, sigma = opts.sigma,
+                         lambda2 = opts.lambda2, degree = opts.degree,
+                         exc_frac = opts.exc_frac)
 end
