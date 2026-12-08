@@ -1,0 +1,20 @@
+A. sigma sweep at N = 3025   (circular law: frac<rho/2 = 0.25)
+sigma        kurtosis          rho   frac<rho/2
+0.50              2.7  1.015±0.003  0.257±0.001
+1.00             48.4  1.016±0.006  0.260±0.003
+1.25            299.1  1.013±0.007  0.270±0.001
+1.50           1736.5  1.017±0.004  0.300±0.005
+1.75           8150.9  1.064±0.061  0.406±0.043
+2.00          29442.0  1.116±0.129  0.594±0.107
+2.50         188832.1  0.878±0.162  0.867±0.104
+gaussian          3.0  1.017±0.001  0.259±0.003
+
+B. does it CONVERGE with N?  finite-N artefact (log-normal) vs true heavy tail (Levy)
+family                      N=500   N=1000   N=2000   N=4000
+lognormal sigma=1           0.287    0.268    0.263    0.258
+lognormal sigma=2           0.514    0.530    0.465    0.529
+lognormal sigma=2.5         0.652    0.707    0.647    0.780
+gaussian                    0.264    0.264    0.258    0.257
+levy alpha=1.5              0.786    0.811    0.772    0.813
+
+converging toward 0.25 as N grows = finite-N effect; flat and high = genuinely heavy-tailed

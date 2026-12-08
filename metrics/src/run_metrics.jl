@@ -31,6 +31,7 @@ function parse_args_()
     @add_arg_table! s begin
         "--dataset";  arg_type = String; default = nothing; help = "dataset name in data/"
         "--alphas";   arg_type = String; default = nothing; help = "comma-separated filter"
+        "--family";   arg_type = String; default = nothing; help = "comma-separated family filter (levy, lognormal, gauss_plus_spatial, ...)"
         "--drive";    arg_type = String; default = nothing; help = "autonomous | driven"
         "--metrics";  arg_type = String; default = nothing; help = "comma-separated metric names"
         "--m-grid";   arg_type = String; default = nothing; help = "comma-separated M; default: full N"
@@ -41,6 +42,8 @@ function parse_args_()
             help = "override metric params, e.g. pr_split_block_cov:gap=20,n_pairs=2;svca:k_max=16"
         "--data-root"; arg_type = String; default = nothing
             help = "read recordings from somewhere other than data/"
+        "--labels";   arg_type = String; default = nothing; help = "comma-separated gain-rung labels, e.g. 'eig x 0.7,eig x 0.85'"
+        "--rescale";  action = :store_true; help = "trim the dead tail and normalize X before any metric (see RESCALE below)"
         "--list";     action = :store_true; help = "print the registry and exit"
         "--dry-run";  action = :store_true; help = "print what would be computed, then exit"
     end
@@ -131,7 +134,15 @@ function main()
     a["dataset"] === nothing || (sel[:dataset] = a["dataset"])
     a["drive"]   === nothing || (sel[:drive]   = drive_token(a["drive"]))
     a["alphas"]  === nothing || (sel[:alpha]   = parse_floats(a["alphas"]))
+    a["family"]  === nothing || (sel[:family]  = String.(strip.(split(a["family"], ","))))
     recs = select_recordings(; sel...)
+    # rung filter: `label` is not a select_recordings key (it is a string, and the keys are
+    # the physical coordinates), so it is applied after.
+    if a["labels"] !== nothing
+        want = String.(strip.(split(a["labels"], ",")))
+        recs = recs[in.(String.(recs.label), Ref(want)), :]
+        nrow(recs) == 0 && error("no recordings carry any of the labels $want")
+    end
     nrow(recs) == 0 && error("no recordings match $(sel). Is data/index.csv populated?")
 
     outdir = a["out"] === nothing ?
@@ -196,12 +207,54 @@ function main()
             @warn "could not read recording" rec_id = rec.rec_id exception = e
             continue
         end
+        # RESCALE. Below g*_eig an autonomous state decays geometrically, so after 17000
+        # steps it is 1e-45 (and at eig x 0.7, 1e-310 -- denormal). Every metric here is
+        # scale-free in principle, but the arithmetic is not: tr(C)^2 underflows to 0 long
+        # before the shape is lost, and the var_tol collapse guard is an ABSOLUTE threshold
+        # in activity units, so it rejects a perfectly well-conditioned shape for being
+        # small. Dividing by the rms removes both problems and changes nothing for a live
+        # recording. `x_rms` is recorded so the absolute scale is never lost.
+        #
+        # It is not free for every metric: anything with an absolute scale (the entropy
+        # family's binning) measures the NORMALIZED state under this flag, which is a
+        # different quantity from the unnormalized one. That is why it is opt-in rather
+        # than always on -- the existing tables were computed without it.
+        x_rms = sqrt(mean(abs2, X))
+        # Time samples that have not underflowed to exactly zero. The decay is monotone, so
+        # these are a PREFIX (checked: no recording has a live sample after its first dead
+        # one), and the dead tail is not data -- it is thousands of identical points at the
+        # origin. Leaving it in does not merely dilute the answer: it puts the minimum
+        # pairwise distance at exactly 0, which is what collapsed every corr_dim cell below
+        # g*_eig while pr_cov returned a number. Trimming is therefore part of handling a
+        # decayed recording, not a separate convenience.
+        n_alive = count(j -> any(!iszero, view(X, :, j)), axes(X, 2))
+        if a["rescale"]
+            n_alive >= 2 && n_alive < size(X, 2) && (X = X[:, 1:n_alive])
+            isfinite(x_rms) && x_rms > 0 && (X = X ./ x_rms)
+            # after trimming, the surviving block has its own scale; rescale on THAT, or a
+            # 17%-alive recording is still divided by an rms the dead tail dragged to zero
+            blk = sqrt(mean(abs2, X))
+            isfinite(blk) && blk > 0 && (X = X ./ blk)
+        end
+
         N = size(X, 1)
         Ms = isempty(mgrid) ? [N] : filter(<=(N), mgrid)
         nrep = isempty(mgrid) ? 1 : reps
         Xp = isempty(mgrid) ? X : Matrix{Float64}(undef, N, size(X, 2))
 
         out = NamedTuple[]
+        # two per-recording diagnostics, under a pseudo-metric so they carry the same
+        # columns and the same resume key as everything else
+        if !((String(rec.rec_id), "recording", 0, 0) in done)
+            for (q, v) in ("x_rms" => x_rms, "n_alive" => float(n_alive))
+                push!(out, (rec_id = String(rec.rec_id), dataset = String(rec.dataset),
+                            alpha = rec.alpha, realization = rec.realization,
+                            gain_index = rec.gain_index, g = rec.g,
+                            label = rec.label, drive = rec.drive,
+                            M = 0, repeat = 0, metric = "recording",
+                            quantity = q, value = v))
+            end
+        end
         for rep in 1:nrep
             if !isempty(mgrid)
                 # Keyed on the recording, so the same recording gives the same subsets in

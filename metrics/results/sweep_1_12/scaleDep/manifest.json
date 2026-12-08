@@ -31,5 +31,11 @@
   "repeats": 1,
   "seed": 20261130,
   "selection": {},
-  "threads": 16
+  "threads": 16,
+  "backfilled_corr_dim_slope": {
+    "n_r": 32,
+    "note": "derived from the stored c_int_*/r_min/r_max by corr_dim_slope; no trajectory was re-read",
+    "theiler": 50,
+    "when": "2026-12-08T11:20:44.935"
+  }
 }

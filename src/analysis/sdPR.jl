@@ -116,6 +116,55 @@ function _ball_pr(A::Matrix{Float64}, s::Vector{Float64}, tr_A::Float64, m::Int,
 end
 
 """
+    sdpr_limit(r, d_PR; n_fit = 6) -> (value, drift, r2, r_lo, r_hi, n_points)
+
+ONE number for the scale-dependent PR: `D_PR(r -> 0)`, which is the correlation dimension
+by Eq. 2.3 -- and a straight answer about whether that limit exists in this data.
+
+Unlike `C(r)`, `D_PR(r)` is ALREADY a dimension at each radius, so no slope is taken: the
+limit is read off the lowest radii directly. What has to be reported with it is whether
+those radii agreed. `drift` is the fractional change in `D_PR` ACROSS the fitted window --
+`(D_PR(r_hi) - D_PR(r_lo)) / D_PR(r_lo)`. A real limit has `drift` near zero; a `D_PR` still
+climbing means the cloud has no scaling region here and `value` is just where the window
+happened to stop. It is measured across the window rather than per decade because these
+windows span ~0.1 of a decade, and a per-decade figure would extrapolate ten times beyond
+the data.
+
+Returns the window's own fitted value at `r_lo`, not the single lowest point, so one noisy
+smallest radius cannot set the answer.
+
+`r2` is of the straight-line fit of `D_PR` against `log r` -- here a diagnostic of the
+DRIFT, not of the value: a high r2 with large drift means the curve is cleanly sloped, which
+is precisely the case where no limit exists.
+"""
+function sdpr_limit(r::AbstractVector, d_PR::AbstractVector; n_fit::Int = 6)
+    nan = (value = NaN, drift = NaN, r2 = NaN, r_lo = NaN, r_hi = NaN, n_points = 0)
+    length(r) == length(d_PR) || throw(ArgumentError("r and d_PR differ in length"))
+    ok = [isfinite(d_PR[k]) && d_PR[k] > 0 && isfinite(r[k]) && r[k] > 0
+          for k in eachindex(d_PR)]
+    first_ok = findfirst(ok)
+    first_ok === nothing && return nan
+    last_ok = first_ok
+    while last_ok < length(ok) && ok[last_ok + 1] && last_ok - first_ok + 1 < n_fit
+        last_ok += 1
+    end
+    idx = first_ok:last_ok
+    length(idx) >= 3 || return merge(nan, (n_points = length(idx),))
+
+    x = log10.(r[idx]); y = collect(float.(d_PR[idx]))
+    mx, my = mean(x), mean(y)
+    sxx = sum(abs2, x .- mx)
+    sxx > 0 || return merge(nan, (n_points = length(idx),))
+    slope = sum((x .- mx) .* (y .- my)) / sxx          # D_PR per decade of r
+    value = my + slope * (x[1] - mx)                   # the fit AT the smallest radius
+    ss_tot = sum(abs2, y .- my)
+    r2 = ss_tot > 0 ? 1 - sum(abs2, y .- (my .+ slope .* (x .- mx))) / ss_tot : NaN
+    span = x[end] - x[1]                               # decades actually covered
+    return (value = value, drift = value > 0 ? slope * span / value : NaN, r2 = r2,
+            r_lo = r[first_ok], r_hi = r[last_ok], n_points = length(idx))
+end
+
+"""
     compute_sdPR(X, R=24, n_sampled=100; n_min=0, rng, save_plots="") -> NamedTuple
 
 Scale-dependent participation ratio, Eq. (2.2): `tr(Sigma_i(r))^2 / tr(Sigma_i(r)^2)` with
@@ -201,13 +250,73 @@ function compute_sdPR(X::AbstractMatrix, R = 24, n_sampled::Int = 100;
 
     isempty(save_plots) || _save_curve(save_plots, "sdpr_vs_r.png", radii, d_PR, "D_PR(r)",
                                        bounds.r_min_sdpr, bounds.r_max)
+    lim = sdpr_limit(radii, d_PR)
     return (r = radii, d_PR = d_PR, d_PR_sem = sem,
+            limit = lim.value, limit_drift = lim.drift, limit_r2 = lim.r2,
+            limit_r_lo = lim.r_lo, limit_r_hi = lim.r_hi, limit_n = lim.n_points,
             n_points = vec(mean(occupancy, dims = 2)),
             r_min = bounds.r_min_sdpr, r_max = bounds.r_max, n_min = bounds.n_min,
             collapsed = dead)
 end
 
 # ===== scale-dependent correlation dimension =====
+
+"""
+    corr_dim_slope(r, C; n_pairs, n_min_pairs = 300, c_max = 0.1, n_fit = 8)
+        -> (slope, r2, r_lo, r_hi, n_points)
+
+ONE number for the correlation dimension: the log-log slope of `C(r)` over the smallest
+radii that are still measured rather than guessed.
+
+`D_corr(r)` is a curve, and the correlation dimension proper is its `r -> 0` limit. The
+limit cannot be taken numerically -- below some radius the balls hold too few pairs and the
+estimate is noise -- so the standard reading is the slope of the lowest scaling region, and
+the honest report is that slope TOGETHER WITH the window it was taken over and how straight
+the fit was. All three are returned; a slope alone is not interpretable.
+
+The window is the lowest `n_fit` radii satisfying both guards:
+
+- `C(r) * n_pairs >= n_min_pairs` -- enough pairs for the bin to mean anything (Note S1.1).
+- `C(r) <= c_max` -- below the saturation knee. As `r` approaches the attractor's diameter
+  `C -> 1` and the slope flattens to 0 for reasons that have nothing to do with dimension.
+
+`r2` is the ordinary coefficient of determination of the straight-line fit in log-log. A
+value near 1 means the window really was scaling; well below it means these radii have no
+common slope and the number should not be read as a dimension.
+
+Returns `NaN` slopes (with `n_points` saying how many radii survived) rather than fitting
+through 2 points.
+"""
+function corr_dim_slope(r::AbstractVector, C::AbstractVector; n_pairs::Real,
+                        n_min_pairs::Int = 300, c_max::Real = 0.1, n_fit::Int = 8)
+    nan = (slope = NaN, r2 = NaN, r_lo = NaN, r_hi = NaN, n_points = 0)
+    length(r) == length(C) || throw(ArgumentError("r and C differ in length"))
+
+    ok = [isfinite(C[k]) && C[k] > 0 && C[k] <= c_max &&
+          C[k] * n_pairs >= n_min_pairs && isfinite(r[k]) && r[k] > 0
+          for k in eachindex(C)]
+    first_ok = findfirst(ok)
+    first_ok === nothing && return nan
+
+    # contiguous run from the smallest usable radius: a gap means the guards failed in the
+    # middle, and fitting across it would join two unrelated regions.
+    last_ok = first_ok
+    while last_ok < length(ok) && ok[last_ok + 1] && last_ok - first_ok + 1 < n_fit
+        last_ok += 1
+    end
+    idx = first_ok:last_ok
+    length(idx) >= 3 || return merge(nan, (n_points = length(idx),))
+
+    x = log.(r[idx]); y = log.(C[idx])
+    mx, my = mean(x), mean(y)
+    sxx = sum(abs2, x .- mx)
+    sxx > 0 || return merge(nan, (n_points = length(idx),))
+    slope = sum((x .- mx) .* (y .- my)) / sxx
+    ss_tot = sum(abs2, y .- my)
+    r2 = ss_tot > 0 ? 1 - sum(abs2, y .- (my .+ slope .* (x .- mx))) / ss_tot : NaN
+    return (slope = slope, r2 = r2, r_lo = r[first_ok], r_hi = r[last_ok],
+            n_points = length(idx))
+end
 
 """
     compute_correlation_dim(X, R=50; n_min_pairs=300, theiler=0, rng, save_plots="")
@@ -217,8 +326,10 @@ Log-log derivative of the correlation integral,
 
     C(r) = 2/(T(T-1)) sum_{i<j} H(r - d_ij),    D_corr(r) = dlog C(r) / dlog r
 
-Returns `(r, D_corr, C, r_min, r_max, collapsed)`, so `r, D = compute_correlation_dim(X)`
-gives the two vectors. `D_corr` is a central difference, so its ends are one-sided.
+Returns `(r, D_corr, C, r_min, r_max, collapsed, slope, slope_r2, slope_r_lo, slope_r_hi,
+slope_n, n_pairs)`. `D_corr` is a central difference, so its ends are one-sided; `slope` is
+the single-number correlation dimension from [`corr_dim_slope`](@ref), reported with the
+window it was fitted over and the fit's r^2.
 
 - `R`: how many log-spaced bin edges, or the edges themselves.
 - `n_min_pairs`: a bin with fewer pairs than this gets `NaN` (Note S1.1 uses 300).
@@ -226,6 +337,7 @@ gives the two vectors. `D_corr` is a central difference, so its ends are one-sid
   clouds -- but consecutive trajectory samples are close because time is continuous, not
   because the attractor is dense there, which inflates `C(r)` at small `r`. Set it near one
   autocorrelation time (`estimate_T_eff`); `0` reproduces the paper.
+- `c_max`, `n_fit`: the slope window, see [`corr_dim_slope`](@ref).
 - `save_plots`: as in [`compute_sdPR`](@ref); writes `corr_dim_vs_r.png`.
 
 Costs O(N T^2) in one blocked gemm pass with O(T * BLOCK) memory, so the T x T distance
@@ -233,6 +345,7 @@ matrix is never formed (1.8 GB at T = 15000).
 """
 function compute_correlation_dim(X::AbstractMatrix, R = 50;
                                  n_min_pairs::Int = 300, theiler::Int = 0,
+                                 c_max::Real = 0.1, n_fit::Int = 8,
                                  rng::AbstractRNG = Random.default_rng(),
                                  save_plots::AbstractString = "")
 
@@ -243,7 +356,9 @@ function compute_correlation_dim(X::AbstractMatrix, R = 50;
     n_edge = length(edges)
     if bounds.collapsed || n_edge < 2
         return (r = edges, D_corr = fill(NaN, n_edge), C = fill(NaN, n_edge),
-                r_min = bounds.r_min_corr, r_max = bounds.r_max, collapsed = true)
+                r_min = bounds.r_min_corr, r_max = bounds.r_max, collapsed = true,
+                slope = NaN, slope_r2 = NaN, slope_r_lo = NaN, slope_r_hi = NaN,
+                slope_n = 0, n_pairs = 0)
     end
 
     log_r_min = log(edges[1])
@@ -282,10 +397,15 @@ function compute_correlation_dim(X::AbstractMatrix, R = 50;
         D_corr[k] = (logC[k_hi] - logC[k_lo]) / (logr[k_hi] - logr[k_lo])
     end
 
+    fit = corr_dim_slope(edges, C; n_pairs = n_pair, n_min_pairs = n_min_pairs,
+                         c_max = c_max, n_fit = n_fit)
+
     isempty(save_plots) || _save_curve(save_plots, "corr_dim_vs_r.png", edges, D_corr,
                                        "D_corr(r)", bounds.r_min_corr, bounds.r_max)
     return (r = edges, D_corr = D_corr, C = C,
-            r_min = bounds.r_min_corr, r_max = bounds.r_max, collapsed = false)
+            r_min = bounds.r_min_corr, r_max = bounds.r_max, collapsed = false,
+            slope = fit.slope, slope_r2 = fit.r2, slope_r_lo = fit.r_lo,
+            slope_r_hi = fit.r_hi, slope_n = fit.n_points, n_pairs = n_pair)
 end
 
 function _save_curve(dir, fname, r, D, ylabel, r_min, r_max)

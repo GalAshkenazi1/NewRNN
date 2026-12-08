@@ -189,24 +189,44 @@ register!(Metric(:sdpr, :trajectory, (n_r = 16, n_centers = 100, n_min = 0),
         r = compute_sdPR(X, p.n_r, p.n_centers; n_min = p.n_min,
                          rng = metric_rng(ctx, :sdpr))
         (d_pr = r.d_PR, d_pr_sem = r.d_PR_sem, n_points = r.n_points,
+         # the r -> 0 limit as ONE number, with the evidence that it IS a limit
+         d_pr_limit = r.limit, d_pr_limit_drift = r.limit_drift,
+         d_pr_limit_r2 = r.limit_r2, d_pr_limit_r_lo = r.limit_r_lo,
+         d_pr_limit_r_hi = r.limit_r_hi, d_pr_limit_n = r.limit_n,
          r_min = r.r_min, r_max = r.r_max, n_min = r.n_min, collapsed = r.collapsed)
     end,
     "Scale-dependent participation ratio: PR of the local covariance in a ball of radius " *
     "r, averaged over n_centers points, on a log grid between this recording's own " *
     "r_min and r_max. n_min defaults to M+1 (the rank condition) -- below that PR is " *
-    "capped by the ball occupancy and measures the sampling, not the geometry."))
+    "capped by the ball occupancy and measures the sampling, not the geometry. " *
+    "d_pr_limit is D_PR(r -> 0) -- the correlation dimension by Eq. 2.3 -- read off the " *
+    "lowest radii rather than slope-fitted, since D_PR is already a dimension at each r. " *
+    "d_pr_limit_drift is its change per decade of r divided by the value: near zero means " *
+    "a real limit, large means D_PR is still climbing and there is no scaling region, in " *
+    "which case d_pr_limit is only where the window stopped."))
 
-register!(Metric(:corr_dim, :trajectory, (n_r = 32, n_min_pairs = 300, theiler = 50),
+register!(Metric(:corr_dim, :trajectory,
+    (n_r = 32, n_min_pairs = 300, theiler = 50, c_max = 0.1, n_fit = 8),
     (X, p, ctx) -> begin
         r = compute_correlation_dim(X, p.n_r; n_min_pairs = p.n_min_pairs,
-                                    theiler = p.theiler, rng = metric_rng(ctx, :corr_dim))
+                                    theiler = p.theiler, c_max = p.c_max, n_fit = p.n_fit,
+                                    rng = metric_rng(ctx, :corr_dim))
         (d_corr = r.D_corr, c_int = r.C, r_min = r.r_min, r_max = r.r_max,
-         collapsed = r.collapsed)
+         collapsed = r.collapsed,
+         # the r -> 0 limit as ONE number, with everything needed to judge it
+         d_corr_slope = r.slope, d_corr_slope_r2 = r.slope_r2,
+         d_corr_slope_r_lo = r.slope_r_lo, d_corr_slope_r_hi = r.slope_r_hi,
+         d_corr_slope_n = r.slope_n, n_pairs = r.n_pairs)
     end,
     "Scale-dependent correlation dimension, dlog C(r)/dlog r, on a log grid between " *
     "r_min and r_max. theiler = 50 drops pairs closer than 50 steps in time: consecutive " *
     "samples are close because time is continuous, not because the attractor is dense " *
-    "there, and counting them flattens the curve. Set theiler = 0 to match the paper."))
+    "there, and counting them flattens the curve. Set theiler = 0 to match the paper. " *
+    "d_corr_slope is the single-number correlation dimension: the log-log slope of C(r) " *
+    "over the lowest n_fit radii that hold n_min_pairs pairs and sit below c_max, i.e. " *
+    "measured but not yet saturating. It is reported with d_corr_slope_r2 (straightness " *
+    "of that fit), d_corr_slope_r_lo/_r_hi (the window) and d_corr_slope_n (radii used); " *
+    "the slope alone is not interpretable and none of the four should be read apart."))
 
 # =====================================================================================
 # Tier :network -- NOT computable from a stored X, and deliberately not registered

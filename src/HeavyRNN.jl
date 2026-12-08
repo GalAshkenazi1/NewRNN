@@ -64,6 +64,11 @@ include("dynamics.jl")
 # Weight samplers, pruning utilities, gain manipulation
 include("weights.jl")
 
+# Weight laws beyond alpha-stable: signed log-normal, a distance kernel on a square sheet,
+# and the equal-mean-square sum of the two. Included AFTER weights.jl because the sum
+# families wrap the samplers defined there.
+include("weight_families.jl")
+
 # Recorder factories for run_simulation!
 include("recorders.jl")
 
@@ -119,6 +124,9 @@ export check_jacobian
 export make_gaussian_sampler, make_symmetric_stable_sampler, predict_critical_gain
 export prune!, with_pruned_weights
 export apply_sparsity!, make_bernoulli_gaussian_sampler
+export make_signed_lognormal_sampler, spatial_kernel, make_spatial_sum_sampler
+export FAMILY_NAMES, is_spatial_family, seed_salt_for, kernel_for
+export family_sampler, build_family_rnn
 
 # Analysis
 export extract_lyapunov_spectrum, compute_mle
@@ -130,7 +138,7 @@ export compute_svca_spectrum, svca_explained_var, svca_log_log_fit
 export permutation_entropy, pattern_probs, entropy_from_probs
 export coarse_grain, mpe_s, rcmpe_s, multiscale_pe_matrix
 export zscore_rows, embed_multichannel, choose_eps, recurrence_matrix, rqa_entr
-export compute_sdPR, compute_correlation_dim, scale_bounds
+export compute_sdPR, compute_correlation_dim, corr_dim_slope, sdpr_limit, scale_bounds
 export classify_state
 
 # Recorders
