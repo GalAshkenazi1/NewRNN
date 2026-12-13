@@ -1,7 +1,7 @@
 #!/usr/bin/env julia
 # Add the single-number correlation dimension to a scaleDep metric set already on disk.
 #
-#   julia --project=. research/pipeline/metrics/backfill_corr_slope.jl results/metrics/levy_n3000/scaleDep
+#   julia --project=. research/pipeline/metrics/backfill_corr_slope.jl results/levy_n3000/metrics/scaleDep
 #
 # `d_corr_slope` and its three companions are a pure function of the `c_int_*` and
 # `r_min`/`r_max` rows that are already stored -- no trajectory is opened and nothing is

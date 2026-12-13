@@ -10,7 +10,7 @@
 #
 # FORMAT: NPZ, because it is already a dependency and both NPZ.jl and numpy read it with
 # no new install. NPZ cannot hold strings, so the arrays carry only numbers and ALL
-# metadata lives in results/data/<corpus>/index.csv -- which is also what makes recordings selectable
+# metadata lives in results/<corpus>/data/index.csv -- which is also what makes recordings selectable
 # without opening them.
 
 using NPZ, CSV, DataFrames, Dates, SHA, Printf, JSON
@@ -183,7 +183,7 @@ N x T_rec with **rows = neurons**, matching every metric in `src/analysis/`.
 Everything else in it is recorded alongside.
 
 Each recording folder is SELF-DESCRIBING: `config.json` holds the same fields as the index
-row, so a folder copied somewhere else still says what it is. `results/data/<corpus>/index.csv` duplicates
+row, so a folder copied somewhere else still says what it is. `results/<corpus>/data/index.csv` duplicates
 them, and that duplication is deliberate -- the index is there so a study can select across
 thousands of recordings without opening thousands of files.
 

@@ -4,7 +4,7 @@
     python3 research/studies/spatial_n625/src/plot_window.py
 
 One figure per network type; rows are dimensionality metrics, columns are the two drives.
-Figures go to results/plots/spatial_n625/metrics/.
+Figures go to results/spatial_n625/plots/metrics/.
 
 WHY EVERY REALIZATION AND NO MEDIAN. Inside the window these networks are BIMODAL: some sit
 at D ~ 2 from g*_eig onward, others stay two orders of magnitude higher and collapse only
@@ -47,7 +47,7 @@ def _repo_root():
 
 
 REPO = _repo_root()
-OUT = os.path.join(REPO, "results", "plots", "spatial_n625", "metrics")
+OUT = os.path.join(REPO, "results", "spatial_n625", "plots", "metrics")
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#dcdcd8"
 DUST = 1e-2          # below this a "dimension" is floating-point noise, not a measurement
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9, "axes.labelsize": 8,
@@ -57,14 +57,14 @@ plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9, "axes.labelsize": 8,
 # (key, title, data root, metric root, family, param, M_full, M_scale, eigen dir)
 TARGETS = [
     ("n3025_gauss_plus_spatial", "N = 3025   Gaussian + spatial,  c = 0.05",
-     "results/data/families_n3025", "results/metrics/families_n3025", "gauss_plus_spatial", 0.05, 3000, 1024,
-     "results/landmarks/families_n3025/eigenvalues"),
+     "results/families_n3025/data", "results/families_n3025/metrics", "gauss_plus_spatial", 0.05, 3000, 1024,
+     "results/families_n3025/landmarks/eigenvalues"),
     ("n3025_lognormal_plus_spatial", "N = 3025   log-normal + spatial,  c = 0.05",
-     "results/data/families_n3025", "results/metrics/families_n3025", "lognormal_plus_spatial", 0.05, 3000, 1024,
-     "results/landmarks/families_n3025/eigenvalues"),
+     "results/families_n3025/data", "results/families_n3025/metrics", "lognormal_plus_spatial", 0.05, 3000, 1024,
+     "results/families_n3025/landmarks/eigenvalues"),
     ("n625_gauss_plus_spatial", "N = 625   Gaussian + spatial,  c = 0.032",
-     "results/data/spatial_n625", "results/metrics/spatial_n625", "gauss_plus_spatial",
-     0.032, 625, 625, "results/landmarks/spatial_n625/eigenvalues"),
+     "results/spatial_n625/data", "results/spatial_n625/metrics", "gauss_plus_spatial",
+     0.032, 625, 625, "results/spatial_n625/landmarks/eigenvalues"),
 ]
 
 # (metric set, metric, quantity, which M, y label, log y)

@@ -143,7 +143,7 @@ function main()
         recs = recs[in.(String.(recs.label), Ref(want)), :]
         nrow(recs) == 0 && error("no recordings carry any of the labels $want")
     end
-    nrow(recs) == 0 && error("no recordings match $(sel). Is results/data/<corpus>/index.csv populated?")
+    nrow(recs) == 0 && error("no recordings match $(sel). Is results/<corpus>/data/index.csv populated?")
 
     outdir = a["out"] === nothing ?
              joinpath(abspath(joinpath(@__DIR__, "..")),

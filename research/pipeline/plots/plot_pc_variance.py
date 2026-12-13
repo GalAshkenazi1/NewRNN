@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How much of a trajectory the first three PCs actually hold, over the whole corpus.
 
-READ-ONLY on `results/pcs/levy_n3000/pcs_index.csv`, which `pca_project.jl` writes.
+READ-ONLY on `results/levy_n3000/pcs/pcs_index.csv`, which `pca_project.jl` writes.
 No trajectory is opened and nothing is simulated.
 
     python3 research/pipeline/plots/plot_pc_variance.py              # both figures

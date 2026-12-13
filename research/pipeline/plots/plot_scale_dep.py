@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The scale-dependent metrics: D_PR(r) and D_corr(r) against the radius they were measured at.
 
-READ-ONLY on `results/metrics/levy_n3000/scaleDep/values.csv`.
+READ-ONLY on `results/levy_n3000/metrics/scaleDep/values.csv`.
 
-    python3 research/pipeline/plots/plot_scale_dep.py results/metrics/levy_n3000/scaleDep
+    python3 research/pipeline/plots/plot_scale_dep.py results/levy_n3000/metrics/scaleDep
     python3 research/pipeline/plots/plot_scale_dep.py <set> --metric corr_dim
     python3 research/pipeline/plots/plot_scale_dep.py <set> --axis family --out-dir <dir>
 
@@ -236,7 +236,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("set_dir", nargs="?",
-                    default=os.path.join(REPO, "results/metrics/levy_n3000/scaleDep"))
+                    default=os.path.join(REPO, "results/levy_n3000/metrics/scaleDep"))
     ap.add_argument("--metric", choices=sorted(SPEC) + ["both"], default="both")
     ap.add_argument("--out-dir", default=None,
                     help="write here instead of <set>/figures/")

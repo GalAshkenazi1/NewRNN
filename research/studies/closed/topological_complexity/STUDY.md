@@ -15,7 +15,7 @@ See `src/`; notes in `notes/literature/topological_comx.pdf`.
 
 ## Produced
 
-`results/closed/topological_complexity/` (if present)
+`results/studies/topological_complexity/` (if present)
 
 ## Findings
 

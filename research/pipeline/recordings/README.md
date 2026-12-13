@@ -2,12 +2,12 @@
 
 Simulates each network along an 18-rung gain ladder and stores the trajectory.
 
-**Consumes** `results/landmarks/<corpus>/<family>/*/units.csv` — the ladder is built from
+**Consumes** `results/<corpus>/landmarks/<family>/*/units.csv` — the ladder is built from
 each realization's own `g*_eig` and `g*_MLE`, so the landmarks must exist first and must
 have been measured at this N. The stage checks and refuses otherwise; `g*_eig` is strongly
 N-dependent for α < 2, so using landmarks from another N is wrong, not approximate.
 
-**Produces** `results/data/<corpus>/`
+**Produces** `results/<corpus>/data/`
 - `index.csv` — one row per recording: `rec_id`, path, `seed`, `rho_W0`, `g`, `u`, both
   landmarks, `sha256`, `dtype`. This is the catalogue and the authority.
 - `<drive>/<family>_<param>/gain_NN_<label>/realization_NN/`

@@ -12,7 +12,7 @@ heavy-tailed one? Two pairs, one knob:
     signed log-normal  ->  log-normal + spatial      (c = 0.05, sigma = 1)
 
 ON THE GAUSSIAN CONTROL. A pure `gauss` family was measured at the LANDMARK stage only
-(results/landmarks/families_n3025/ratio_by_family.csv, 8 units) -- it was never recorded,
+(results/families_n3025/landmarks/ratio_by_family.csv, 8 units) -- it was never recorded,
 so there are no trajectories and no dimensionality metrics for it. Every figure here that
 needs a recording therefore uses alpha-stable alpha = 2 as the c = 0 Gaussian control.
 That is legitimate because the two samplers differ ONLY by a factor sqrt(2) in scale

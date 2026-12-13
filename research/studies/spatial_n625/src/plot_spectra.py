@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Eigenvalues of W0 for the five families of the N = 625 spatial corpus.
 
-READ-ONLY on `results/landmarks/spatial_n625/eigenvalues/`, which `eigenvalues.jl` writes.
-Figures go to `results/plots/spatial_n625/eigenvalues/`.
+READ-ONLY on `results/spatial_n625/landmarks/eigenvalues/`, which `eigenvalues.jl` writes.
+Figures go to `results/spatial_n625/plots/eigenvalues/`.
 
     python3 research/studies/spatial_n625/src/plot_spectra.py
 
@@ -52,8 +52,8 @@ def _research_common():
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _research_common())
 from paths import RESULTS as _RESULTS  # noqa: E402
-EIG = os.path.join(_RESULTS, "landmarks", "spatial_n625", "eigenvalues")
-PLOTS = os.path.join(_RESULTS, "plots", "spatial_n625", "eigenvalues")
+EIG = os.path.join(_RESULTS, "spatial_n625", "landmarks", "eigenvalues")
+PLOTS = os.path.join(_RESULTS, "spatial_n625", "plots", "eigenvalues")
 
 INK, INK2, GRID = "#0b0b0b", "#52514e", "#dcdcd8"
 plt.rcParams.update({"font.size": 8.5, "axes.titlesize": 9, "axes.labelsize": 8,

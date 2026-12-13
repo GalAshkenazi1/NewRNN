@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PR, entropy and scale-dependent PR against gain — one figure per series, axes locked.
 
-READ-ONLY on the metric sets under `results/metrics/levy_n3000/`.
+READ-ONLY on the metric sets under `results/levy_n3000/metrics/`.
 
     python3 research/pipeline/plots/plot_metric_stack.py
     python3 research/pipeline/plots/plot_metric_stack.py --sdpr-M 256

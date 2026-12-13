@@ -5,7 +5,7 @@ set -u
 cd "$(dirname "$0")/../../.."
 N_REAL="${1:-8}"
 THREADS="${THREADS:-10}"
-ROOT=results/landmarks/spatial_n625
+ROOT=results/spatial_n625/landmarks
 LOG="${LOG:-$ROOT}"
 
 run_family () {

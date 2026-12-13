@@ -7,7 +7,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/families_n3025/gauss/q2v3_20261203T220639"
+      "results/families_n3025/landmarks/gauss/q2v3_20261203T220639"
     ],
     "produced": {
       "units": 8,
@@ -27,7 +27,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/families_n3025/lognormal/q2v3_20261203T222002"
+      "results/families_n3025/landmarks/lognormal/q2v3_20261203T222002"
     ],
     "produced": {
       "units": 24,
@@ -49,7 +49,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/families_n3025/gauss_plus_spatial/q2v3_20261203T223802"
+      "results/families_n3025/landmarks/gauss_plus_spatial/q2v3_20261203T223802"
     ],
     "produced": {
       "units": 24,
@@ -71,7 +71,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/families_n3025/lognormal_plus_spatial/q2v3_20261203T230334"
+      "results/families_n3025/landmarks/lognormal_plus_spatial/q2v3_20261203T230334"
     ],
     "produced": {
       "units": 24,
@@ -86,6 +86,150 @@
     "status": "ok"
   },
   {
+    "id": "wf_e2e_20261203T221549",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-03T22:15:49.553",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_e2e_20261203T221549"
+    ],
+    "produced": {
+      "units": 36,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_e2e_20261203T221607",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-03T22:16:07.289",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_e2e_20261203T221607"
+    ],
+    "produced": {
+      "units": 36,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_gauss_plus_spatial_autonomous_20261205T125908",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-05T12:59:08.261",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_gauss_plus_spatial_autonomous_20261205T125908"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_gauss_plus_spatial_driven_20261205T132738",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-05T13:27:38.582",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_gauss_plus_spatial_driven_20261205T132738"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_lognormal_autonomous_20261205T120237",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-05T12:02:37.468",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_lognormal_autonomous_20261205T120237"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_lognormal_driven_20261205T123100",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-05T12:31:00.647",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_lognormal_driven_20261205T123100"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_lognormal_plus_spatial_autonomous_20261205T135543",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-05T13:55:43.843",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_lognormal_plus_spatial_autonomous_20261205T135543"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "wf_lognormal_plus_spatial_driven_20261205T142356",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-05T14:23:56.544",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/families_n3025/landmarks/recording_runs/wf_lognormal_plus_spatial_driven_20261205T142356"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
     "id": "families_n3025/fullN",
     "stage": "metrics",
     "corpus": "families_n3025",
@@ -93,7 +237,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/families_n3025/fullN"
+      "results/families_n3025/metrics/fullN"
     ],
     "produced": {
       "rows": 34344,
@@ -119,7 +263,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/families_n3025/scaleDep"
+      "results/families_n3025/metrics/scaleDep"
     ],
     "produced": {
       "rows": 225856,
@@ -144,13 +288,211 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/data/families_n3025"
+      "results/families_n3025/data"
     ],
     "produced": {
       "recordings": 648,
       "trajectories_present": 0
     },
     "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q1auto_20261125T120803",
+    "stage": "landmarks",
+    "corpus": "levy_n2000",
+    "started": "2026-11-25T12:08:03.327",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n2000/landmarks/recording_runs/q1auto_20261125T120803"
+    ],
+    "produced": {
+      "units": 144,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "95b63f45b5787e85f098f856b31094c9947e8946",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_auto_a1.0_20261201T003442",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T00:34:42.126",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_auto_a1.0_20261201T003442"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_auto_a1.25_20261201T010217",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T01:02:17.118",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_auto_a1.25_20261201T010217"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_auto_a1.5_20261201T013004",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T01:30:04.877",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_auto_a1.5_20261201T013004"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_auto_a1.75_20261201T015755",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T01:57:55.603",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_auto_a1.75_20261201T015755"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_auto_a2.0_20261201T022816",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T02:28:16.246",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_auto_a2.0_20261201T022816"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_driven_a1.0_20261201T025557",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T02:55:57.693",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_driven_a1.0_20261201T025557"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_driven_a1.25_20261201T032328",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T03:23:28.183",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_driven_a1.25_20261201T032328"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_driven_a1.5_20261201T035103",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T03:51:03.354",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_driven_a1.5_20261201T035103"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_driven_a1.75_20261201T041843",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T04:18:43.880",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_driven_a1.75_20261201T041843"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "q1n3k_driven_a2.0_20261201T044621",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-12-01T04:46:21.388",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/levy_n3000/landmarks/recording_runs/q1n3k_driven_a2.0_20261201T044621"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
     "status": "ok"
   },
   {
@@ -161,7 +503,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/v2_results/q2v2_mle_20261102T120953"
+      "results/levy_n3000/landmarks/v2_results/q2v2_mle_20261102T120953"
     ],
     "produced": {
       "units": 1350,
@@ -179,7 +521,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/v2_results/q2v2_mle_20261102T120953_thr0p001"
+      "results/levy_n3000/landmarks/v2_results/q2v2_mle_20261102T120953_thr0p001"
     ],
     "produced": {
       "units": 1350,
@@ -197,7 +539,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results/q2v3_20261117T155720"
+      "results/levy_n3000/landmarks/results/q2v3_20261117T155720"
     ],
     "produced": {
       "units": 18,
@@ -215,7 +557,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results/q2v3_20261117T162102"
+      "results/levy_n3000/landmarks/results/q2v3_20261117T162102"
     ],
     "produced": {
       "units": 18,
@@ -233,7 +575,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results/q2v3_20261118T111510"
+      "results/levy_n3000/landmarks/results/q2v3_20261118T111510"
     ],
     "produced": {
       "units": 18,
@@ -251,7 +593,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results/q2v3_20261118T162235"
+      "results/levy_n3000/landmarks/results/q2v3_20261118T162235"
     ],
     "produced": {
       "units": 1350,
@@ -269,7 +611,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results_alpha_fill/q2v3_20261123T201603"
+      "results/levy_n3000/landmarks/results_alpha_fill/q2v3_20261123T201603"
     ],
     "produced": {
       "units": 900,
@@ -287,7 +629,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results_alpha_fill2/q2v3_20261125T144643"
+      "results/levy_n3000/landmarks/results_alpha_fill2/q2v3_20261125T144643"
     ],
     "produced": {
       "units": 1200,
@@ -305,7 +647,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results_N3000/q2v3_20261130T192047"
+      "results/levy_n3000/landmarks/results_N3000/q2v3_20261130T192047"
     ],
     "produced": {
       "units": 80,
@@ -323,7 +665,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results_combined/q2v3_combined_20261125"
+      "results/levy_n3000/landmarks/results_combined/q2v3_combined_20261125"
     ],
     "produced": {
       "units": 2250,
@@ -341,7 +683,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/levy_n3000/results_combined/q2v3_combined_20261130"
+      "results/levy_n3000/landmarks/results_combined/q2v3_combined_20261130"
     ],
     "produced": {
       "units": 3450,
@@ -359,7 +701,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/levy_n3000/corrPR"
+      "results/levy_n3000/metrics/corrPR"
     ],
     "produced": {
       "rows": 3240,
@@ -381,7 +723,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/levy_n3000/covPR"
+      "results/levy_n3000/metrics/covPR"
     ],
     "produced": {
       "rows": 3240,
@@ -403,7 +745,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/levy_n3000/entropy"
+      "results/levy_n3000/metrics/entropy"
     ],
     "produced": {
       "rows": 36720,
@@ -425,7 +767,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/levy_n3000/scaleDep"
+      "results/levy_n3000/metrics/scaleDep"
     ],
     "produced": {
       "rows": 383360,
@@ -450,7 +792,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/levy_n3000/stateClass"
+      "results/levy_n3000/metrics/stateClass"
     ],
     "produced": {
       "rows": 8640,
@@ -472,7 +814,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/levy_n3000/svca"
+      "results/levy_n3000/metrics/svca"
     ],
     "produced": {
       "rows": 5400,
@@ -494,7 +836,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/data/levy_n3000"
+      "results/levy_n3000/data"
     ],
     "produced": {
       "recordings": 1080,
@@ -511,7 +853,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/spatial_n625/gauss/q2v3_20261208T130609"
+      "results/spatial_n625/landmarks/gauss/q2v3_20261208T130609"
     ],
     "produced": {
       "units": 8,
@@ -531,7 +873,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/spatial_n625/gauss_plus_spatial/q2v3_20261208T130646"
+      "results/spatial_n625/landmarks/gauss_plus_spatial/q2v3_20261208T130646"
     ],
     "produced": {
       "units": 8,
@@ -551,7 +893,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/spatial_n625/dog_spatial/q2v3_20261208T130743"
+      "results/spatial_n625/landmarks/dog_spatial/q2v3_20261208T130743"
     ],
     "produced": {
       "units": 32,
@@ -574,7 +916,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/spatial_n625/sparse_dale/q2v3_20261208T130949"
+      "results/spatial_n625/landmarks/sparse_dale/q2v3_20261208T130949"
     ],
     "produced": {
       "units": 40,
@@ -598,7 +940,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/landmarks/spatial_n625/mult_spatial/q2v3_20261208T131204"
+      "results/spatial_n625/landmarks/mult_spatial/q2v3_20261208T131204"
     ],
     "produced": {
       "units": 40,
@@ -615,6 +957,186 @@
     "status": "ok"
   },
   {
+    "id": "sp625_dog_spatial_autonomous_20261208T132043",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:20:43.265",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_dog_spatial_autonomous_20261208T132043"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_dog_spatial_driven_20261208T132125",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:21:25.496",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_dog_spatial_driven_20261208T132125"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_gauss_autonomous_20261208T131809",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:18:09.895",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_gauss_autonomous_20261208T131809"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_gauss_driven_20261208T131838",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:18:38.301",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_gauss_driven_20261208T131838"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_gauss_plus_spatial_autonomous_20261208T131905",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:19:05.498",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_gauss_plus_spatial_autonomous_20261208T131905"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_gauss_plus_spatial_driven_20261208T132000",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:20:00.288",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_gauss_plus_spatial_driven_20261208T132000"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_mult_spatial_autonomous_20261208T132331",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:23:31.224",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_mult_spatial_autonomous_20261208T132331"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_mult_spatial_driven_20261208T132404",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:24:04.329",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_mult_spatial_driven_20261208T132404"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_sparse_dale_autonomous_20261208T132159",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:21:59.278",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_sparse_dale_autonomous_20261208T132159"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "sp625_sparse_dale_driven_20261208T132251",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:22:51.088",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/spatial_n625/landmarks/recording_runs/sp625_sparse_dale_driven_20261208T132251"
+    ],
+    "produced": {
+      "units": 108,
+      "family": "recording_runs",
+      "params": null
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
     "id": "spatial_n625/basic",
     "stage": "metrics",
     "corpus": "spatial_n625",
@@ -622,7 +1144,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/spatial_n625/basic"
+      "results/spatial_n625/metrics/basic"
     ],
     "produced": {
       "rows": 17280,
@@ -646,7 +1168,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/spatial_n625/covPR"
+      "results/spatial_n625/metrics/covPR"
     ],
     "produced": {
       "rows": 5400,
@@ -668,7 +1190,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/spatial_n625/entropy"
+      "results/spatial_n625/metrics/entropy"
     ],
     "produced": {
       "rows": 38880,
@@ -690,7 +1212,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/spatial_n625/scaleDep"
+      "results/spatial_n625/metrics/scaleDep"
     ],
     "produced": {
       "rows": 386504,
@@ -715,7 +1237,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/metrics/spatial_n625/svca"
+      "results/spatial_n625/metrics/svca"
     ],
     "produced": {
       "rows": 7560,
@@ -737,7 +1259,7 @@
     "description": null,
     "command": null,
     "outputs": [
-      "results/data/spatial_n625"
+      "results/spatial_n625/data"
     ],
     "produced": {
       "recordings": 1080,

@@ -15,7 +15,7 @@ Synthetic checks first (`src/check_s7.py`, 7 checks), then the recorded corpus a
 
 ## Produced
 
-`results/closed/s7_recover_N_PR/`
+`results/studies/s7_recover_N_PR/`
 
 ## Findings
 

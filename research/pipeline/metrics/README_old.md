@@ -67,7 +67,7 @@ force a schema migration. Per-scale quantities (MPE at scales 1..10) land as
 0/1, `missing` becomes `NaN`.
 
 The selector columns (`alpha`, `gain_index`, `g`, …) are **denormalized from the index**.
-That is a deliberate trade: it duplicates data that `results/data/<corpus>/index.csv` already holds, and in
+That is a deliberate trade: it duplicates data that `results/<corpus>/data/index.csv` already holds, and in
 exchange a study can plot straight off `values.csv` with no join. `rec_id` is the key if
 you need the full index row.
 

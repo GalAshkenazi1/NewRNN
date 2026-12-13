@@ -26,7 +26,7 @@ effect immediately — which is what you want while the dynamics are still being
 | `research/common/` | `paths.jl` / `paths.py` — the one place that resolves roots |
 | `research/pipeline/` | `landmarks → recordings → metrics → plots`. A README per stage. |
 | `research/studies/` | one directory per question, each with a `STUDY.md`. `closed/` holds the finished ones. |
-| `results/` | `data/ landmarks/ metrics/ pcs/ plots/` keyed by corpus, plus `log.json` |
+| `results/` | one directory per corpus, each with `data/ landmarks/ metrics/ pcs/ plots/`; plus `studies/` and `log.json` |
 | `notes/` | papers and prose |
 
 Never count `..` to the root — import the resolver:
@@ -43,16 +43,36 @@ both reorganizations this repo has had.
 
 ## The corpora
 
+`results/` is **corpus-first**: everything about one corpus is in one directory.
+
+```
+results/<corpus>/
+  data/         index.csv + per-recording config.json; trajectory .npz ignored
+  landmarks/    units.csv — the g*_eig / g*_MLE tables, per family and run
+  metrics/      <set>/values.csv + manifest.json
+  pcs/          pcs_index.csv + scores/*.npz
+  plots/        EVERY figure for this corpus. No exceptions.
+results/studies/<name>/     output belonging to a QUESTION, not a corpus
+results/log.json            the run ledger, spanning corpora
+```
+
 | corpus | N | recordings | what it is |
 |---|---|---|---|
+| `levy_n2000` | 2000 | — | the Q1 v1 era; no recordings catalogue, read by closed studies s6, s7 |
 | `levy_n3000` | 3000 | 1080 | symmetric α-stable, α = 1 … 2 |
 | `families_n3025` | 3025 | 648 | signed log-normal and two exponential-kernel spatial sums |
 | `spatial_n625` | 625 | 1080 | sparse Dale, DoG, multiplicative, + two controls |
 
-**Trajectories are not in git.** `results/data/<corpus>/index.csv` and every per-recording
+**Figures live in `plots/` and nowhere else.** Checkable, and checked:
+`find results -name '*.png' -not -path '*/plots/*'` returns nothing. A figure produced by a
+timestamped run carries that run id as a filename prefix
+(`q2v3_20261118T162235__mle_vs_alpha.png`), because two runs produce files of the same
+name and the run is what tells them apart.
+
+**Trajectories are not in git.** `results/<corpus>/data/index.csv` and every per-recording
 `config.json` are tracked; the `.npz` are not, and most have been deleted. They are
 reproducible bit-for-bit from the seed in `index.csv` — verified, rebuilt `rho_W0` matches
-the recorded value to `0.0e+00`. Set `$HEAVYRNN_DATA` to keep them on another volume.
+the recorded value to `0.0e+00`. Set `$HEAVYRNN_DATA` to keep them on another volume — it names a directory *of corpora*, so `data(c)` becomes `$HEAVYRNN_DATA/<c>`.
 
 What this costs: a **new** metric on an old corpus needs a re-record, which is minutes at
 N = 625 and hours at N = 3025. Everything already measured is in `results/metrics/`.

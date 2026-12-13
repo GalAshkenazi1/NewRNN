@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Metric comparisons across the five families of the N = 625 corpus.
 
-READ-ONLY on `results/metrics/spatial_n625/`. Figures go to `plots/metrics/`.
+READ-ONLY on `results/spatial_n625/metrics/`. Figures go to `plots/metrics/`.
 
     python3 research/studies/spatial_n625/src/plot_metrics.py
     python3 research/studies/spatial_n625/src/plot_metrics.py --group dimension

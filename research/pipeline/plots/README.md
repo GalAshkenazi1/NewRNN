@@ -3,17 +3,17 @@
 Corpus-agnostic figures. Anything that hard-codes one corpus's families or parameters
 belongs in that study, not here.
 
-**Consumes** `results/metrics/<corpus>/<set>/values.csv`, `results/pcs/<corpus>/`, and
-`results/data/<corpus>/index.csv` for the per-recording join (gain, rung label, `u`).
+**Consumes** `results/<corpus>/metrics/<set>/values.csv`, `results/<corpus>/pcs/`, and
+`results/<corpus>/data/index.csv` for the per-recording join (gain, rung label, `u`).
 
-**Produces** `results/plots/<corpus>/<topic>/`. This is the only tree a figure may write to.
+**Produces** `results/<corpus>/plots/<topic>/`. This is the only tree a figure may write to.
 
 **Run**
 
 ```bash
-python3 research/pipeline/plots/plot_pr.py results/metrics/levy_n3000/covPR --M 3000
-python3 research/pipeline/plots/plot_scale_dep.py results/metrics/levy_n3000/scaleDep
-python3 research/pipeline/plots/plot_corr_slope.py results/metrics/levy_n3000/scaleDep --m 1024
+python3 research/pipeline/plots/plot_pr.py results/levy_n3000/metrics/covPR --M 3000
+python3 research/pipeline/plots/plot_scale_dep.py results/levy_n3000/metrics/scaleDep
+python3 research/pipeline/plots/plot_corr_slope.py results/levy_n3000/metrics/scaleDep --m 1024
 ```
 
 `--axis alpha|family|quad` selects the series axis; see `research/common/series_axis.py`,

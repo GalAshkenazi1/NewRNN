@@ -16,7 +16,7 @@ THE THREE TOP-LEVEL TREES, which are also the agent contract:
     research/   the code that drives it: pipeline stages and per-question studies.
     results/    everything measured. Never hand-edited.
 
-TRAJECTORIES. `results/data/<corpus>/` holds the recordings, with index.csv and every
+TRAJECTORIES. `results/<corpus>/data/` holds the recordings, with index.csv and every
 per-recording config.json tracked and the trajectory .npz ignored. A machine that keeps the
 bulk on another volume sets $HEAVYRNN_DATA, and DATA_ROOT follows it; index.csv stores the
 relative path, the seed and the sha256 either way, so a recording is identifiable whether
@@ -26,7 +26,7 @@ import os
 
 __all__ = ["REPO", "PACKAGES", "RESEARCH", "RESULTS", "NOTES", "DATA_ROOT",
            "CORPORA", "data", "landmarks", "metrics", "pcs", "plots",
-           "study", "pipeline", "repo_root"]
+           "study", "studies", "pipeline", "repo_root"]
 
 
 def repo_root(start=None):
@@ -52,34 +52,38 @@ RESULTS  = os.path.join(REPO, "results")
 NOTES    = os.path.join(REPO, "notes")
 
 # Where trajectory .npz actually live. Defaults to inside results/, overridable per machine.
-DATA_ROOT = os.environ.get("HEAVYRNN_DATA") or os.path.join(RESULTS, "data")
+# Where trajectory .npz live. Normally results/<corpus>/data; $HEAVYRNN_DATA names a
+# directory OF CORPORA on another volume, so `data(c)` becomes $HEAVYRNN_DATA/<c>.
+DATA_ROOT = os.environ.get("HEAVYRNN_DATA")
 
-CORPORA = ("levy_n3000", "families_n3025", "spatial_n625")
+CORPORA = ("levy_n2000", "levy_n3000", "families_n3025", "spatial_n625")
 
 
 def data(corpus, *parts):
-    """results/data/<corpus>/... — index.csv and the recording tree."""
-    return os.path.join(DATA_ROOT, corpus, *parts)
+    """results/<corpus>/data/... — index.csv and the recording tree."""
+    if DATA_ROOT:
+        return os.path.join(DATA_ROOT, corpus, *parts)
+    return os.path.join(RESULTS, corpus, "data", *parts)
 
 
 def landmarks(corpus, *parts):
-    """results/landmarks/<corpus>/... — units.csv, the g*_eig / g*_MLE tables."""
-    return os.path.join(RESULTS, "landmarks", corpus, *parts)
+    """results/<corpus>/landmarks/... — units.csv, the g*_eig / g*_MLE tables."""
+    return os.path.join(RESULTS, corpus, "landmarks", *parts)
 
 
 def metrics(corpus, *parts):
-    """results/metrics/<corpus>/<set>/values.csv"""
-    return os.path.join(RESULTS, "metrics", corpus, *parts)
+    """results/<corpus>/metrics/<set>/values.csv"""
+    return os.path.join(RESULTS, corpus, "metrics", *parts)
 
 
 def pcs(corpus, *parts):
-    """results/pcs/<corpus>/ — pcs_index.csv and scores/*.npz"""
-    return os.path.join(RESULTS, "pcs", corpus, *parts)
+    """results/<corpus>/pcs/ — pcs_index.csv and scores/*.npz"""
+    return os.path.join(RESULTS, corpus, "pcs", *parts)
 
 
 def plots(corpus, *parts):
-    """results/plots/<corpus>/<topic>/ — figures. The only tree a figure may write to."""
-    return os.path.join(RESULTS, "plots", corpus, *parts)
+    """results/<corpus>/plots/<topic>/ — figures. The only tree a figure may write to."""
+    return os.path.join(RESULTS, corpus, "plots", *parts)
 
 
 def study(name, *parts):
@@ -100,12 +104,17 @@ def pipeline(stage, *parts):
 #
 # DATA used to mean "the one data/ directory". There are three corpora now and no
 # single default is right, so it resolves to the corpus root and the caller picks.
-DATA = os.path.join(RESULTS, "data")
+DATA = RESULTS          # corpora are the top level now; DATA/<corpus>/data
 STUDIES = os.path.join(RESEARCH, "studies")
-METRICS = os.path.join(RESULTS, "metrics")
+METRICS = RESULTS       # METRICS/<corpus>/metrics
 TOOLS = os.path.join(RESEARCH, "tools")
 
 
 def run(*parts):
-    """A finished run directory under results/. Was studies/<...>/results/<run id>."""
+    """A finished run directory under results/."""
     return os.path.join(RESULTS, *parts)
+
+
+def studies(name, *parts):
+    """results/studies/<name>/ — output that belongs to a QUESTION, not to a corpus."""
+    return os.path.join(RESULTS, "studies", name, *parts)

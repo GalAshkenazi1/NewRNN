@@ -15,7 +15,7 @@ Re-read the MLE curves under explicit sign-resolution rules and compared the res
 
 ## Produced
 
-`results/closed/s3_threshold/` — `crossings.csv`, `summary_by_rule.csv`
+`results/studies/s3_threshold/` — `crossings.csv`, `summary_by_rule.csv`
 
 ## Findings
 

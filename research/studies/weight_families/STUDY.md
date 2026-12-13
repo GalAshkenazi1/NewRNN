@@ -15,7 +15,7 @@ N = 3025 (55x55 sheet), c = 0.05 for the spatial sums, sigma = 1 for the log-nor
 
 ## Produced
 
-`results/landmarks/families_n3025/`, `results/data/families_n3025/`, `results/metrics/families_n3025/`, `results/plots/families_n3025/`
+`results/families_n3025/landmarks/`, `results/families_n3025/data/`, `results/families_n3025/metrics/`, `results/families_n3025/plots/`
 
 ## Findings
 

@@ -11,8 +11,8 @@ PARAM="${2:?usage: launch_recordings.sh <family> <param> [extra flags]}"
 shift 2
 THREADS="${THREADS:-14}"      # N = 625 needs 30 MB/worker, not 686 MB as at N = 3025
 N_REAL="${N_REAL:-6}"
-DATA_ROOT=results/data/spatial_n625
-LM_ROOT=results/landmarks/spatial_n625/$FAMILY
+DATA_ROOT=results/spatial_n625/data
+LM_ROOT=results/spatial_n625/landmarks/$FAMILY
 
 LM=$(find "$LM_ROOT" -maxdepth 1 -name 'q2v3_*' -type d 2>/dev/null | sort | head -1)
 [ -n "$LM" ] || { echo "no landmark run under $LM_ROOT -- run launch_landmarks.sh first"; exit 1; }

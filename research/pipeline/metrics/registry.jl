@@ -237,7 +237,7 @@ register!(Metric(:corr_dim, :trajectory,
 # because registering them would require this layer to rebuild W from (alpha, N, seed),
 # and the seeding convention that makes a rebuild bit-identical lives in each study's own
 # draw_W0 -- not in the package. Wiring that up means lifting draw_W0 into HeavyRNN and
-# checking the rebuilt rho(W0) against the rho recorded in results/data/<corpus>/index.csv, which is a
+# checking the rebuilt rho(W0) against the rho recorded in results/<corpus>/data/index.csv, which is a
 # contained job but not this one.
 #
 # Until then: lambda comes from Q2, by re-simulating. Asking the runner for it gets an

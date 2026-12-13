@@ -8,7 +8,7 @@ Together they define the transition window that every later stage is expressed i
 `build_family_rnn`, which is the single definition the recording stage also uses, so the
 two build byte-identical networks.
 
-**Produces** `results/landmarks/<corpus>/<family>/q2v3_<timestamp>/`
+**Produces** `results/<corpus>/landmarks/<family>/q2v3_<timestamp>/`
 - `units.csv` — one row per (param, realization): `g_star_eig`, `g_star_mle`, `rho_W0`,
   `seed`, `ratio`, and the diagnostics that say whether the bisection was trustworthy
   (`not_mono`, `n_sign_changes`, `excluded`)
@@ -20,7 +20,7 @@ two build byte-identical networks.
 ```bash
 julia --project=. -t 10 research/studies/weight_families/src/run_landmarks.jl \
     --family dog_spatial --params 0.01,0.032,0.05,0.1 --N 625 --side 25 \
-    --n-realizations 8 --output-root results/landmarks/spatial_n625/dog_spatial
+    --n-realizations 8 --output-root results/spatial_n625/landmarks/dog_spatial
 ```
 
 ## What to know before trusting the output

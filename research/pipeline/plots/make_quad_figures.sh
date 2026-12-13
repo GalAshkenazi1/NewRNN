@@ -20,13 +20,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-LEVY=results/pcs/levy_n3000
-FAM=results/pcs/families_n3025
-OUT=results/plots/families_n3025/quad
+LEVY=results/levy_n3000/pcs
+FAM=results/families_n3025/pcs
+OUT=results/families_n3025/plots/quad
 
 DIRS=(--pcs-dir "$LEVY" --pcs-dir "$FAM")
-CLS=(--classes results/metrics/levy_n3000/stateClass/values.csv \
-     --classes results/metrics/families_n3025/fullN/values.csv)
+CLS=(--classes results/levy_n3000/metrics/stateClass/values.csv \
+     --classes results/families_n3025/metrics/fullN/values.csv)
 
 for k in 2 3; do
   for drive in autonomous driven; do

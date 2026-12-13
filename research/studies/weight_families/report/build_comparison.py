@@ -246,7 +246,7 @@ def f01_landmarks(D):
                  "once started. Note the wide IQRs below alpha = 1.75: realizations "
                  "disagree substantially about this ratio. Computed over the 6 recorded "
                  "realizations; the landmark stage measured 8 per cell, in "
-                 "results/landmarks/families_n3025/ratio_by_family.csv.")
+                 "results/families_n3025/landmarks/ratio_by_family.csv.")
     return fig, t
 
 

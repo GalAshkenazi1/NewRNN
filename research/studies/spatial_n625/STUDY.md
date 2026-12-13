@@ -15,7 +15,7 @@ N = 625 (25x25 periodic sheet). Five families: `gauss` and `gauss_plus_spatial` 
 
 ## Produced
 
-`results/landmarks/spatial_n625/`, `results/data/spatial_n625/`, `results/metrics/spatial_n625/`, `results/pcs/spatial_n625/`, `results/plots/spatial_n625/`
+`results/spatial_n625/landmarks/`, `results/spatial_n625/data/`, `results/spatial_n625/metrics/`, `results/spatial_n625/pcs/`, `results/spatial_n625/plots/`
 
 ## Findings
 

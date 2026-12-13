@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-WF=results/metrics/families_n3025
+WF=results/families_n3025/metrics
 FIG=$WF/figures
 FULL=$WF/fullN/values.csv
 SCALE=$WF/scaleDep/values.csv

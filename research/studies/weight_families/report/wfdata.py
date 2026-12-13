@@ -3,7 +3,7 @@
 The metric tables (`values.csv`) deliberately carry no `family` column -- adding one
 would have meant appending wider rows under the narrower header the existing Levy runs
 already wrote, which silently misaligns the file. Family is recovered by joining on
-`rec_id` against `results/data/<corpus>/index.csv`, which is the authoritative record.
+`rec_id` against `results/<corpus>/data/index.csv`, which is the authoritative record.
 """
 
 import os
@@ -78,7 +78,7 @@ def apply_style():
 
 
 def load_index():
-    """results/data/<corpus>/index.csv with the derived columns the report needs."""
+    """results/<corpus>/data/index.csv with the derived columns the report needs."""
     df = pd.read_csv(INDEX)
     # `u` is the cross-family gain coordinate: u = (g - g*_eig) / (g*_MLE - g*_eig),
     # so u = 0 is the linear instability and u = 1 is chaos onset for EVERY family.

@@ -53,7 +53,7 @@ Three sources, in order of preference:
 
 1. **`metrics/<set>/values.csv`** — a metric already computed over recordings. Join on
    `rec_id`, or use the denormalized selector columns directly.
-2. **`results/data/<corpus>/index.csv` + `read_recording`** — when the study needs a metric nobody has
+2. **`results/<corpus>/data/index.csv` + `read_recording`** — when the study needs a metric nobody has
    computed yet. Prefer adding it to `research/pipeline/metrics/registry.jl` and running the runner over
    writing a one-off loop. Recordings are addressed by parameter, so a driven/autonomous
    pair differs only in the first path component.

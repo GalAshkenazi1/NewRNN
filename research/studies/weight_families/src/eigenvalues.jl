@@ -3,7 +3,7 @@
 #
 #   julia --project=. -t 10 research/studies/weight_families/src/eigenvalues.jl
 #
-# Rebuilds each network from the seed `results/data/<corpus>/index.csv` stores and takes the full eigenvalue
+# Rebuilds each network from the seed `results/<corpus>/data/index.csv` stores and takes the full eigenvalue
 # decomposition of W0 -- the unit-gain matrix, before `set_gain!` touches it. Writes one npz
 # per (family, param, realization) plus an index of the derived numbers.
 #

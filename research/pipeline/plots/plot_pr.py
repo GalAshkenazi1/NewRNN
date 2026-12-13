@@ -7,10 +7,10 @@
     nan_table_alpha_x_gain.png  alpha x rung, each cell = how many recordings returned NaN
     summary.csv                 the numbers behind all four
 
-READ-ONLY. Every number comes from `<set>/values.csv` plus `results/data/<corpus>/index.csv`; nothing is
+READ-ONLY. Every number comes from `<set>/values.csv` plus `results/<corpus>/data/index.csv`; nothing is
 simulated and no trajectory is opened.
 
-    python3 research/pipeline/plots/plot_pr.py results/metrics/levy_n3000/covPR [--metric pr_cov] [--M 3000]
+    python3 research/pipeline/plots/plot_pr.py results/levy_n3000/metrics/covPR [--metric pr_cov] [--M 3000]
     python3 research/pipeline/plots/plot_pr.py <set> --axis family --out-dir <dir>
 
 Figures land in `<set>/figures/`, or in `--out-dir`.
@@ -23,7 +23,7 @@ Why the index join
 ------------------
 `values.csv` carries the selector columns it needs for plotting (alpha, gain_index, g, drive)
 but NOT the two landmarks, because those describe the *network*, not the measurement.
-`results/data/<corpus>/index.csv` has them per recording, so the join is on `rec_id`.
+`results/<corpus>/data/index.csv` has them per recording, so the join is on `rec_id`.
 
 Why the landmarks are drawn as bands, not lines
 -----------------------------------------------

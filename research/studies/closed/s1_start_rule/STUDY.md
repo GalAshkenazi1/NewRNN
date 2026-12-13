@@ -15,7 +15,7 @@ Re-ran the gain scan under different initial-condition rules and compared the cr
 
 ## Produced
 
-`results/closed/s1_start_rule/`
+`results/studies/s1_start_rule/`
 
 ## Findings
 

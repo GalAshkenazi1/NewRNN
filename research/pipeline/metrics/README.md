@@ -2,25 +2,25 @@
 
 Runs every registered metric over a corpus and writes one long-format table per metric set.
 
-**Consumes** `results/data/<corpus>/` — `index.csv` and the trajectories it points at.
+**Consumes** `results/<corpus>/data/` — `index.csv` and the trajectories it points at.
 
 **Produces**
-- `results/metrics/<corpus>/<set>/values.csv` — long format, one row per
+- `results/<corpus>/metrics/<set>/values.csv` — long format, one row per
   `(rec_id, M, repeat, metric, quantity)`. Every metric emits several quantities and which
   one is "the number" is a property of the metric, not of the plotting.
-- `results/metrics/<corpus>/<set>/manifest.json` — the registry entries, M grid, seed,
+- `results/<corpus>/metrics/<set>/manifest.json` — the registry entries, M grid, seed,
   Julia version, thread count and git sha of the run.
-- `results/pcs/<corpus>/` — `pcs_index.csv` plus `scores/*.npz` (PC projections).
+- `results/<corpus>/pcs/` — `pcs_index.csv` plus `scores/*.npz` (PC projections).
 
 **Run**
 
 ```bash
 julia --project=. -t 16 research/pipeline/metrics/run_metrics.jl \
     --metrics pr_cov,pr_pear,state_class --m-grid 625 --repeats 1 \
-    --data-root results/data/spatial_n625 --out results/metrics/spatial_n625/basic
+    --data-root results/spatial_n625/data --out results/spatial_n625/metrics/basic
 
 julia --project=. -t 16 research/pipeline/metrics/pca_project.jl \
-    --data-root results/data/spatial_n625 --out results/pcs/spatial_n625
+    --data-root results/spatial_n625/data --out results/spatial_n625/pcs
 ```
 
 `--metrics --list` prints the registry.

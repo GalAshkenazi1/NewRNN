@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Scatter the first three PCs of recorded trajectories.
 
-READ-ONLY on `results/pcs/levy_n3000/`, which `research/pipeline/metrics/pca_project.jl` writes.
+READ-ONLY on `results/levy_n3000/pcs/`, which `research/pipeline/metrics/pca_project.jl` writes.
 No trajectory is opened here and nothing is simulated.
 
     python3 research/pipeline/plots/plot_pcs.py                         # alpha x gain grid, autonomous

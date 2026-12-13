@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The first three PCs of the trajectory, five families × selected rungs.
 
-READ-ONLY on `results/pcs/spatial_n625/`. Figures go to `plots/metrics/`.
+READ-ONLY on `results/spatial_n625/pcs/`. Figures go to `plots/metrics/`.
 
     python3 research/studies/spatial_n625/src/plot_pcs.py
     python3 research/studies/spatial_n625/src/plot_pcs.py --rungs "g*_eig,u = 0.5,g*_MLE,mle x 2.0"
@@ -33,7 +33,7 @@ from mpl_toolkits.mplot3d import Axes3D  # noqa: F401
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sp625 import FAMILIES, INK, INK2, METRICS, PLOTS, index  # noqa: E402
 
-PCS = os.path.join(os.path.dirname(os.path.dirname(METRICS)), "pcs", "spatial_n625")
+PCS = os.path.join(os.path.dirname(METRICS), "pcs")   # results/<corpus>/pcs
 VAR_FLOOR = 1e-8          # below this the trajectory decayed; there is nothing to draw
 DEFAULT_RUNGS = ["g*_eig", "u = 0.25", "g*_MLE", "mle x 1.35", "mle x 2.0"]
 

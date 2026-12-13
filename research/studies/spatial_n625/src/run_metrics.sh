@@ -3,8 +3,8 @@
 # Sequential: each stage streams the same 38 GB, so concurrency queues on disk not cores.
 set -u
 cd "$(dirname "$0")/../../.."
-ROOT=results/metrics/spatial_n625
-DATA=results/data/spatial_n625
+ROOT=results/spatial_n625/metrics
+DATA=results/spatial_n625/data
 LOG="${LOG:-$ROOT}"
 mkdir -p "$ROOT"
 run () {

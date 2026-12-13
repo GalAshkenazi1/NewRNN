@@ -15,7 +15,7 @@ Fine gain scans around the crossing; six verification checks in `src/common.py`.
 
 ## Produced
 
-`results/closed/s4_transition_dynamics/`
+`results/studies/s4_transition_dynamics/`
 
 ## Findings
 

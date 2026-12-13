@@ -49,29 +49,32 @@ if !isdefined(@__MODULE__, :REPO_ROOT)
     # the bulk on another volume sets HEAVYRNN_DATA. index.csv stores the relative path,
     # the seed and the sha256 either way, so a recording stays identifiable whether or not
     # its bytes are present locally.
-    const DATA_ROOT = get(ENV, "HEAVYRNN_DATA", joinpath(RESULTS_DIR, "data"))
+    # Normally results/<corpus>/data. HEAVYRNN_DATA names a directory OF CORPORA on
+    # another volume, so corpus_data(c) becomes $HEAVYRNN_DATA/<c>.
+    const DATA_ROOT = get(ENV, "HEAVYRNN_DATA", "")
 
-    const CORPORA = ("levy_n3000", "families_n3025", "spatial_n625")
+    const CORPORA = ("levy_n2000", "levy_n3000", "families_n3025", "spatial_n625")
 
-    "results/data/<corpus>/... -- index.csv and the recording tree."
+    "results/<corpus>/data/... -- index.csv and the recording tree."
     corpus_data(corpus::AbstractString, parts::AbstractString...) =
-        joinpath(DATA_ROOT, corpus, parts...)
+        isempty(DATA_ROOT) ? joinpath(RESULTS_DIR, corpus, "data", parts...) :
+                             joinpath(DATA_ROOT, corpus, parts...)
 
-    "results/landmarks/<corpus>/... -- units.csv, the g*_eig / g*_MLE tables."
+    "results/<corpus>/landmarks/... -- units.csv, the g*_eig / g*_MLE tables."
     landmarks_dir(corpus::AbstractString, parts::AbstractString...) =
-        joinpath(RESULTS_DIR, "landmarks", corpus, parts...)
+        joinpath(RESULTS_DIR, corpus, "landmarks", parts...)
 
-    "results/metrics/<corpus>/<set>/values.csv"
+    "results/<corpus>/metrics/<set>/values.csv"
     metrics_dir(corpus::AbstractString, parts::AbstractString...) =
-        joinpath(RESULTS_DIR, "metrics", corpus, parts...)
+        joinpath(RESULTS_DIR, corpus, "metrics", parts...)
 
-    "results/pcs/<corpus>/ -- pcs_index.csv and scores/*.npz"
+    "results/<corpus>/pcs/ -- pcs_index.csv and scores/*.npz"
     pcs_dir(corpus::AbstractString, parts::AbstractString...) =
-        joinpath(RESULTS_DIR, "pcs", corpus, parts...)
+        joinpath(RESULTS_DIR, corpus, "pcs", parts...)
 
-    "results/plots/<corpus>/<topic>/ -- the only tree a figure may write to."
+    "results/<corpus>/plots/<topic>/ -- the only tree a figure may write to."
     plots_dir(corpus::AbstractString, parts::AbstractString...) =
-        joinpath(RESULTS_DIR, "plots", corpus, parts...)
+        joinpath(RESULTS_DIR, corpus, "plots", parts...)
 
     "research/studies/<name>/... (closed ones live under research/studies/closed/)."
     study(parts::AbstractString...) = joinpath(RESEARCH_DIR, "studies", parts...)
@@ -87,5 +90,9 @@ if !isdefined(@__MODULE__, :REPO_ROOT)
     run supersedes an older one, and most still hardcode a timestamp.
     """
     run_dir(parts::AbstractString...) = joinpath(RESULTS_DIR, parts...)
+
+    "results/studies/<name>/ -- output that belongs to a QUESTION, not to a corpus."
+    studies_dir(name::AbstractString, parts::AbstractString...) =
+        joinpath(RESULTS_DIR, "studies", name, parts...)
 
 end

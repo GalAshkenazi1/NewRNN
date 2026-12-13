@@ -15,7 +15,7 @@ Gain scan with the metrics of the time.
 
 ## Produced
 
-`results/closed/gain_transition/` (if present)
+`results/studies/gain_transition/` (if present)
 
 ## Findings
 

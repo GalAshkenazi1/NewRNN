@@ -15,7 +15,7 @@ Analytic walkthrough against `notes/literature/clark 2026.pdf` (arXiv:2610.12426
 
 ## Produced
 
-`results/closed/s5_levy_lyapunov/`
+`results/studies/s5_levy_lyapunov/`
 
 ## Findings
 

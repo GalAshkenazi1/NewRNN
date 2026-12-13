@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The spectrum of W0 in the complex plane, for all eight weight families.
 
-READ-ONLY on `results/landmarks/families_n3025/eigenvalues/`, which
+READ-ONLY on `results/families_n3025/landmarks/eigenvalues/`, which
 `research/studies/weight_families/src/eigenvalues.jl` writes. Nothing is simulated here.
 
     python3 research/studies/weight_families/report/plot_spectra.py

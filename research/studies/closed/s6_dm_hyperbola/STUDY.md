@@ -15,7 +15,7 @@ Fitted the D(M) curves from Q1 v1 across all alphas against a one-parameter hype
 
 ## Produced
 
-`results/closed/s6_dm_hyperbola/`
+`results/studies/s6_dm_hyperbola/`
 
 ## Findings
 

@@ -34,6 +34,12 @@ def rel(p):
     return os.path.relpath(p, REPO)
 
 
+def corpora():
+    """The corpus directories: results/ entries that are not studies/ or a file."""
+    return sorted(d for d in os.listdir(RESULTS)
+                  if os.path.isdir(os.path.join(RESULTS, d)) and d != "studies")
+
+
 def read_json(p):
     try:
         with open(p) as fh:
@@ -45,10 +51,9 @@ def read_json(p):
 def entries():
     out = []
 
-    # --- landmark runs: results/landmarks/<corpus>/<family>/<run id>/
-    base = os.path.join(RESULTS, "landmarks")
-    for corpus in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-        cdir = os.path.join(base, corpus)
+    # --- landmark runs: results/<corpus>/landmarks/<family>/<run id>/
+    for corpus in corpora():
+        cdir = os.path.join(RESULTS, corpus, "landmarks")
         if not os.path.isdir(cdir):
             continue
         for fam in sorted(os.listdir(cdir)):
@@ -74,10 +79,9 @@ def entries():
                               "params": meta.get("params")},
                     git_sha=cfg.get("git_sha"), status="ok"))
 
-    # --- metric sets: results/metrics/<corpus>/<set>/
-    base = os.path.join(RESULTS, "metrics")
-    for corpus in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-        cdir = os.path.join(base, corpus)
+    # --- metric sets: results/<corpus>/metrics/<set>/
+    for corpus in corpora():
+        cdir = os.path.join(RESULTS, corpus, "metrics")
         if not os.path.isdir(cdir):
             continue
         for s in sorted(os.listdir(cdir)):
@@ -98,19 +102,19 @@ def entries():
                           "metrics": sorted((m.get("metrics") or {}).keys()) or None},
                 git_sha=m.get("git_sha"), status="ok"))
 
-    # --- recorded corpora: results/data/<corpus>/index.csv
-    base = os.path.join(RESULTS, "data")
-    for corpus in sorted(os.listdir(base)) if os.path.isdir(base) else []:
-        idx = os.path.join(base, corpus, "index.csv")
+    # --- recorded corpora: results/<corpus>/data/index.csv
+    for corpus in corpora():
+        ddir = os.path.join(RESULTS, corpus, "data")
+        idx = os.path.join(ddir, "index.csv")
         if not os.path.isfile(idx):
             continue
         n = sum(1 for _ in open(idx)) - 1
         npz = sum(len([f for f in fs if f.endswith(".npz")])
-                  for _, _, fs in os.walk(os.path.join(base, corpus)))
+                  for _, _, fs in os.walk(ddir))
         out.append(dict(
             id=corpus, stage="recordings", corpus=corpus, started=None,
             description=None, command=None,
-            outputs=[rel(os.path.join(base, corpus))],
+            outputs=[rel(ddir)],
             produced={"recordings": n, "trajectories_present": npz},
             git_sha=None, status="ok"))
 

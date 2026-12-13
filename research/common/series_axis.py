@@ -5,7 +5,7 @@ Every plotting script in this directory was written against one corpus, in which
 thing that varied between networks was the tail index, so `alpha` was hard-coded as the
 series axis -- the panel rows, the x of the "D against series" figures, the 3D surface's
 x, the per-figure filename. The weight-families corpus varies the weight LAW instead and
-has no alpha at all (`results/data/<corpus>/index.csv` carries `family` + `family_param`; `alpha` is empty).
+has no alpha at all (`results/<corpus>/data/index.csv` carries `family` + `family_param`; `alpha` is empty).
 
 This module is the one place that knows which it is. A script asks for an axis, gets back
 a numeric key per row plus the strings to label it with, and is otherwise unchanged -- so
@@ -114,7 +114,7 @@ class Axis:
     def key(self, row):
         """The series value of a values.csv / pcs_index.csv row, or None to drop it.
 
-        Dropping is how the two corpora are kept apart: they share `results/data/<corpus>/index.csv` and a
+        Dropping is how the two corpora are kept apart: they share `results/<corpus>/data/index.csv` and a
         values.csv may hold either, so an alpha axis returns None on a family recording
         and a family axis returns None on a Levy one. No script needs its own filter.
         """

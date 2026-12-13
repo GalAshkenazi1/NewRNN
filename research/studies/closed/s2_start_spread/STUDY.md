@@ -15,7 +15,7 @@ Many initial conditions per network across the alpha range; spread of the result
 
 ## Produced
 
-`results/closed/s2_start_spread/`
+`results/studies/s2_start_spread/`
 
 ## Findings
 

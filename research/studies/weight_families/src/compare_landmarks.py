@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """g*_MLE / g*_eig across weight families — the question the landmark stage exists to answer.
 
-READ-ONLY on `results/landmarks/families_n3025/<family>/q2v3_*/` and the alpha-stable
+READ-ONLY on `results/families_n3025/landmarks/<family>/q2v3_*/` and the alpha-stable
 reference run.
 
     python3 research/studies/weight_families/src/compare_landmarks.py

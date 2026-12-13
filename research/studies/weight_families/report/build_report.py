@@ -3,7 +3,7 @@
 
     python3 build_report.py [--out weight_families_report.pdf]
 
-Everything is computed from results/data/<corpus>/index.csv plus the metric tables under
+Everything is computed from results/<corpus>/data/index.csv plus the metric tables under
 results/plots/. Sections whose metrics have not finished yet are skipped with a
 note rather than faked, so the report is always honest about what it contains.
 """
@@ -1131,7 +1131,7 @@ def main():
             t.columns = ["family", "parameter", "value", "n", "g*_eig", "g*_MLE",
                          "ratio", "IQR lo", "IQR hi"]
             table_page(pdf, "Landmarks by family", t,
-                       note="From the landmark stage (results/landmarks/families_n3025). "
+                       note="From the landmark stage (results/families_n3025/landmarks). "
                             "6–8 realizations per row.")
         if top is not None:
             table_page(pdf, "Covariance PR at g = 2 g*_MLE", top,

@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 N_REAL="${1:-8}"
 THREADS="${THREADS:-10}"
-ROOT=results/landmarks/families_n3025
+ROOT=results/families_n3025/landmarks
 
 run_family () {
   local family="$1" params="$2"; shift 2

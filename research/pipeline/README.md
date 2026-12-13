@@ -17,10 +17,10 @@ version history.
 
 | stage | reads | writes |
 |---|---|---|
-| `landmarks` | nothing (draws W₀ from seeds) | `results/landmarks/<corpus>/<family>/` |
-| `recordings` | `results/landmarks/` | `results/data/<corpus>/` |
-| `metrics` | `results/data/` | `results/metrics/<corpus>/<set>/`, `results/pcs/<corpus>/` |
-| `plots` | `results/metrics/`, `results/pcs/` | `results/plots/<corpus>/<topic>/` |
+| `landmarks` | nothing (draws W₀ from seeds) | `results/<corpus>/landmarks/<family>/` |
+| `recordings` | `results/landmarks/` | `results/<corpus>/data/` |
+| `metrics` | `results/data/` | `results/<corpus>/metrics/<set>/`, `results/<corpus>/pcs/` |
+| `plots` | `results/metrics/`, `results/pcs/` | `results/<corpus>/plots/<topic>/` |
 
 **The order is not a convention, it is a dependency.** The gain ladder every recording sits
 on is built from that network's own `g*_eig` and `g*_MLE`, so a recording whose landmarks

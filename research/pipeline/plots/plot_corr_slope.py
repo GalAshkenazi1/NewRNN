@@ -3,7 +3,7 @@
 
 READ-ONLY on a scaleDep metric set's `values.csv`.
 
-    python3 research/pipeline/plots/plot_corr_slope.py results/metrics/levy_n3000/scaleDep
+    python3 research/pipeline/plots/plot_corr_slope.py results/levy_n3000/metrics/scaleDep
     python3 research/pipeline/plots/plot_corr_slope.py <set> --m 256 --axis family
 
 `d_corr_slope` is the log-log slope of C(r) over the lowest radii that hold enough pairs

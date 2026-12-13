@@ -1,7 +1,7 @@
 #!/usr/bin/env julia
 # Project every recording onto its own first three principal components.
 #
-#   julia --project=. -t 16 research/pipeline/metrics/pca_project.jl --out results/pcs/levy_n3000
+#   julia --project=. -t 16 research/pipeline/metrics/pca_project.jl --out results/levy_n3000/pcs
 #   julia --project=. -t 16 research/pipeline/metrics/pca_project.jl --out <dir> \
 #       --families lognormal,gauss_plus_spatial,lognormal_plus_spatial
 #
@@ -42,7 +42,7 @@ using Base.Threads: @threads, nthreads, Atomic, atomic_add!
 const REPO = normpath(joinpath(@__DIR__, "..", ".."))
 
 function parse_args(argv)
-    opts = Dict{String,Any}("out" => joinpath(REPO, "results/pcs/levy_n3000"),
+    opts = Dict{String,Any}("out" => joinpath(REPO, "results/levy_n3000/pcs"),
                             "data-root" => joinpath(REPO, "data"),
                             "stride" => 1, "n-pc" => 3, "drive" => "", "alphas" => "",
                             "families" => "")

@@ -8,7 +8,7 @@
 # value is worth 39 GB is decided at the gate, from the landmark ratios, not in advance.
 #
 # Autonomous first, then driven, SEQUENTIALLY. Two concurrent sweeps would race on
-# results/data/<corpus>/index.csv -- append_index!'s ReentrantLock is per-process -- and this box is
+# results/<corpus>/data/index.csv -- append_index!'s ReentrantLock is per-process -- and this box is
 # memory-bandwidth bound anyway (notes: compute_box.md), so concurrency buys nothing.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -18,7 +18,7 @@ shift 2
 THREADS="${THREADS:-10}"
 N="${N:-3025}"
 N_REAL="${N_REAL:-6}"
-LM_ROOT=results/landmarks/families_n3025/$FAMILY
+LM_ROOT=results/families_n3025/landmarks/$FAMILY
 
 dirs=$(find "$LM_ROOT" -maxdepth 1 -name 'q2v3_*' -type d 2>/dev/null | sort)
 [ -z "$dirs" ] && { echo "ERROR: no landmark run under $LM_ROOT — run the landmark stage first" >&2; exit 1; }
