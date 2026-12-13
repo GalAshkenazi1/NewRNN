@@ -1,0 +1,41 @@
+{
+ "alphas": [
+  2.0,
+  1.5,
+  1.0
+ ],
+ "Ns": [
+  1000,
+  2000,
+  4000,
+  8000,
+  16000,
+  32000
+ ],
+ "g_ratios": [
+  0.9,
+  1.2,
+  2.0
+ ],
+ "Ks": [
+  25,
+  50,
+  100,
+  200,
+  400
+ ],
+ "n_recordings": 20,
+ "X": 50,
+ "T_warm": 1000,
+ "T_rec": 10000,
+ "sigma": 0.01,
+ "x0_scale": 0.1,
+ "fitII_start_N_over_K": 5.0,
+ "example_K": 200,
+ "example_M_max": 4096,
+ "example_X_large": 10,
+ "split_gap": 100,
+ "seed_base": 9000,
+ "workers": 2,
+ "keep_raw": false
+}

@@ -1,0 +1,38 @@
+Precompiling packages...
+   5094.2 ms  ✓ HeavyRNN
+  1 dependency successfully precompiled in 5 seconds. 273 already precompiled.
+┌ Info: progress
+└   unit = "10/32"
+┌ Info: progress
+└   unit = "20/32"
+┌ Info: progress
+└   unit = "30/32"
+┌ Info: progress
+└   unit = "32/32"
+┌ Info: sweep finished
+│   outdir = "studies/spatial_n625/results/dog_spatial/q2v3_20261208T130743"
+└   rows = 32
+========================================================================================
+family             : dog_spatial
+shape parameter    : c = [0.01, 0.032, 0.05, 0.1]
+sheet              : 25 x 25 periodic
+DoG widths         : lambda1 = 1.000, lambda2 = 3.000
+N                  : 625
+units              : 4 params x 8 realizations = 32
+seed_salt          : 1895143944
+fingerprint        : d85baefce79fee39
+threads            : 10
+========================================================================================
+
+MEASURED: 19.2 evals/unit, 0.03 h wall for 32 units
+excluded: 3 of 32
+   non_monotone           1
+   bisect_inconsistent    2
+
+median g*_MLE/g*_eig by c (kept units):
+   c      0.01    ratio 1.3203   g*_eig 0.96194   g*_MLE 1.2705   (n=8)
+   c      0.032   ratio 1.3168   g*_eig 0.92068   g*_MLE 1.2049   (n=8)
+   c      0.05    ratio 1.5310   g*_eig 0.87435   g*_MLE 1.3388   (n=6)
+   c      0.1     ratio 1.5000   g*_eig 0.70981   g*_MLE 1.1147   (n=7)
+
+outdir: studies/spatial_n625/results/dog_spatial/q2v3_20261208T130743

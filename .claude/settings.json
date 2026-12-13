@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 research/n_dim/src/plotting.py --results \"research/n_dim/OLDER_RESULTS/first demo/results\" --plots research/n_dim/plots)",
+      "Bash(pip install *)",
+      "Bash(python3 research/n_dim/src/plotting.py --results \"research/n_dim/OLDER_RESULTS/first demo/results\" --plots \"research/n_dim/OLDER_RESULTS/first demo/plots\")",
+      "Bash(tmux ls *)",
+      "Bash(tmux capture-pane *)",
+      "Bash(nvidia-smi --query-gpu=memory.used,memory.total,utilization.gpu --format=csv)",
+      "Bash(timeout 600 julia --project=. -e ' *)",
+      "Bash(ps -o pid=,etime=,%cpu= -p 501008)",
+      "Bash(nice -n 15 julia --project=. -t 1 -e ' *)",
+      "Bash(python3 -c ' *)",
+      "Bash(Q2V2='/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v2/src' RUNDIR='/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v2/results/q2v2_mle_20261102T120953' julia --project=. /tmp/claude-1000/-home-gal-ashkenazi-code-RNN-Research-NewRNN/78e37d76-cd47-487b-bae6-1906b2990768/scratchpad/mkfigs.jl)",
+      "Bash(Q2V2='/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v2/src' RUNDIR='/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v2/results/q2v2_mle_20261102T120953' julia --project=. /tmp/claude-1000/-home-gal-ashkenazi-code-RNN-Research-NewRNN/78e37d76-cd47-487b-bae6-1906b2990768/scratchpad/mkmass.jl)",
+      "Bash(python3 research-new/studies/s3_threshold/src/analyze_s3.py)",
+      "Bash(python3 research-new/studies/s3_threshold/src/plots.py)",
+      "Bash(python3 research-new/studies/s3_threshold/src/build_thresholded_run.py --thr 1e-3)",
+      "Bash(python3 research-new/studies/s3_threshold/src/plot_curves.py)"
+    ]
+  }
+}

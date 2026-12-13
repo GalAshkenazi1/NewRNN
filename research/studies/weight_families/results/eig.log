@@ -1,0 +1,4 @@
+networks : 48
+threads  : 10
+out      : /home/gal-ashkenazi/code/RNN Research/NewRNN/studies/weight_families/results/eigenvalues
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/studies/weight_families/results/eigenvalues/spectra_index.csv  (2.5 min)

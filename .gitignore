@@ -1,74 +1,45 @@
-# ---- studies/research-old: the archived previous phase, 72 GB, none of it tracked ----
-# Moved under studies/ on 2026-11-30. These rules carry the studies/ prefix now; without
-# it they matched nothing and `git add -A` would have staged 14,525 .npz and 72 GB.
-# n_dim research results (large, regenerable)
-studies/research-old/n_dim/results/
-studies/research-old/n_dim/plots/
-studies/research-old/n_dim/archive/
+# ============================================================================
+# One rule decides everything here: TRAJECTORIES ARE BULK, MEASUREMENTS ARE NOT.
+#
+# The previous version excluded whole result TREES (`studies/**/results*/`) to keep probe
+# .npz out of git. That also hid 41 of the 51 units.csv -- hours of Lyapunov bisection, and
+# the definition of every gain rung in the corpus -- behind a rule nobody re-read. A single
+# `git clean -xdf` would have destroyed them.
+#
+# So: exclude .npz by extension, never a directory that holds measurements. Every .csv,
+# .json, .md and .png under results/ is tracked, because each is either expensive to make
+# or tiny.
+# ============================================================================
 
-# n_dim sweep progress logs (regenerated every run)
-studies/research-old/n_dim/temp/*
-!studies/research-old/n_dim/temp/.gitkeep
+# Trajectories and probe dumps: large, and reproducible bit-for-bit from the seed in
+# index.csv (verified -- rebuilt rho_W0 matches the recorded value to 0.0e+00).
+*.npz
 
-studies/research-old/weights_eigen/data
-studies/research-old/weights_eigen/plots
+# This includes results/pcs/**/scores/*.npz -- 516 MB of PC projections. They are NOT
+# reproducible now that the trajectories are gone, which argued for tracking them, but half
+# a gigabyte of binary in git history forever is the larger cost. The number every figure
+# actually quotes -- pc_var_sum, total_var -- lives in pcs_index.csv, which IS tracked; only
+# the 3-D PC grids need the raw scores, and those can be remade by re-recording.
+# Reverse this by deleting the next line if the grids turn out to matter more.
 
-# n_dim/archive is the big one: 42 GB of per-seed weight matrices, every one of them
-# regenerable from the (N, alpha, g, seed_value) recorded in its run_config.json.
-studies/research-old/n_dim/archive/
+# Julia
+/Manifest.toml.bak
+deps/build.log
+*.jl.*.cov
+*.jl.cov
+*.jl.mem
 
-studies/research-old/n_dim/metrics/near_zero_mass/plots/*
-
-# subsampling raw trajectories (tens of GB, regenerable)
-studies/research-old/subsampling/data/*/trajectories/
-
-
-# Python bytecode caches
+# Python
 __pycache__/
+*.py[cod]
+.ipynb_checkpoints/
 
-# editor / agent tooling
-.claude/
+# Editors / OS
+.DS_Store
+*.swp
+*~
 .vscode/
 
-# Run outputs (regenerable). Two rules, because the first matches only a directory
-# literally named "results" -- Q2 v3 keeps siblings called results_alpha_fill/,
-# results_alpha_fill2/ and results_combined/ holding 4350 probe .npz, 105 MB.
-studies/**/results/
-studies/**/results_*/
-
-# Recorded trajectories. Only the ARRAYS are ignored: they are large and regenerable
-# from the seed. Every recording's config.json and data/index.csv stay tracked, so git
-# records which recordings exist and what each one is, even though it cannot hold them.
-data/**/*.npz
-
-# Metric tables, on the same footing as run outputs: regenerable from data/ by
-# metrics/src/run_metrics.jl. Their manifests stay tracked.
-metrics/**/values.csv
-# `metrics/*/values.csv` alone missed a set nested one level deeper, e.g.
-# metrics/results/sweep_1_12/covPR/values.csv. `**` matches at any depth.
-
-# ---- the N=625 spatial study (studies/spatial_n625/) ----
-# The two rules above contain a slash, so git anchors them to THIS directory: `data/**/*.npz`
-# matches data/ at the repo root and nothing under studies/. A study that keeps its own data
-# root therefore had its trajectories fully git-addable. These are the unanchored forms.
-**/data/**/*.npz
-**/metrics/**/values.csv
-
-# Per-recording PC scores: 1080 files, 195 MB, and every one is regenerable from the
-# trajectory by metrics/src/pca_project.jl in 8 minutes. Same rule as the trajectories
-# themselves -- the arrays stay out, the index that says what they are stays in, so
-# pcs_index.csv and manifest.json are tracked and the scores are not.
-metrics/**/scores/*.npz
-
-# EXCEPTION, added 2026-12-08. The rules above ignore every studies/**/results*/ tree,
-# which swept up the LANDMARK tables with the bulk. Those are not regenerable in any
-# practical sense -- units.csv is the output of hours of Lyapunov bisection and it is what
-# defines g*_eig and g*_MLE, i.e. every gain rung in the corpus -- and the Gaussian control
-# run (family `gauss`) exists ONLY there, because it produced no recordings and so has no
-# row in data/index.csv to fall back on. 2.0 MB in total.
-#
-# git cannot re-include a file whose parent directory is excluded, so these were added with
-# `git add -f` and stay tracked from then on. A NEW landmark run needs the same:
-#   find studies -path '*results*' \( -name units.csv -o -name config.json \
-#        -o -name state.json -o -name eigen_curve.csv \) | xargs git add -f
-# The probes/*.npz beside them stay ignored, and are the reason the tree is excluded.
+# Scratch
+/tmp/
+*.log.gz

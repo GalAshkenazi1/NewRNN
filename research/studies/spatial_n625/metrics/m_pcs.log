@@ -1,0 +1,35 @@
+┌ Info: progress
+│   done = "100/1080"
+└   elapsed_min = 0.1
+┌ Info: progress
+│   done = "200/1080"
+└   elapsed_min = 0.2
+┌ Info: progress
+│   done = "300/1080"
+└   elapsed_min = 0.3
+┌ Info: progress
+│   done = "400/1080"
+└   elapsed_min = 0.4
+┌ Info: progress
+│   done = "500/1080"
+└   elapsed_min = 0.5
+┌ Info: progress
+│   done = "600/1080"
+└   elapsed_min = 0.6
+┌ Info: progress
+│   done = "700/1080"
+└   elapsed_min = 0.7
+┌ Info: progress
+│   done = "800/1080"
+└   elapsed_min = 0.8
+┌ Info: progress
+│   done = "900/1080"
+└   elapsed_min = 0.9
+┌ Info: progress
+│   done = "1000/1080"
+└   elapsed_min = 1.0
+recordings : 1080
+out        : /home/gal-ashkenazi/code/RNN Research/NewRNN/studies/spatial_n625/metrics/pcs
+stride     : 1   n_pc: 3
+threads    : 16
+wrote /home/gal-ashkenazi/code/RNN Research/NewRNN/studies/spatial_n625/metrics/pcs/pcs_index.csv  (1.1 min)

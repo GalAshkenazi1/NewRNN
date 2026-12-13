@@ -1,0 +1,23 @@
+# Q2 v3 source fingerprint
+# recorded_at 2026-11-25T14:45:56+02:00
+# git_sha     95b63f45b5787e85f098f856b31094c9947e8946
+# git_dirty   yes
+#
+# sha256  mtime  path
+a960deb7f18d878b 2026-11-24T16:59:47 src/HeavyRNN.jl
+5b56e7e11263891e 2026-10-20T10:28:20 src/types.jl
+c26b19d97c2bef2e 2026-10-20T10:28:20 src/dynamics.jl
+cb9cc67c8b061957 2026-06-07T20:21:05 src/weights.jl
+bf6ebad5dedf2648 2026-04-13T12:16:48 src/recorders.jl
+25dc9c3910522ab0 2026-04-13T12:16:48 src/simulate.jl
+5190c8a16662d11b 2026-10-20T10:28:20 src/sweeps.jl
+d34df74ba284bd2b 2026-11-15T13:11:56 src/analysis/lyapunov.jl
+b6237da10586a8d3 2026-10-21T14:00:56 src/analysis/participation.jl
+b0b5e7e53761668f 2026-10-20T10:28:20 src/analysis/diagnostics.jl
+334ff6c7c9366682 2026-11-09T14:08:08 src/analysis/svca.jl
+35668959e9102526 2026-11-18T15:54:41 research-new/q2_critical_gain/v3/src/q2.jl
+72e0d97573b532c0 2026-11-18T15:54:34 research-new/q2_critical_gain/v3/src/run.jl
+b570e1b8e851d581 2026-11-18T15:51:44 research-new/q2_critical_gain/v3/src/analysis.jl
+c45a59774d421679 2026-11-18T15:51:25 research-new/q2_critical_gain/v3/src/verify.jl
+#
+fa897f9f633abea6 2026-11-24T16:59:13 src/analysis/entropy.jl  (loaded, not on the measurement path)

@@ -1,0 +1,34 @@
+{
+  "autonomous": true,
+  "julia": "1.12.6",
+  "nthreads": 18,
+  "params": {
+    "acc_T": 5000,
+    "alphas": [
+      1.0,
+      1.25,
+      1.5,
+      1.75,
+      1.8,
+      1.85,
+      1.9,
+      1.95,
+      2.0
+    ],
+    "arms": [
+      "fixed",
+      "fresh"
+    ],
+    "hi": 3.0,
+    "init_scale": 0.1,
+    "lo": 0.7,
+    "n_boot": 2000,
+    "n_gains": 24,
+    "n_real": 6,
+    "warmup_T": 500
+  },
+  "q2_units": "/home/gal-ashkenazi/code/RNN Research/NewRNN/research-new/q2_critical_gain/v2/results/q2v2_mle_20261102T120953/units.csv",
+  "question": "did moving the initial condition along the gain axis create the double crossing?",
+  "study": "s1_start_rule",
+  "written_at": "2026-11-16T19:07:06.531"
+}

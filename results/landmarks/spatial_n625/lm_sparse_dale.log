@@ -1,0 +1,36 @@
+┌ Info: progress
+└   unit = "10/40"
+┌ Info: progress
+└   unit = "20/40"
+┌ Info: progress
+└   unit = "30/40"
+┌ Info: progress
+└   unit = "40/40"
+┌ Info: sweep finished
+│   outdir = "studies/spatial_n625/results/sparse_dale/q2v3_20261208T130949"
+└   rows = 40
+========================================================================================
+family             : sparse_dale
+shape parameter    : lambda = [0.5, 1.0, 2.0, 4.0, 8.0]
+sheet              : 25 x 25 periodic
+degree / E:I       : 50.0 / 80:20
+N                  : 625
+units              : 5 params x 8 realizations = 40
+seed_salt          : 370648798
+fingerprint        : 71f7ee50765c8f41
+threads            : 10
+========================================================================================
+
+MEASURED: 18.2 evals/unit, 0.04 h wall for 40 units
+excluded: 9 of 40
+   start_multistable      2
+   bisect_inconsistent    7
+
+median g*_MLE/g*_eig by lambda (kept units):
+   lambda 8       ratio 1.5849   g*_eig 0.96942   g*_MLE 1.5118   (n=7)
+   lambda 4       ratio 1.3574   g*_eig 0.95703   g*_MLE 1.3104   (n=7)
+   lambda 1       ratio 1.7564   g*_eig 0.79993   g*_MLE 1.3753   (n=6)
+   lambda 2       ratio 1.5332   g*_eig 0.90574   g*_MLE 1.4264   (n=6)
+   lambda 0.5     ratio 1.7049   g*_eig 0.76398   g*_MLE 1.4039   (n=5)
+
+outdir: studies/spatial_n625/results/sparse_dale/q2v3_20261208T130949

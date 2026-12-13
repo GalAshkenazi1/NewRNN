@@ -1,0 +1,749 @@
+[
+  {
+    "id": "q2v3_20261203T220639",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-03T22:06:39",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/families_n3025/gauss/q2v3_20261203T220639"
+    ],
+    "produced": {
+      "units": 8,
+      "family": "gauss",
+      "params": [
+        0.0
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261203T222002",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-03T22:20:02",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/families_n3025/lognormal/q2v3_20261203T222002"
+    ],
+    "produced": {
+      "units": 24,
+      "family": "lognormal",
+      "params": [
+        0.5,
+        1.0,
+        1.5
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261203T223802",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-03T22:38:02",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/families_n3025/gauss_plus_spatial/q2v3_20261203T223802"
+    ],
+    "produced": {
+      "units": 24,
+      "family": "gauss_plus_spatial",
+      "params": [
+        0.01,
+        0.032,
+        0.05
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261203T230334",
+    "stage": "landmarks",
+    "corpus": "families_n3025",
+    "started": "2026-12-03T23:03:34",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/families_n3025/lognormal_plus_spatial/q2v3_20261203T230334"
+    ],
+    "produced": {
+      "units": 24,
+      "family": "lognormal_plus_spatial",
+      "params": [
+        0.01,
+        0.032,
+        0.05
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "families_n3025/fullN",
+    "stage": "metrics",
+    "corpus": "families_n3025",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/families_n3025/fullN"
+    ],
+    "produced": {
+      "rows": 34344,
+      "m_grid": [
+        3000
+      ],
+      "metrics": [
+        "entropy_all",
+        "pr_cov",
+        "pr_pear",
+        "state_class",
+        "svca"
+      ]
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "families_n3025/scaleDep",
+    "stage": "metrics",
+    "corpus": "families_n3025",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/families_n3025/scaleDep"
+    ],
+    "produced": {
+      "rows": 225856,
+      "m_grid": [
+        64,
+        256,
+        1024
+      ],
+      "metrics": [
+        "corr_dim",
+        "sdpr"
+      ]
+    },
+    "git_sha": "cf008552ef78ef1f8146f00e456dba1b31bc95a6",
+    "status": "ok"
+  },
+  {
+    "id": "families_n3025",
+    "stage": "recordings",
+    "corpus": "families_n3025",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/data/families_n3025"
+    ],
+    "produced": {
+      "recordings": 648,
+      "trajectories_present": 0
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v2_mle_20261102T120953",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-02T12:09:53",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/v2_results/q2v2_mle_20261102T120953"
+    ],
+    "produced": {
+      "units": 1350,
+      "family": "v2_results",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v2_mle_20261102T120953_thr0p001",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-02T12:09:53",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/v2_results/q2v2_mle_20261102T120953_thr0p001"
+    ],
+    "produced": {
+      "units": 1350,
+      "family": "v2_results",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261117T155720",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-17T15:57:20",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results/q2v3_20261117T155720"
+    ],
+    "produced": {
+      "units": 18,
+      "family": "results",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261117T162102",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-17T16:21:02",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results/q2v3_20261117T162102"
+    ],
+    "produced": {
+      "units": 18,
+      "family": "results",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261118T111510",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-18T11:15:10",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results/q2v3_20261118T111510"
+    ],
+    "produced": {
+      "units": 18,
+      "family": "results",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261118T162235",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-18T16:22:35",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results/q2v3_20261118T162235"
+    ],
+    "produced": {
+      "units": 1350,
+      "family": "results",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261123T201603",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-23T20:16:03",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results_alpha_fill/q2v3_20261123T201603"
+    ],
+    "produced": {
+      "units": 900,
+      "family": "results_alpha_fill",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261125T144643",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-25T14:46:43",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results_alpha_fill2/q2v3_20261125T144643"
+    ],
+    "produced": {
+      "units": 1200,
+      "family": "results_alpha_fill2",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261130T192047",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": "2026-11-30T19:20:47",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results_N3000/q2v3_20261130T192047"
+    ],
+    "produced": {
+      "units": 80,
+      "family": "results_N3000",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_combined_20261125",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results_combined/q2v3_combined_20261125"
+    ],
+    "produced": {
+      "units": 2250,
+      "family": "results_combined",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_combined_20261130",
+    "stage": "landmarks",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/levy_n3000/results_combined/q2v3_combined_20261130"
+    ],
+    "produced": {
+      "units": 3450,
+      "family": "results_combined",
+      "params": null
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000/corrPR",
+    "stage": "metrics",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/levy_n3000/corrPR"
+    ],
+    "produced": {
+      "rows": 3240,
+      "m_grid": [
+        3000
+      ],
+      "metrics": [
+        "pr_pear"
+      ]
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000/covPR",
+    "stage": "metrics",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/levy_n3000/covPR"
+    ],
+    "produced": {
+      "rows": 3240,
+      "m_grid": [
+        3000
+      ],
+      "metrics": [
+        "pr_cov"
+      ]
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000/entropy",
+    "stage": "metrics",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/levy_n3000/entropy"
+    ],
+    "produced": {
+      "rows": 36720,
+      "m_grid": [
+        3000
+      ],
+      "metrics": [
+        "entropy_all"
+      ]
+    },
+    "git_sha": "6e1ce61c9f2fb87a53e1686332a1973ba90bc918",
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000/scaleDep",
+    "stage": "metrics",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/levy_n3000/scaleDep"
+    ],
+    "produced": {
+      "rows": 383360,
+      "m_grid": [
+        64,
+        256,
+        1024
+      ],
+      "metrics": [
+        "corr_dim",
+        "sdpr"
+      ]
+    },
+    "git_sha": "6e1ce61c9f2fb87a53e1686332a1973ba90bc918",
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000/stateClass",
+    "stage": "metrics",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/levy_n3000/stateClass"
+    ],
+    "produced": {
+      "rows": 8640,
+      "m_grid": [
+        3000
+      ],
+      "metrics": [
+        "state_class"
+      ]
+    },
+    "git_sha": "8b8f33246200fe0df7aac08969cca2adafd63c98",
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000/svca",
+    "stage": "metrics",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/levy_n3000/svca"
+    ],
+    "produced": {
+      "rows": 5400,
+      "m_grid": [
+        3000
+      ],
+      "metrics": [
+        "svca"
+      ]
+    },
+    "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+    "status": "ok"
+  },
+  {
+    "id": "levy_n3000",
+    "stage": "recordings",
+    "corpus": "levy_n3000",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/data/levy_n3000"
+    ],
+    "produced": {
+      "recordings": 1080,
+      "trajectories_present": 0
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261208T130609",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:06:09",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/spatial_n625/gauss/q2v3_20261208T130609"
+    ],
+    "produced": {
+      "units": 8,
+      "family": "gauss",
+      "params": [
+        0.0
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261208T130646",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:06:46",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/spatial_n625/gauss_plus_spatial/q2v3_20261208T130646"
+    ],
+    "produced": {
+      "units": 8,
+      "family": "gauss_plus_spatial",
+      "params": [
+        0.032
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261208T130743",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:07:43",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/spatial_n625/dog_spatial/q2v3_20261208T130743"
+    ],
+    "produced": {
+      "units": 32,
+      "family": "dog_spatial",
+      "params": [
+        0.01,
+        0.032,
+        0.05,
+        0.1
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261208T130949",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:09:49",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/spatial_n625/sparse_dale/q2v3_20261208T130949"
+    ],
+    "produced": {
+      "units": 40,
+      "family": "sparse_dale",
+      "params": [
+        0.5,
+        1.0,
+        2.0,
+        4.0,
+        8.0
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "q2v3_20261208T131204",
+    "stage": "landmarks",
+    "corpus": "spatial_n625",
+    "started": "2026-12-08T13:12:04",
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/landmarks/spatial_n625/mult_spatial/q2v3_20261208T131204"
+    ],
+    "produced": {
+      "units": 40,
+      "family": "mult_spatial",
+      "params": [
+        0.5,
+        1.0,
+        2.0,
+        4.0,
+        8.0
+      ]
+    },
+    "git_sha": null,
+    "status": "ok"
+  },
+  {
+    "id": "spatial_n625/basic",
+    "stage": "metrics",
+    "corpus": "spatial_n625",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/spatial_n625/basic"
+    ],
+    "produced": {
+      "rows": 17280,
+      "m_grid": [
+        625
+      ],
+      "metrics": [
+        "pr_cov",
+        "pr_pear",
+        "state_class"
+      ]
+    },
+    "git_sha": "1e8c7de7ce916de075de875dc94be351fd6ade5b",
+    "status": "ok"
+  },
+  {
+    "id": "spatial_n625/covPR",
+    "stage": "metrics",
+    "corpus": "spatial_n625",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/spatial_n625/covPR"
+    ],
+    "produced": {
+      "rows": 5400,
+      "m_grid": [
+        625
+      ],
+      "metrics": [
+        "pr_cov"
+      ]
+    },
+    "git_sha": "db048889d8dd9b3bfbb296201cdc69285beb30f6",
+    "status": "ok"
+  },
+  {
+    "id": "spatial_n625/entropy",
+    "stage": "metrics",
+    "corpus": "spatial_n625",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/spatial_n625/entropy"
+    ],
+    "produced": {
+      "rows": 38880,
+      "m_grid": [
+        625
+      ],
+      "metrics": [
+        "entropy_all"
+      ]
+    },
+    "git_sha": "1e8c7de7ce916de075de875dc94be351fd6ade5b",
+    "status": "ok"
+  },
+  {
+    "id": "spatial_n625/scaleDep",
+    "stage": "metrics",
+    "corpus": "spatial_n625",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/spatial_n625/scaleDep"
+    ],
+    "produced": {
+      "rows": 386504,
+      "m_grid": [
+        64,
+        256,
+        625
+      ],
+      "metrics": [
+        "corr_dim",
+        "sdpr"
+      ]
+    },
+    "git_sha": "1e8c7de7ce916de075de875dc94be351fd6ade5b",
+    "status": "ok"
+  },
+  {
+    "id": "spatial_n625/svca",
+    "stage": "metrics",
+    "corpus": "spatial_n625",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/metrics/spatial_n625/svca"
+    ],
+    "produced": {
+      "rows": 7560,
+      "m_grid": [
+        625
+      ],
+      "metrics": [
+        "svca"
+      ]
+    },
+    "git_sha": "1e8c7de7ce916de075de875dc94be351fd6ade5b",
+    "status": "ok"
+  },
+  {
+    "id": "spatial_n625",
+    "stage": "recordings",
+    "corpus": "spatial_n625",
+    "started": null,
+    "description": null,
+    "command": null,
+    "outputs": [
+      "results/data/spatial_n625"
+    ],
+    "produced": {
+      "recordings": 1080,
+      "trajectories_present": 0
+    },
+    "git_sha": null,
+    "status": "ok"
+  }
+]

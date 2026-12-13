@@ -1,0 +1,24 @@
+┌ Info: progress
+└   unit = "8/8"
+┌ Info: sweep finished
+│   outdir = "studies/spatial_n625/results/gauss_plus_spatial/q2v3_20261208T130646"
+└   rows = 8
+========================================================================================
+family             : gauss_plus_spatial
+shape parameter    : c = [0.032]
+sheet              : 25 x 25 periodic
+N                  : 625
+units              : 1 params x 8 realizations = 8
+seed_salt          : 218426560
+fingerprint        : 2b3935c845a1c554
+threads            : 10
+========================================================================================
+
+MEASURED: 18.1 evals/unit, 0.01 h wall for 8 units
+excluded: 1 of 8
+   start_multistable      1
+
+median g*_MLE/g*_eig by c (kept units):
+   c      0.032   ratio 1.4578   g*_eig 0.88782   g*_MLE 1.3228   (n=7)
+
+outdir: studies/spatial_n625/results/gauss_plus_spatial/q2v3_20261208T130646
