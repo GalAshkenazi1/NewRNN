@@ -1,0 +1,37 @@
+{
+  "created": "2026-12-08T14:39:27.052",
+  "git_sha": "1e8c7de7ce916de075de875dc94be351fd6ade5b",
+  "julia": "1.12.6",
+  "m_grid": [
+    64,
+    256,
+    625
+  ],
+  "metrics": {
+    "corr_dim": {
+      "doc": "Scale-dependent correlation dimension, dlog C(r)/dlog r, on a log grid between r_min and r_max. theiler = 50 drops pairs closer than 50 steps in time: consecutive samples are close because time is continuous, not because the attractor is dense there, and counting them flattens the curve. Set theiler = 0 to match the paper. d_corr_slope is the single-number correlation dimension: the log-log slope of C(r) over the lowest n_fit radii that hold n_min_pairs pairs and sit below c_max, i.e. measured but not yet saturating. It is reported with d_corr_slope_r2 (straightness of that fit), d_corr_slope_r_lo/_r_hi (the window) and d_corr_slope_n (radii used); the slope alone is not interpretable and none of the four should be read apart.",
+      "params": {
+        "c_max": "0.1",
+        "n_fit": "8",
+        "n_min_pairs": "300",
+        "n_r": "32",
+        "theiler": "50"
+      },
+      "requires": "trajectory"
+    },
+    "sdpr": {
+      "doc": "Scale-dependent participation ratio: PR of the local covariance in a ball of radius r, averaged over n_centers points, on a log grid between this recording's own r_min and r_max. n_min defaults to M+1 (the rank condition) -- below that PR is capped by the ball occupancy and measures the sampling, not the geometry. d_pr_limit is D_PR(r -> 0) -- the correlation dimension by Eq. 2.3 -- read off the lowest radii rather than slope-fitted, since D_PR is already a dimension at each r. d_pr_limit_drift is its change per decade of r divided by the value: near zero means a real limit, large means D_PR is still climbing and there is no scaling region, in which case d_pr_limit is only where the window stopped.",
+      "params": {
+        "n_centers": "100",
+        "n_min": "0",
+        "n_r": "16"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 1080,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {},
+  "threads": 16
+}

@@ -1,0 +1,14 @@
+{
+  "family": "lognormal",
+  "lambda": 1.0,
+  "param_name": "sigma",
+  "params": [
+    0.5,
+    1.0,
+    1.5
+  ],
+  "periodic": true,
+  "seed_salt": 1605286412,
+  "side": 55,
+  "sigma_fixed": null
+}

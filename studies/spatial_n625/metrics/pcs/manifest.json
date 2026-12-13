@@ -1,0 +1,11 @@
+{
+  "alphas": "",
+  "created": "2026-12-08T15:20:29.202",
+  "data_root": "studies/spatial_n625/data",
+  "drive": "",
+  "families": "",
+  "n_pc": 3,
+  "n_recordings": 1080,
+  "note": "per-recording PCs; scores are k x T_sub Float32",
+  "stride": 1
+}

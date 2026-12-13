@@ -1,0 +1,77 @@
+{
+  "blas_threads": 1,
+  "config": {
+    "N": 3000,
+    "allow_n_mismatch": false,
+    "alphas": [
+      1.5
+    ],
+    "autonomous": false,
+    "chaotic_factors": [
+      1.05,
+      1.15,
+      1.35,
+      1.7
+    ],
+    "compute_metrics": false,
+    "extra_chaotic_factors": [
+      1.1,
+      1.25,
+      1.5,
+      2.0
+    ],
+    "m_floor_explained": 32,
+    "m_floor_slope": 64,
+    "m_values": [
+      8,
+      16,
+      32,
+      64,
+      128,
+      256,
+      512,
+      1024,
+      2000
+    ],
+    "master_seed": 20261102,
+    "n_boot": 2000,
+    "n_realizations": 6,
+    "n_record": 15000,
+    "n_repeats": 10,
+    "ordered_factors": [
+      0.7,
+      0.85,
+      0.95
+    ],
+    "output_root": "/home/gal-ashkenazi/code/RNN Research/NewRNN/studies/q1_dimensionality/v2_autonomous/results",
+    "pr_gap": 100,
+    "pr_kinds": [
+      "cov",
+      "pear"
+    ],
+    "pr_n_pairs": 2,
+    "q2_run_dir": "studies/q2_critical_gain/v3/results_N3000/q2v3_20261130T192047",
+    "q2_v3_run_dir": "studies/q2_critical_gain/v3/results_N3000/q2v3_20261130T192047",
+    "save_trajectories": true,
+    "sigma": 0.01,
+    "slope_k_max": 32,
+    "stride": 1,
+    "svca_block_len": 50,
+    "svca_n_split_rounds": 1,
+    "svca_threshold": 0.9,
+    "tau_n_probe": 64,
+    "warmup_T": 2000,
+    "window_us": [
+      0.05,
+      0.1,
+      0.25,
+      0.5,
+      0.75
+    ],
+    "x0_scale": 0.1
+  },
+  "git_sha": "4010518a2d38d43e1b37c7372776f281e3cfddbc",
+  "julia": "1.12.6",
+  "started": "2026-12-01T03:51:03.354",
+  "threads": 10
+}

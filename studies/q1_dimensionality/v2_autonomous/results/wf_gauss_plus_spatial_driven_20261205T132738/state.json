@@ -1,0 +1,434 @@
+{
+  "a0.05_r1_g1": {
+    "elapsed": 137.67,
+    "status": "done"
+  },
+  "a0.05_r1_g10": {
+    "elapsed": 138.46,
+    "status": "done"
+  },
+  "a0.05_r1_g11": {
+    "elapsed": 93.96,
+    "status": "done"
+  },
+  "a0.05_r1_g12": {
+    "elapsed": 136.58,
+    "status": "done"
+  },
+  "a0.05_r1_g13": {
+    "elapsed": 204.0,
+    "status": "done"
+  },
+  "a0.05_r1_g14": {
+    "elapsed": 192.77,
+    "status": "done"
+  },
+  "a0.05_r1_g15": {
+    "elapsed": 137.81,
+    "status": "done"
+  },
+  "a0.05_r1_g16": {
+    "elapsed": 138.32,
+    "status": "done"
+  },
+  "a0.05_r1_g17": {
+    "elapsed": 138.1,
+    "status": "done"
+  },
+  "a0.05_r1_g18": {
+    "elapsed": 141.9,
+    "status": "done"
+  },
+  "a0.05_r1_g2": {
+    "elapsed": 133.73,
+    "status": "done"
+  },
+  "a0.05_r1_g3": {
+    "elapsed": 136.8,
+    "status": "done"
+  },
+  "a0.05_r1_g4": {
+    "elapsed": 164.44,
+    "status": "done"
+  },
+  "a0.05_r1_g5": {
+    "elapsed": 173.44,
+    "status": "done"
+  },
+  "a0.05_r1_g6": {
+    "elapsed": 183.33,
+    "status": "done"
+  },
+  "a0.05_r1_g7": {
+    "elapsed": 141.48,
+    "status": "done"
+  },
+  "a0.05_r1_g8": {
+    "elapsed": 177.79,
+    "status": "done"
+  },
+  "a0.05_r1_g9": {
+    "elapsed": 158.62,
+    "status": "done"
+  },
+  "a0.05_r2_g1": {
+    "elapsed": 155.49,
+    "status": "done"
+  },
+  "a0.05_r2_g10": {
+    "elapsed": 136.15,
+    "status": "done"
+  },
+  "a0.05_r2_g11": {
+    "elapsed": 137.99,
+    "status": "done"
+  },
+  "a0.05_r2_g12": {
+    "elapsed": 136.66,
+    "status": "done"
+  },
+  "a0.05_r2_g13": {
+    "elapsed": 137.22,
+    "status": "done"
+  },
+  "a0.05_r2_g14": {
+    "elapsed": 136.02,
+    "status": "done"
+  },
+  "a0.05_r2_g15": {
+    "elapsed": 136.68,
+    "status": "done"
+  },
+  "a0.05_r2_g16": {
+    "elapsed": 133.18,
+    "status": "done"
+  },
+  "a0.05_r2_g17": {
+    "elapsed": 185.41,
+    "status": "done"
+  },
+  "a0.05_r2_g18": {
+    "elapsed": 138.04,
+    "status": "done"
+  },
+  "a0.05_r2_g2": {
+    "elapsed": 164.32,
+    "status": "done"
+  },
+  "a0.05_r2_g3": {
+    "elapsed": 156.12,
+    "status": "done"
+  },
+  "a0.05_r2_g4": {
+    "elapsed": 81.83,
+    "status": "done"
+  },
+  "a0.05_r2_g5": {
+    "elapsed": 136.77,
+    "status": "done"
+  },
+  "a0.05_r2_g6": {
+    "elapsed": 133.3,
+    "status": "done"
+  },
+  "a0.05_r2_g7": {
+    "elapsed": 169.02,
+    "status": "done"
+  },
+  "a0.05_r2_g8": {
+    "elapsed": 132.6,
+    "status": "done"
+  },
+  "a0.05_r2_g9": {
+    "elapsed": 167.48,
+    "status": "done"
+  },
+  "a0.05_r3_g1": {
+    "elapsed": 135.24,
+    "status": "done"
+  },
+  "a0.05_r3_g10": {
+    "elapsed": 139.34,
+    "status": "done"
+  },
+  "a0.05_r3_g11": {
+    "elapsed": 138.71,
+    "status": "done"
+  },
+  "a0.05_r3_g12": {
+    "elapsed": 141.83,
+    "status": "done"
+  },
+  "a0.05_r3_g13": {
+    "elapsed": 135.73,
+    "status": "done"
+  },
+  "a0.05_r3_g14": {
+    "elapsed": 200.59,
+    "status": "done"
+  },
+  "a0.05_r3_g15": {
+    "elapsed": 150.86,
+    "status": "done"
+  },
+  "a0.05_r3_g16": {
+    "elapsed": 140.48,
+    "status": "done"
+  },
+  "a0.05_r3_g17": {
+    "elapsed": 137.5,
+    "status": "done"
+  },
+  "a0.05_r3_g18": {
+    "elapsed": 98.6,
+    "status": "done"
+  },
+  "a0.05_r3_g2": {
+    "elapsed": 137.08,
+    "status": "done"
+  },
+  "a0.05_r3_g3": {
+    "elapsed": 137.63,
+    "status": "done"
+  },
+  "a0.05_r3_g4": {
+    "elapsed": 162.59,
+    "status": "done"
+  },
+  "a0.05_r3_g5": {
+    "elapsed": 141.55,
+    "status": "done"
+  },
+  "a0.05_r3_g6": {
+    "elapsed": 162.08,
+    "status": "done"
+  },
+  "a0.05_r3_g7": {
+    "elapsed": 127.07,
+    "status": "done"
+  },
+  "a0.05_r3_g8": {
+    "elapsed": 137.32,
+    "status": "done"
+  },
+  "a0.05_r3_g9": {
+    "elapsed": 217.25,
+    "status": "done"
+  },
+  "a0.05_r4_g1": {
+    "elapsed": 137.64,
+    "status": "done"
+  },
+  "a0.05_r4_g10": {
+    "elapsed": 136.37,
+    "status": "done"
+  },
+  "a0.05_r4_g11": {
+    "elapsed": 128.82,
+    "status": "done"
+  },
+  "a0.05_r4_g12": {
+    "elapsed": 136.6,
+    "status": "done"
+  },
+  "a0.05_r4_g13": {
+    "elapsed": 133.37,
+    "status": "done"
+  },
+  "a0.05_r4_g14": {
+    "elapsed": 143.52,
+    "status": "done"
+  },
+  "a0.05_r4_g15": {
+    "elapsed": 144.76,
+    "status": "done"
+  },
+  "a0.05_r4_g16": {
+    "elapsed": 170.08,
+    "status": "done"
+  },
+  "a0.05_r4_g17": {
+    "elapsed": 142.75,
+    "status": "done"
+  },
+  "a0.05_r4_g18": {
+    "elapsed": 157.95,
+    "status": "done"
+  },
+  "a0.05_r4_g2": {
+    "elapsed": 134.01,
+    "status": "done"
+  },
+  "a0.05_r4_g3": {
+    "elapsed": 140.8,
+    "status": "done"
+  },
+  "a0.05_r4_g4": {
+    "elapsed": 158.26,
+    "status": "done"
+  },
+  "a0.05_r4_g5": {
+    "elapsed": 162.05,
+    "status": "done"
+  },
+  "a0.05_r4_g6": {
+    "elapsed": 153.16,
+    "status": "done"
+  },
+  "a0.05_r4_g7": {
+    "elapsed": 136.7,
+    "status": "done"
+  },
+  "a0.05_r4_g8": {
+    "elapsed": 137.28,
+    "status": "done"
+  },
+  "a0.05_r4_g9": {
+    "elapsed": 173.08,
+    "status": "done"
+  },
+  "a0.05_r5_g1": {
+    "elapsed": 137.15,
+    "status": "done"
+  },
+  "a0.05_r5_g10": {
+    "elapsed": 150.25,
+    "status": "done"
+  },
+  "a0.05_r5_g11": {
+    "elapsed": 212.07,
+    "status": "done"
+  },
+  "a0.05_r5_g12": {
+    "elapsed": 138.61,
+    "status": "done"
+  },
+  "a0.05_r5_g13": {
+    "elapsed": 138.76,
+    "status": "done"
+  },
+  "a0.05_r5_g14": {
+    "elapsed": 134.0,
+    "status": "done"
+  },
+  "a0.05_r5_g15": {
+    "elapsed": 205.41,
+    "status": "done"
+  },
+  "a0.05_r5_g16": {
+    "elapsed": 136.84,
+    "status": "done"
+  },
+  "a0.05_r5_g17": {
+    "elapsed": 139.38,
+    "status": "done"
+  },
+  "a0.05_r5_g18": {
+    "elapsed": 163.54,
+    "status": "done"
+  },
+  "a0.05_r5_g2": {
+    "elapsed": 145.69,
+    "status": "done"
+  },
+  "a0.05_r5_g3": {
+    "elapsed": 134.56,
+    "status": "done"
+  },
+  "a0.05_r5_g4": {
+    "elapsed": 131.6,
+    "status": "done"
+  },
+  "a0.05_r5_g5": {
+    "elapsed": 205.22,
+    "status": "done"
+  },
+  "a0.05_r5_g6": {
+    "elapsed": 137.26,
+    "status": "done"
+  },
+  "a0.05_r5_g7": {
+    "elapsed": 144.68,
+    "status": "done"
+  },
+  "a0.05_r5_g8": {
+    "elapsed": 137.1,
+    "status": "done"
+  },
+  "a0.05_r5_g9": {
+    "elapsed": 150.07,
+    "status": "done"
+  },
+  "a0.05_r6_g1": {
+    "elapsed": 157.3,
+    "status": "done"
+  },
+  "a0.05_r6_g10": {
+    "elapsed": 137.88,
+    "status": "done"
+  },
+  "a0.05_r6_g11": {
+    "elapsed": 180.61,
+    "status": "done"
+  },
+  "a0.05_r6_g12": {
+    "elapsed": 146.75,
+    "status": "done"
+  },
+  "a0.05_r6_g13": {
+    "elapsed": 190.83,
+    "status": "done"
+  },
+  "a0.05_r6_g14": {
+    "elapsed": 134.53,
+    "status": "done"
+  },
+  "a0.05_r6_g15": {
+    "elapsed": 141.29,
+    "status": "done"
+  },
+  "a0.05_r6_g16": {
+    "elapsed": 156.06,
+    "status": "done"
+  },
+  "a0.05_r6_g17": {
+    "elapsed": 135.5,
+    "status": "done"
+  },
+  "a0.05_r6_g18": {
+    "elapsed": 117.36,
+    "status": "done"
+  },
+  "a0.05_r6_g2": {
+    "elapsed": 140.32,
+    "status": "done"
+  },
+  "a0.05_r6_g3": {
+    "elapsed": 144.92,
+    "status": "done"
+  },
+  "a0.05_r6_g4": {
+    "elapsed": 152.59,
+    "status": "done"
+  },
+  "a0.05_r6_g5": {
+    "elapsed": 186.36,
+    "status": "done"
+  },
+  "a0.05_r6_g6": {
+    "elapsed": 133.28,
+    "status": "done"
+  },
+  "a0.05_r6_g7": {
+    "elapsed": 88.15,
+    "status": "done"
+  },
+  "a0.05_r6_g8": {
+    "elapsed": 138.27,
+    "status": "done"
+  },
+  "a0.05_r6_g9": {
+    "elapsed": 135.54,
+    "status": "done"
+  }
+}

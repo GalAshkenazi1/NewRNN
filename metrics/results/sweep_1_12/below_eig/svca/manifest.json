@@ -1,0 +1,28 @@
+{
+  "created": "2026-12-08T11:34:38.942",
+  "git_sha": "fb7ceb5c262f9f780ff1dbadb0ca1e003ffc3345",
+  "julia": "1.12.6",
+  "m_grid": [
+    3000
+  ],
+  "metrics": {
+    "svca": {
+      "doc": "Shared-variance dimensionality: components reliable on held-out time, and the log-log slope of the reliable spectrum over a FIXED k range.",
+      "params": {
+        "block_len": "50",
+        "k_max": "32",
+        "k_min": "1",
+        "n_split_rounds": "1",
+        "threshold": "0.9"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 192,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {
+    "drive": "autonomous"
+  },
+  "threads": 16
+}

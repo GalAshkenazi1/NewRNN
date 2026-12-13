@@ -1,0 +1,146 @@
+{
+  "a1.0_r1_g1": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g10": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g11": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g12": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g13": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g14": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g15": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g16": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g17": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g18": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g2": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g3": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g4": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g5": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g6": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g7": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g8": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r1_g9": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g1": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g10": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g11": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g12": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g13": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g14": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g15": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g16": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g17": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g18": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g2": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g3": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g4": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g5": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g6": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g7": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g8": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  },
+  "a1.0_r2_g9": {
+    "error": "ArgumentError: NaN not allowed to be written in JSON spec; pass `allownan=true` to allow anyway",
+    "status": "error"
+  }
+}

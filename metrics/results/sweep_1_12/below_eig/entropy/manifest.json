@@ -1,0 +1,27 @@
+{
+  "created": "2026-12-08T11:57:24.903",
+  "git_sha": "fb7ceb5c262f9f780ff1dbadb0ca1e003ffc3345",
+  "julia": "1.12.6",
+  "m_grid": [
+    3000
+  ],
+  "metrics": {
+    "entropy_all": {
+      "doc": "All three entropy families in one pass, with silent neurons dropped once. Agrees exactly with the three above; use it when computing all of them.",
+      "params": {
+        "m": "3",
+        "max_points": "2000",
+        "rr_target": "0.05",
+        "tau": "1"
+      },
+      "requires": "trajectory"
+    }
+  },
+  "n_recordings": 192,
+  "repeats": 1,
+  "seed": 20261130,
+  "selection": {
+    "drive": "autonomous"
+  },
+  "threads": 16
+}

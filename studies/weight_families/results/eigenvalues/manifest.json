@@ -1,0 +1,5 @@
+{
+  "created": "2026-12-06T15:54:43.152",
+  "n_networks": 48,
+  "note": "eigvals(W0) per network; W0 rebuilt from the index seed and checked against the stored rho_W0"
+}
