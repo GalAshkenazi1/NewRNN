@@ -38,6 +38,20 @@ no use. Much of the repository is about which measurements survive those three c
   conventions below exist because each was once assumed and turned out to be false.
 - **Long runs go in the background** with the PID captured at launch (`$!`), never polled by
   `pgrep` — it returns wrappers and reports a finish that has not happened.
+- **Record what was learned, not just what ran.** When a study finishes, a new corpus is
+  recorded, or a run changes what we believe, add a short entry to
+  [notes/JOURNAL.md](notes/JOURNAL.md) — what was asked, what came back, and the caveat that
+  qualifies it. Do it as part of the work, not later: the reasoning is cheapest to write
+  down while the numbers are still in front of you, and a run nobody can interpret in six
+  months cost its compute for nothing.
+
+  Three records, three jobs — don't write the same thing in all of them:
+
+  | file | holds | written by |
+  |---|---|---|
+  | `results/log.json` | what ran: stage, corpus, timestamp, outputs, git sha | the pipeline, mechanically |
+  | `research/studies/<name>/STUDY.md` | one question: method, what it produced, findings | whoever runs that study |
+  | `notes/JOURNAL.md` | the arc across studies, and what changed our mind | updated as work lands |
 
 ## Repository layout
 
